@@ -1,0 +1,9 @@
+services:
+  nonna-hub:
+    image: nginx:alpine
+    container_name: nonna-hub-app
+    restart: unless-stopped
+    volumes:
+      - ../client:/usr/share/nginx/html:ro
+    ports:
+      - "127.0.0.1:${HUB_PORT:-8100}:80"

@@ -5,9 +5,10 @@
 #   nonnahub_call_webhook_id: <random>        # same value as HA_CALL_WEBHOOK_ID
 #   nonnahub_meet_url: <video room link sent to the family>
 #
-# To get alerts on your phone: install the Home Assistant Companion app, log in, then edit
-# script "NonnaHub – Alert family" (Settings > Automations & scenes > Scripts) and add a
-# `notify.mobile_app_<your_phone>` action for each family member.
+# The automations below call script.nonnahub_alert_family, which lives in scripts.yaml (seeded
+# by the installer from homeassistant/seed/scripts.yaml) so it can be edited in the UI: add a
+# `notify.mobile_app_<phone>` action there for each family member's Home Assistant app.
+# Scripts defined in a package are read-only in the UI, so don't move it here.
 
 input_text:
   # Shown on the tablet's "Latest family note" banner. Edit it from the Home Assistant app.
@@ -23,36 +24,6 @@ input_text:
     icon: mdi:video
     max: 255
     initial: !secret nonnahub_meet_url
-
-script:
-  nonnahub_alert_family:
-    alias: NonnaHub – Alert family
-    description: Called by the NonnaHub automations. Add your phones' notify actions here.
-    mode: queued
-    fields:
-      title:
-        description: Notification title
-      message:
-        description: Notification body
-    sequence:
-      - action: persistent_notification.create
-        data:
-          title: "{{ title }}"
-          message: "{{ message }}"
-      # Example – uncomment and adapt (one block per phone):
-      # - action: notify.mobile_app_my_phone
-      #   continue_on_error: true
-      #   data:
-      #     title: "{{ title }}"
-      #     message: "{{ message }}"
-      #     data:
-      #       priority: high
-      #       ttl: 0
-      #       push:
-      #         sound:
-      #           name: default
-      #           critical: 1
-      #           volume: 1.0
 
 automation:
   - id: nonnahub_emergency_alert

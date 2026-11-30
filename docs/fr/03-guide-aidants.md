@@ -10,7 +10,7 @@ Les appels vidéo se font simplement avec un lien dans le navigateur (ou l'appli
 
 ## Recevoir les alertes sur son téléphone (à faire en premier)
 1. Installez l'appli **Home Assistant** ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) et connectez-vous avec le lien aidants et le compte créé pour vous par l'administrateur.
-2. L'administrateur ouvre ensuite **Paramètres > Automatisations et scènes > Scripts > « NonnaHub – Alert family »** et ajoute une action *Notifications : envoyer une notification via mobile_app_…* par téléphone. Un exemple commenté se trouve dans `homeassistant/packages/nonnahub.yaml`.
+2. L'administrateur ouvre ensuite **Paramètres > Automatisations et scènes > Scripts > « NonnaHub – Alert family »** et ajoute une action *Notifications : envoyer une notification via mobile_app_…* par téléphone, avec `{{ title }}` comme titre et `{{ message }}` comme message. Gardez l'action « notification persistante » existante, pour que les alertes apparaissent aussi dans Home Assistant.
 3. Testez avec le bouton **Urgence** de la tablette. Prévenez tout le monde avant !
 
 Vous êtes prévenu quand :

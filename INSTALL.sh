@@ -209,7 +209,7 @@ case "${1:-install}" in
   ha-token)   paste_ha_token ;;
   immich-key) paste_immich_key ;;
   status)     compose ps; health ;;
-  update)     check_prereqs; start_stack; health ;;
+  update)     check_prereqs; wizard ha-bootstrap; start_stack; health ;;
   links)      wizard summary ;;
   logs)       shift; compose logs -f --tail 100 "$@" ;;
   stop)       compose down ;;

@@ -11,6 +11,8 @@ Commands:
   set KEY [VALUE]      Set one value in docker/.env (prompts if VALUE is omitted).
   get KEY              Print one value from docker/.env.
   summary              Print the access links again.
+  ha-bootstrap         Recreate missing Home Assistant starter files from docker/.env
+                       (run by INSTALL update; never overwrites existing edits).
 
 Environment:
   NONNA_HOST_OS        windows | linux | darwin  (set by the launcher; the container
@@ -33,6 +35,7 @@ ENV_FILE = DOCKER_DIR / ".env"
 ENV_EXAMPLE = DOCKER_DIR / ".env.example"
 EDGE_CADDYFILE = DOCKER_DIR / "caddy" / "generated" / "edge.Caddyfile"
 HA_TEMPLATE = ROOT / "homeassistant" / "configuration.yaml"
+HA_SCRIPT_SEED = ROOT / "homeassistant" / "seed" / "scripts.yaml"
 
 HOST_OS = os.environ.get("NONNA_HOST_OS") or platform.system().lower()
 IN_CONTAINER = os.environ.get("NONNA_IN_CONTAINER") == "1"
@@ -350,6 +353,16 @@ def bootstrap_homeassistant(v, urls):
         f = ha / name
         if not f.exists():
             f.write_text(content, encoding="utf-8")
+    # The alert script must live in scripts.yaml (package scripts are read-only in the UI).
+    # Add it once; never overwrite the family's edits.
+    scripts = ha / "scripts.yaml"
+    current = scripts.read_text(encoding="utf-8")
+    if not re.search(r"^nonnahub_alert_family:", current, re.M):
+        seed = HA_SCRIPT_SEED.read_text(encoding="utf-8")
+        if current.strip() in ("", "{}"):
+            scripts.write_text(seed, encoding="utf-8")
+        else:
+            scripts.write_text(current.rstrip("\n") + "\n\n" + seed, encoding="utf-8")
     # Keep any user secrets, refresh ours.
     secrets_file = ha / "secrets.yaml"
     existing = []
@@ -523,6 +536,9 @@ def main(argv):
         configure()
     elif cmd == "summary":
         summary()
+    elif cmd == "ha-bootstrap":
+        v = read_env(ENV_FILE)
+        bootstrap_homeassistant(v, build_urls(v))
     elif cmd == "set" and len(argv) in (3, 4):
         cmd_set(argv[2], argv[3] if len(argv) == 4 else None)
     elif cmd == "get" and len(argv) == 3:

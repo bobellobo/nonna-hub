@@ -10,7 +10,7 @@ Video calls just use a browser link (or the Jitsi Meet app).
 
 ## Receive alerts on your phone (do this first)
 1. Install the **Home Assistant** app ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) and log in with the caregiver link and the account the administrator created for you.
-2. The administrator then opens **Settings > Automations & scenes > Scripts > "NonnaHub – Alert family"** and adds one *Notifications: Send a notification via mobile_app_…* action per phone. A commented example is in `homeassistant/packages/nonnahub.yaml`.
+2. The administrator then opens **Settings > Automations & scenes > Scripts > "NonnaHub – Alert family"** and adds one *Notifications: Send a notification via mobile_app_…* action per phone, with `{{ title }}` as the title and `{{ message }}` as the message. Keep the existing "persistent notification" action, so alerts also show up in Home Assistant.
 3. Test it with the tablet's **Emergency** button. Warn everyone first!
 
 You are notified when:

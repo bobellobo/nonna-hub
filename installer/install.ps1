@@ -154,7 +154,7 @@ switch ($Command) {
     "ha-token"   { Read-HaToken }
     "immich-key" { Read-ImmichKey }
     "status"     { Invoke-Compose ps; Test-Health }
-    "update"     { Test-Prereqs; Start-Stack; Test-Health }
+    "update"     { Test-Prereqs; Invoke-Wizard ha-bootstrap; Start-Stack; Test-Health }
     "links"      { Invoke-Wizard summary }
     "logs"       { Invoke-Compose logs -f --tail 100 @Rest }
     "stop"       { Invoke-Compose down }

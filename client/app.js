@@ -141,11 +141,15 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ source: "tablet", at: new Date().toISOString() })
       });
-      if (!res.ok) throw new Error("HTTP " + res.status);
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error === "unpaired" ? "unpaired" : "HTTP " + res.status);
+      }
       openModal(t.emergencySentTitle, t.emergencySentBody, [{ label: t.ok, onClick: closeModal }]);
     } catch (e) {
-      // Never pretend the alert went out.
-      openModal(t.emergencyFailedTitle, t.emergencyFailedBody, [
+      // Never pretend the alert went out. If the tablet isn't paired, say so: retrying won't help.
+      const reason = e.message === "unpaired" ? "\n\n" + t.unpaired : "";
+      openModal(t.emergencyFailedTitle, t.emergencyFailedBody + reason, [
         { label: t.retry, variant: "primary", onClick: sendEmergency },
         { label: t.close, onClick: closeModal }
       ]);

@@ -1,14 +1,25 @@
-# Environment files & secrets
+# Secrets & generated config (written by the installer)
 .env
 docker/.env
+docker/.env.*
+!docker/.env.example
+docker/caddy/generated/*
+!docker/caddy/generated/.gitkeep
 *.pem
 *.key
+
+# Runtime data (photos, Home Assistant state) - back this up, never commit it
+data/
+
+# Python
+__pycache__/
 
 # OS & editor artifacts
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+.claude/settings.local.json
 
 # Dependencies & build outputs (if added later)
 node_modules/

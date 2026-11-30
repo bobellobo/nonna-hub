@@ -1,9 +1,205 @@
+# NonnaHub stack.
+#
+# Always on : hub (Caddy serving the tablet page + small API gateway), homeassistant
+# Profiles  : photos (Immich + slideshow), meet (Jitsi), edge (bundled reverse proxy)
+# Profiles are selected with COMPOSE_PROFILES in .env (the installer writes it).
+#
+# Every service publishes on 127.0.0.1 only. Public/LAN exposure goes through a
+# reverse proxy: either the bundled `edge` Caddy or a Caddy already on the host.
+
+name: nonna-hub
+
+x-common: &common
+  restart: unless-stopped
+  networks: [nonna]
+
 services:
-  nonna-hub:
-    image: nginx:alpine
-    container_name: nonna-hub-app
-    restart: unless-stopped
+  # ---------------------------------------------------------------- core
+  hub:
+    <<: *common
+    image: caddy:${CADDY_VERSION:-2-alpine}
+    container_name: nonna-hub
+    environment:
+      NONNA_LANG: ${NONNA_LANG:-en}
+      SENIOR_NAME: ${SENIOR_NAME:-}
+      TABLET_KEY: ${TABLET_KEY:?run INSTALL to generate .env}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      TABLET_MEET_URL: ${TABLET_MEET_URL:-}
+      TABLET_PHOTOS_URL: ${TABLET_PHOTOS_URL:-}
+      HA_TOKEN: ${HA_TOKEN:-}
+      HA_EMERGENCY_WEBHOOK_ID: ${HA_EMERGENCY_WEBHOOK_ID:?run INSTALL to generate .env}
+      HA_CALL_WEBHOOK_ID: ${HA_CALL_WEBHOOK_ID:?run INSTALL to generate .env}
     volumes:
-      - ../client:/usr/share/nginx/html:ro
+      - ../client:/srv:ro
+      - ./hub/Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
       - "127.0.0.1:${HUB_PORT:-8100}:80"
+
+  homeassistant:
+    <<: *common
+    image: ghcr.io/home-assistant/home-assistant:${HOMEASSISTANT_VERSION:-stable}
+    container_name: nonna-homeassistant
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ${DATA_DIR:-../data}/homeassistant:/config
+      - ../homeassistant/packages:/config/packages:ro
+    ports:
+      - "127.0.0.1:${HA_PORT:-8123}:8123"
+
+  # ---------------------------------------------------------------- photos
+  immich-server:
+    <<: *common
+    profiles: [photos]
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
+    container_name: nonna-immich
+    environment: &immich-env
+      TZ: ${TZ:-UTC}
+      DB_HOSTNAME: immich-db
+      DB_USERNAME: immich
+      DB_PASSWORD: ${DB_PASSWORD:?run INSTALL to generate .env}
+      DB_DATABASE_NAME: immich
+      REDIS_HOSTNAME: immich-redis
+    volumes:
+      - ${DATA_DIR:-../data}/immich/library:/data
+      - /etc/localtime:/etc/localtime:ro
+    depends_on: [immich-redis, immich-db]
+    ports:
+      - "127.0.0.1:${PHOTOS_PORT:-2283}:2283"
+
+  immich-machine-learning:
+    <<: *common
+    profiles: [photos]
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-release}
+    container_name: nonna-immich-ml
+    environment: *immich-env
+    volumes:
+      - immich-model-cache:/cache
+
+  immich-redis:
+    <<: *common
+    profiles: [photos]
+    image: docker.io/valkey/valkey:8-bookworm
+    container_name: nonna-immich-redis
+
+  immich-db:
+    <<: *common
+    profiles: [photos]
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
+    container_name: nonna-immich-db
+    environment:
+      POSTGRES_USER: immich
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run INSTALL to generate .env}
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: --data-checksums
+    # Named volume (not a bind mount): Postgres data on NTFS/Docker Desktop breaks.
+    volumes:
+      - immich-db:/var/lib/postgresql/data
+    shm_size: 128mb
+
+  slideshow:
+    <<: *common
+    profiles: [photos]
+    image: ghcr.io/damongolding/immich-kiosk:${KIOSK_VERSION:-latest}
+    container_name: nonna-slideshow
+    environment:
+      TZ: ${TZ:-UTC}
+      KIOSK_IMMICH_URL: http://immich-server:2283
+      KIOSK_IMMICH_API_KEY: ${IMMICH_API_KEY:-}
+    depends_on: [immich-server]
+    ports:
+      - "127.0.0.1:${SLIDESHOW_PORT:-3010}:3000"
+
+  # ---------------------------------------------------------------- meet (Jitsi)
+  jitsi-web:
+    <<: *common
+    profiles: [meet]
+    image: jitsi/web:${JITSI_VERSION:-stable}
+    container_name: nonna-jitsi-web
+    environment: &jitsi-env
+      TZ: ${TZ:-UTC}
+      PUBLIC_URL: ${JITSI_PUBLIC_URL:-}
+      DISABLE_HTTPS: 1
+      ENABLE_HTTP_REDIRECT: 0
+      ENABLE_LETSENCRYPT: 0
+      ENABLE_AUTH: 0
+      XMPP_DOMAIN: meet.jitsi
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_INTERNAL_MUC_DOMAIN: internal-muc.meet.jitsi
+      XMPP_MUC_DOMAIN: muc.meet.jitsi
+      XMPP_SERVER: xmpp.meet.jitsi
+      JICOFO_AUTH_PASSWORD: ${JICOFO_AUTH_PASSWORD:-}
+      JVB_AUTH_PASSWORD: ${JVB_AUTH_PASSWORD:-}
+      JVB_ADVERTISE_IPS: ${JVB_ADVERTISE_IPS:-}
+    volumes:
+      - jitsi-web:/config
+    networks:
+      nonna:
+        aliases: [meet.jitsi]
+    ports:
+      - "127.0.0.1:${MEET_PORT:-8443}:80"
+
+  jitsi-prosody:
+    <<: *common
+    profiles: [meet]
+    image: jitsi/prosody:${JITSI_VERSION:-stable}
+    container_name: nonna-jitsi-prosody
+    environment: *jitsi-env
+    volumes:
+      - jitsi-prosody:/config
+    networks:
+      nonna:
+        aliases: [xmpp.meet.jitsi]
+
+  jitsi-jicofo:
+    <<: *common
+    profiles: [meet]
+    image: jitsi/jicofo:${JITSI_VERSION:-stable}
+    container_name: nonna-jitsi-jicofo
+    environment: *jitsi-env
+    volumes:
+      - jitsi-jicofo:/config
+    depends_on: [jitsi-prosody]
+
+  jitsi-jvb:
+    <<: *common
+    profiles: [meet]
+    image: jitsi/jvb:${JITSI_VERSION:-stable}
+    container_name: nonna-jitsi-jvb
+    environment: *jitsi-env
+    volumes:
+      - jitsi-jvb:/config
+    depends_on: [jitsi-prosody]
+    # Media traffic: must be reachable by the tablet and family (open UDP 10000 in your firewall).
+    ports:
+      - "${JVB_PORT:-10000}:10000/udp"
+
+  # ---------------------------------------------------------------- edge (optional)
+  edge:
+    <<: *common
+    profiles: [edge]
+    image: caddy:${CADDY_VERSION:-2-alpine}
+    container_name: nonna-edge
+    volumes:
+      - ./caddy/generated/edge.Caddyfile:/etc/caddy/Caddyfile:ro
+      - edge-data:/data
+      - edge-config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+      # Single-host modes (tailscale / lan) serve each service on its own port.
+      - "9441-9444:9441-9444"
+
+networks:
+  nonna:
+
+volumes:
+  immich-db:
+  immich-model-cache:
+  jitsi-web:
+  jitsi-prosody:
+  jitsi-jicofo:
+  jitsi-jvb:
+  edge-data:
+  edge-config:

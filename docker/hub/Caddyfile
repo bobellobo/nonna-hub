@@ -1,0 +1,68 @@
+# Hub container: serves the tablet page and a tiny API gateway to Home Assistant.
+# Values in {$...} come from docker/.env (passed through docker-compose.yml).
+# The Home Assistant token never leaves this server: the browser only sees /api/*.
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	encode gzip
+
+	# Runtime settings for the tablet page (no secrets in here).
+	handle /config.json {
+		header Content-Type application/json
+		header Cache-Control no-store
+		respond `{"lang":"{$NONNA_LANG}","seniorName":"{$SENIOR_NAME}","meetUrl":"{$TABLET_MEET_URL}","photosUrl":"{$TABLET_PHOTOS_URL}","cookieDomain":"{$COOKIE_DOMAIN}"}` 200
+	}
+
+	handle /api/* {
+		header Cache-Control no-store
+		route {
+			# Only the paired tablet (cookie set from the ?key=... start URL) may call the API.
+			@unpaired not header Cookie *nonna_key={$TABLET_KEY}*
+			respond @unpaired `{"error":"unpaired"}` 401
+
+			@note {
+				path /api/note
+				method GET
+			}
+			handle @note {
+				rewrite * /api/states/input_text.nonna_latest_note
+				reverse_proxy homeassistant:8123 {
+					header_up Authorization "Bearer {$HA_TOKEN}"
+					header_up -Cookie
+				}
+			}
+
+			@emergency {
+				path /api/emergency
+				method POST
+			}
+			handle @emergency {
+				rewrite * /api/webhook/{$HA_EMERGENCY_WEBHOOK_ID}
+				reverse_proxy homeassistant:8123 {
+					header_up -Cookie
+				}
+			}
+
+			@call {
+				path /api/call-started
+				method POST
+			}
+			handle @call {
+				rewrite * /api/webhook/{$HA_CALL_WEBHOOK_ID}
+				reverse_proxy homeassistant:8123 {
+					header_up -Cookie
+				}
+			}
+
+			respond `{"error":"not found"}` 404
+		}
+	}
+
+	handle {
+		root * /srv
+		file_server
+	}
+}

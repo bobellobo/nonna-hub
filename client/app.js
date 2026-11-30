@@ -1,0 +1,191 @@
+(function () {
+  "use strict";
+
+  const NOTE_REFRESH_MS = 60 * 1000;
+  const NOTE_CACHE_KEY = "nonna.latestNote";
+
+  let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", cookieDomain: "" };
+  let t = window.NONNA_I18N.en;
+
+  const $ = (id) => document.getElementById(id);
+
+  function storage(fn) {
+    try { return fn(window.localStorage); } catch (e) { return null; }
+  }
+
+  // --- Pairing -------------------------------------------------------------
+  // The installer gives a start URL like https://hub/?key=XXXX. The key is stored as a cookie
+  // so the hub (and the slideshow, on a sub-domain) can check that requests come from the tablet.
+  function pairFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const key = params.get("key");
+    if (!key) return;
+    const parts = [
+      "nonna_key=" + encodeURIComponent(key),
+      "path=/",
+      "max-age=" + 60 * 60 * 24 * 365 * 10,
+      "SameSite=Lax"
+    ];
+    if (config.cookieDomain) parts.push("domain=" + config.cookieDomain);
+    if (window.location.protocol === "https:") parts.push("Secure");
+    document.cookie = parts.join("; ");
+    params.delete("key");
+    const qs = params.toString();
+    window.history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : ""));
+  }
+
+  // --- Rendering -----------------------------------------------------------
+  function format(str) {
+    return str.replace("{name}", config.seniorName ? " " + config.seniorName : "");
+  }
+
+  function applyTranslations() {
+    document.documentElement.lang = config.lang;
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = t[el.dataset.i18n] || "";
+    });
+  }
+
+  function updateClock() {
+    const now = new Date();
+    const h = now.getHours();
+    $("clock").textContent = now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" });
+    $("date").textContent = now.toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "long" });
+    $("greeting").textContent = format(h < 12 ? t.morning : h < 18 ? t.afternoon : t.evening);
+  }
+
+  function setStatus(text) {
+    $("status").textContent = text || "";
+    $("status").hidden = !text;
+  }
+
+  // --- Modal ---------------------------------------------------------------
+  function openModal(title, body, buttons) {
+    $("modal-title").textContent = title;
+    $("modal-body").textContent = body;
+    const actions = $("modal-actions");
+    actions.replaceChildren();
+    buttons.forEach((btn) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "modal-btn " + (btn.variant || "secondary");
+      el.textContent = btn.label;
+      el.onclick = () => btn.onClick(el);
+      actions.appendChild(el);
+    });
+    $("modal").classList.add("open");
+  }
+
+  function closeModal() {
+    $("modal").classList.remove("open");
+  }
+
+  // --- Family note (Home Assistant input_text via the hub) -----------------
+  async function refreshNote() {
+    try {
+      const res = await fetch("api/note", { cache: "no-store", credentials: "same-origin" });
+      if (res.status === 401) {
+        const body = await res.json().catch(() => ({}));
+        setStatus(body.error === "unpaired" ? t.unpaired : t.noteOffline);
+        return;
+      }
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      const note = (data.state || "").trim();
+      if (note && note !== "unknown" && note !== "unavailable") {
+        $("latest-message").textContent = note;
+        storage((s) => s.setItem(NOTE_CACHE_KEY, note));
+      }
+      setStatus("");
+    } catch (e) {
+      setStatus(t.noteOffline);
+    }
+  }
+
+  // --- Tiles ---------------------------------------------------------------
+  function notAvailable() {
+    openModal(t.unavailableTitle, t.unavailableBody, [{ label: t.ok, onClick: closeModal }]);
+  }
+
+  function openVideoCall() {
+    if (!config.meetUrl) return notAvailable();
+    // Let the family know (fire-and-forget; must not delay the call).
+    fetch("api/call-started", { method: "POST", keepalive: true, credentials: "same-origin" }).catch(() => {});
+    const name = JSON.stringify(config.seniorName || "Nonna");
+    const options = [
+      "config.prejoinConfig.enabled=false",
+      "config.disableDeepLinking=true",
+      "config.startWithAudioMuted=false",
+      "config.startWithVideoMuted=false",
+      "userInfo.displayName=" + encodeURIComponent(name)
+    ];
+    window.location.href = config.meetUrl + "#" + options.join("&");
+  }
+
+  function openPhotos() {
+    if (!config.photosUrl) return notAvailable();
+    window.location.href = config.photosUrl;
+  }
+
+  function openMessages() {
+    openModal(t.messagesModalTitle, $("latest-message").textContent, [{ label: t.close, onClick: closeModal }]);
+  }
+
+  async function sendEmergency(button) {
+    button.disabled = true;
+    button.textContent = t.sending;
+    try {
+      const res = await fetch("api/emergency", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source: "tablet", at: new Date().toISOString() })
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      openModal(t.emergencySentTitle, t.emergencySentBody, [{ label: t.ok, onClick: closeModal }]);
+    } catch (e) {
+      // Never pretend the alert went out.
+      openModal(t.emergencyFailedTitle, t.emergencyFailedBody, [
+        { label: t.retry, variant: "primary", onClick: sendEmergency },
+        { label: t.close, onClick: closeModal }
+      ]);
+    }
+  }
+
+  function openEmergency() {
+    openModal(t.emergencyConfirmTitle, t.emergencyConfirmBody, [
+      { label: t.emergencyConfirm, variant: "primary", onClick: sendEmergency },
+      { label: t.cancel, onClick: closeModal }
+    ]);
+  }
+
+  // --- Startup -------------------------------------------------------------
+  async function loadConfig() {
+    try {
+      const res = await fetch("config.json", { cache: "no-store" });
+      if (res.ok) config = Object.assign(config, await res.json());
+    } catch (e) {
+      // Opened as a plain file or hub unreachable: keep defaults.
+    }
+    t = window.NONNA_I18N[config.lang] || window.NONNA_I18N.en;
+  }
+
+  async function init() {
+    await loadConfig();
+    pairFromUrl();
+    applyTranslations();
+
+    $("latest-message").textContent = storage((s) => s.getItem(NOTE_CACHE_KEY)) || t.noteDefault;
+    $("tile-call").onclick = openVideoCall;
+    $("tile-photos").onclick = openPhotos;
+    $("tile-messages").onclick = openMessages;
+    $("tile-emergency").onclick = openEmergency;
+
+    updateClock();
+    setInterval(updateClock, 15 * 1000);
+    refreshNote();
+    setInterval(refreshNote, NOTE_REFRESH_MS);
+  }
+
+  init();
+})();

@@ -29,11 +29,11 @@ sudo usermod -aG docker $USER   # puis déconnectez-vous et reconnectez-vous
 1. Choisissez un nom principal, ex. `nonna.exemple.fr`. NonnaHub l'utilise avec quatre sous-domaines : `care.`, `photos.`, `slideshow.` et `meet.`.
 2. Chez votre fournisseur DNS, créez un **enregistrement A** pour chacun des cinq noms (ou un joker `*.nonna.exemple.fr` plus `nonna.exemple.fr`) vers l'IP publique du serveur.
 3. Ouvrez **TCP 80, TCP 443 et UDP 10000** dans le pare-feu (sur un VPS, aussi dans le pare-feu cloud de l'hébergeur). À la maison, redirigez ces ports de la box vers le serveur.
-4. **Un Caddy tourne déjà sur le serveur** pour d'autres sites ? Répondez *oui* dans l'assistant. NonnaHub ne lance alors pas son propre proxy ; il génère `docker/caddy/generated/edge.Caddyfile`, et vous ajoutez une ligne à votre Caddyfile :
+4. **Un Caddy tourne déjà sur le serveur** pour d'autres sites ? Répondez *oui* dans l'assistant. NonnaHub ne lance alors pas son propre proxy. L'installateur copie sa configuration dans `/etc/caddy/nonnahub.Caddyfile` (Caddy ne peut pas lire votre dossier personnel), vous demande d'ajouter une fois cette ligne à `/etc/caddy/Caddyfile` :
    ```
-   import /chemin/vers/nonna-hub/docker/caddy/generated/edge.Caddyfile
+   import /etc/caddy/nonnahub.Caddyfile
    ```
-   puis lancez `sudo systemctl reload caddy`. Si Caddy ne peut pas lire votre dossier personnel, copiez ce fichier dans `/etc/caddy/` et importez la copie. **Recopiez-le à chaque relance de l'installateur.**
+   puis vérifie la configuration et recharge Caddy. **Supprimez les anciens blocs pour les mêmes noms** de votre Caddyfile : Caddy refuse un site défini deux fois. Après une relance manuelle de l'assistant, mettez la copie à jour avec `./INSTALL.sh caddy`.
 
 ### Mode Tailscale (Linux)
 1. Créez un compte gratuit sur [tailscale.com](https://tailscale.com) et [installez Tailscale](https://tailscale.com/download/linux) sur le serveur : `sudo tailscale up`.
@@ -64,9 +64,16 @@ Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs p
 ## 4. Terminer la configuration (5 minutes)
 
 **Home Assistant** (lien « Famille / aidants ») :
-1. Ouvrez-le, créez le compte propriétaire et terminez les étapes d'accueil.
-2. Cliquez sur votre nom (en bas à gauche) > **Sécurité** > **Jetons d'accès longue durée** > **Créer un jeton**, puis copiez-le.
-3. Collez-le quand l'installateur le demande, ou plus tard avec `./INSTALL.sh ha-token`.
+
+Tant que l'étape 3 ci-dessous n'est pas faite, le lien aidants répond **« 400: Bad Request »**. C'est normal : Home Assistant refuse les requêtes venant d'un reverse proxy tant que vous ne l'avez pas autorisé dans ses propres réglages, et depuis la version 2026.8 cela ne se fait que dans son interface, via une connexion *directe*.
+
+1. Ouvrez Home Assistant **directement**, sans passer par le proxy :
+   - sur un VPS, depuis votre ordinateur : `ssh -L 8123:127.0.0.1:8123 vous@votre-serveur`, puis allez sur **http://localhost:8123** (gardez la fenêtre SSH ouverte) ;
+   - sur un serveur maison avec écran : ouvrez **http://localhost:8123** sur le serveur lui-même.
+2. Créez le compte propriétaire et terminez les étapes d'accueil.
+3. **Paramètres > Système > Réseau > Serveur HTTP :** activez **Utiliser X-Forwarded-For**, ajoutez les proxys de confiance `127.0.0.1`, `::1` et `172.16.0.0/12`, puis enregistrez. Home Assistant redémarre ; rechargez la page et **confirmez les nouveaux réglages dans les 5 minutes**, sinon ils sont annulés. Le lien aidants fonctionne alors.
+4. Cliquez sur votre nom (en bas à gauche) > **Sécurité** > **Jetons d'accès longue durée** > **Créer un jeton**, puis copiez-le.
+5. Collez-le quand l'installateur le demande, ou plus tard avec `./INSTALL.sh ha-token`.
 
 **Immich** (lien « Photos de famille ») :
 1. Ouvrez-le et créez le compte administrateur.
@@ -96,5 +103,5 @@ Tout ce qui compte est dans le dossier `data/` (photos, Home Assistant) et dans 
 | La tablette indique « pas encore associée » | Ouvrez une fois sur la tablette l'adresse de démarrage complète (avec `?key=…`). |
 | Le message de la famille ne se met jamais à jour | Le jeton Home Assistant manque ou a été supprimé : `./INSTALL.sh ha-token`. |
 | L'appel vidéo se connecte mais sans son ni image | Le port UDP 10000 n'est pas joignable : vérifiez le pare-feu/la box, et que l'IP publique saisie dans l'assistant est correcte. |
-| Home Assistant affiche « 400: Bad Request » | Vérifiez que `data/homeassistant/configuration.yaml` contient toujours la section `http:` du modèle. |
+| Home Assistant affiche « 400: Bad Request » | L'accès par reverse proxy n'est pas encore autorisé et confirmé : faites l'étape 3 de « Home Assistant » ci-dessus via une connexion directe. |
 | Le diaporama affiche « Forbidden » | Ouvrez-le depuis le bouton Photos de la tablette (le cookie de la clé tablette est nécessaire). |

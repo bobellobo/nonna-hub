@@ -36,8 +36,8 @@ HA_TEMPLATE = ROOT / "homeassistant" / "configuration.yaml"
 
 HOST_OS = os.environ.get("NONNA_HOST_OS") or platform.system().lower()
 IN_CONTAINER = os.environ.get("NONNA_IN_CONTAINER") == "1"
-# Repo path as seen from the host (differs from ROOT when running in a container).
-HOST_ROOT = os.environ.get("NONNA_HOST_ROOT") or str(ROOT)
+# Where INSTALL.sh copies the edge Caddyfile for a Caddy already installed on the host.
+HOST_CADDY_COPY = "/etc/caddy/nonnahub.Caddyfile"
 
 # Ports used by the edge proxy in single-host modes (tailscale / lan).
 EDGE_PORTS = {"photos": 9441, "slideshow": 9442, "meet": 9443, "care": 9444}
@@ -80,8 +80,8 @@ TEXTS = {
         "care_link": "Family / caregivers (Home Assistant)",
         "photos_link": "Family photos upload (Immich)",
         "meet_link": "Video room",
-        "host_caddy": "Add this line to your existing Caddyfile (e.g. /etc/caddy/Caddyfile), then reload Caddy:",
-        "host_caddy_perm": "(Caddy must be able to read that file; copy it to /etc/caddy/ if it cannot.)",
+        "host_caddy": "Add this line to your existing /etc/caddy/Caddyfile (once), and remove any older blocks for the same names:",
+        "host_caddy_perm": "INSTALL.sh copies the generated file there (Caddy cannot read your home folder) and reloads Caddy.",
         "firewall": "Open these ports in your firewall / router: {ports}",
         "invalid": "Invalid value, please try again.",
         "yes": "y",
@@ -116,8 +116,8 @@ TEXTS = {
         "care_link": "Famille / aidants (Home Assistant)",
         "photos_link": "Envoi des photos de famille (Immich)",
         "meet_link": "Salle d'appel vidéo",
-        "host_caddy": "Ajoutez cette ligne à votre Caddyfile existant (ex. /etc/caddy/Caddyfile), puis rechargez Caddy :",
-        "host_caddy_perm": "(Caddy doit pouvoir lire ce fichier ; sinon copiez-le dans /etc/caddy/.)",
+        "host_caddy": "Ajoutez cette ligne à votre /etc/caddy/Caddyfile (une seule fois), et supprimez les anciens blocs pour les mêmes noms :",
+        "host_caddy_perm": "INSTALL.sh y copie le fichier généré (Caddy ne peut pas lire votre dossier personnel) et recharge Caddy.",
         "firewall": "Ouvrez ces ports dans votre pare-feu / box : {ports}",
         "invalid": "Valeur invalide, réessayez.",
         "yes": "o",
@@ -494,8 +494,7 @@ def summary(v=None):
             print("    " + n)
     if v["PROXY_MODE"] == "host":
         print("\n" + T["host_caddy"])
-        rel = EDGE_CADDYFILE.relative_to(ROOT).as_posix()
-        print(f"    import {HOST_ROOT.rstrip('/')}/{rel}")
+        print(f"    import {HOST_CADDY_COPY}")
         print("  " + T["host_caddy_perm"])
 
     ports = []

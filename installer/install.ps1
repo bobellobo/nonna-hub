@@ -43,7 +43,7 @@ function Invoke-Wizard {
     if ($py) {
         & $py (Join-Path $Root "installer\wizard.py") @args
     } else {
-        docker run --rm -it -e NONNA_HOST_OS=windows -e NONNA_IN_CONTAINER=1 -e "NONNA_HOST_ROOT=$Root" `
+        docker run --rm -it -e NONNA_HOST_OS=windows -e NONNA_IN_CONTAINER=1 `
             -v "${Root}:/repo" -w /repo python:3.12-alpine python -I installer/wizard.py @args
     }
     if ($LASTEXITCODE -ne 0) { Stop-WithError "Setup wizard failed." }
@@ -100,9 +100,13 @@ function Start-Stack {
 
 function Read-HaToken {
     Write-Bold "`nHome Assistant token"
-    Write-Host "  1. Open the caregiver link above and create the Home Assistant account."
-    Write-Host "  2. Click your name (bottom-left) > Security > Long-lived access tokens > Create token."
-    Write-Host "  3. Paste it here (or press Enter to do it later with: INSTALL.bat ha-token)."
+    Write-Host "  The caregiver link shows '400: Bad Request' until reverse-proxy access is allowed (one time)."
+    Write-Host "  1. On this PC, open Home Assistant DIRECTLY: http://localhost:$(Get-EnvValue 'HA_PORT')"
+    Write-Host "  2. Create the owner account."
+    Write-Host "  3. Settings > System > Network > HTTP server: enable 'Use X-Forwarded-For', add trusted proxies"
+    Write-Host "     127.0.0.1, ::1, 172.16.0.0/12, save, then CONFIRM the new settings within 5 minutes."
+    Write-Host "  4. Click your name (bottom-left) > Security > Long-lived access tokens > Create token."
+    Write-Host "  5. Paste it here (or press Enter to do it later with: INSTALL.bat ha-token)."
     $token = Read-Host "  Token"
     if ($token) {
         Invoke-Wizard set HA_TOKEN $token
@@ -133,6 +137,11 @@ function Install-NonnaHub {
     Start-Stack
     Test-Health
     Invoke-Wizard summary
+    if ((Get-EnvValue "PROXY_MODE") -eq "host") {
+        # The links above only work once the existing reverse proxy imports the generated file.
+        Write-Bold "Do the Caddy step above now, then reload your Caddy."
+        Read-Host "  Press Enter once Caddy is reloaded / Appuyez sur Entree une fois Caddy recharge" | Out-Null
+    }
     if (-not (Get-EnvValue "HA_TOKEN")) { Read-HaToken }
     if ((",$(Get-EnvValue 'COMPOSE_PROFILES')," -like "*,photos,*") -and -not (Get-EnvValue "IMMICH_API_KEY")) { Read-ImmichKey }
     Write-Bold "`nDone. Next: set up the tablet (docs\*\02-*) and the family (docs\*\03-*)."

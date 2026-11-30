@@ -1,0 +1,20 @@
+# Added to <DATA_DIR>/homeassistant/scripts.yaml by the installer (only if missing), so it can be
+# edited in the Home Assistant UI. The NonnaHub automations call script.nonnahub_alert_family.
+nonnahub_alert_family:
+  alias: NonnaHub – Alert family
+  description: >-
+    Called by the NonnaHub automations (emergency button, video call).
+    Add one "Notifications: Send a notification via mobile_app_..." action per family phone,
+    using {{ title }} and {{ message }} as title and message.
+  icon: mdi:account-alert
+  mode: queued
+  fields:
+    title:
+      description: Notification title
+    message:
+      description: Notification body
+  sequence:
+    - action: persistent_notification.create
+      data:
+        title: "{{ title }}"
+        message: "{{ message }}"

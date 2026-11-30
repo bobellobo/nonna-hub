@@ -1,0 +1,6 @@
+# Added by the installer (via COMPOSE_FILE) in "tailscale" mode, Linux hosts only.
+# Lets the edge Caddy fetch real HTTPS certificates for *.ts.net from the host's tailscaled.
+services:
+  edge:
+    volumes:
+      - /var/run/tailscale/tailscaled.sock:/var/run/tailscale/tailscaled.sock

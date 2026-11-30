@@ -1,0 +1,59 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+NonnaHub is a self-hosted, subscription-free senior tablet hub. An ordinary tablet (typically Android + Fully Kiosk Browser) shows a simple full-screen page with four buttons: video call, photo slideshow, family messages and emergency. Home Assistant is the caregiver/automation backend; the senior never sees its UI.
+
+Two audiences, in order:
+1. **The maintainer's personal deployment** on a Hetzner VPS in public-domain mode, using the host's Caddy (`PROXY_MODE=host`). That VPS also runs Jellyfin/*arr on loopback ports 3001, 3002, 5055, 6767, 7878, 8096, 8686, 8989, 9696 and 12340, so NonnaHub binds `127.0.0.1` only and must never clash with those ports.
+2. **Free public distribution on GitHub** for non-technical users. Keep everything personal (domains, IPs, the maintainer's hostnames) out of tracked files; it lives only in the untracked `docker/.env`.
+
+`docs/ROADMAP.md` tracks done, next and **deferred** work (Windows-as-server gaps live there). Update it when finishing or postponing something.
+
+## Commands
+
+There is no build, lint or test suite. Python is stdlib-only.
+
+```sh
+./INSTALL.sh                    # wizard + pull + up + health checks (Windows: INSTALL.bat → installer/install.ps1)
+./INSTALL.sh status|update|links|logs [svc]|stop|ha-token|immich-key
+python installer/wizard.py configure|summary|get KEY|set KEY VALUE
+cd docker && docker compose config   # validate compose after edits
+```
+
+Test the wizard without Docker by piping answers into a scratch copy of the repo, e.g.
+`printf 'en\nNonna\nEurope/Paris\n3\n192.168.1.50\ny\n\n' | NONNA_HOST_OS=linux python installer/wizard.py configure`.
+Prompt order: lang, name, tz, mode (1 public / 2 tailscale / 3 lan), mode-specific answers, photos, meet (not asked in lan), data dir.
+
+Syntax checks: `bash -n INSTALL.sh`; parse `installer/install.ps1` with `[System.Management.Automation.Language.Parser]::ParseFile`. The ps1 must stay **Windows PowerShell 5.1** compatible: no `&&`, ternaries or `??`.
+
+## Architecture
+
+**Configuration flow.** `installer/wizard.py` is the single source of setup logic. The shell launchers only check prerequisites, run the wizard (natively if Python ≥3.9 exists, otherwise in a `python:3.12-alpine` container with `NONNA_IN_CONTAINER=1` and `NONNA_HOST_ROOT`), then run compose and health checks. The wizard writes:
+- `docker/.env`, laid out like `.env.example`. Secrets are generated once and kept on re-runs; `COMPOSE_PROFILES` and `COMPOSE_FILE` are derived here.
+- `docker/caddy/generated/edge.Caddyfile` (gitignored). It is used by the bundled `edge` container, or `import`ed by a host Caddy. Upstreams are `127.0.0.1:<port>` in host mode and service names in bundled mode.
+- `<DATA_DIR>/homeassistant/`: `configuration.yaml` copied on first run only, empty include files, and a `secrets.yaml` whose `nonnahub_*` entries are rewritten on every run.
+
+Any new setting must be added to `.env.example` (which defines the `.env` layout), and to the `hub` service's `environment:` if Caddy needs it.
+
+**Modes.** `NONNA_MODE` is `public` (sub-domains `care.`, `photos.`, `slideshow.` and `meet.` of `BASE_DOMAIN`), `tailscale` (one `*.ts.net` host, services on edge ports 9441–9444, Caddy gets certs via the mounted tailscaled socket, Linux only) or `lan` (plain HTTP on ports 80 and 9441–9444; Jitsi is forced off because getUserMedia needs a secure context).
+
+**Compose (`docker/docker-compose.yml`).** `hub` and `homeassistant` always run. The `photos` profile adds Immich (server, ML, valkey, postgres) and the `slideshow` service (immich-kiosk). The `meet` profile adds Jitsi (web, prosody, jicofo, jvb; JVB publishes UDP 10000 publicly). The `edge` profile adds the bundled Caddy. The Immich DB uses a named volume (bind mounts break on Docker Desktop/NTFS).
+
+**Hub = Caddy as a backend-for-frontend (`docker/hub/Caddyfile`).** It serves `client/` and `/config.json` (built from env vars; no secrets). It also proxies a fixed allow-list to Home Assistant:
+- `GET /api/note` → `input_text.nonna_latest_note`, with `HA_TOKEN` injected server-side.
+- `POST /api/emergency` and `POST /api/call-started` → HA webhooks, whose random IDs come from `.env` and must match HA's `secrets.yaml`.
+
+All `/api/*` calls require the `nonna_key=<TABLET_KEY>` cookie. The tablet gets it by opening the start URL `?key=…` once; `client/app.js` sets the cookie, scoped to `COOKIE_DOMAIN` in public mode so `slideshow.` (also cookie-gated in the edge Caddyfile) receives it. **Never put an HA token or webhook ID in `client/`.**
+
+**Home Assistant (`homeassistant/`).** `packages/nonnahub.yaml` (mounted read-only into `/config/packages`) holds all NonnaHub logic: the note `input_text` (deliberately without `initial:`), a `nonnahub_alert_family` script that family phones' notify actions get added to, and the emergency and call-started webhook automations (`local_only: false`; the secret webhook ID is the protection). It uses the modern `triggers:`/`actions:` syntax. `configuration.yaml` is a starter template that sets `http.use_x_forwarded_for` and `trusted_proxies` for Docker ranges; without them Caddy's X-Forwarded-For causes HTTP 400.
+
+**Client (`client/`).** Plain HTML/CSS/JS with no build step. Strings live in `i18n.js` (`en`, `fr`); the language comes from `NONNA_LANG` via `/config.json`. The emergency flow must never claim success unless the POST returned OK.
+
+## Conventions
+
+- Docs exist in both `docs/en/` and `docs/fr/` (and `README.md` / `README.fr.md`); change both together.
+- Line endings are enforced by `.gitattributes` (LF for sh/py/yml/Caddyfile, CRLF for bat/ps1).
+- Nothing in the Docker/Caddy layer has been run yet (no Docker on the dev machine). Treat image tags, Immich/Jitsi env vars and Caddy directive ordering as unverified until the first VPS deploy.

@@ -1,0 +1,96 @@
+# NonnaHub package for Home Assistant.
+#
+# Required entries in secrets.yaml (the installer generates them):
+#   nonnahub_emergency_webhook_id: <random>   # same value as HA_EMERGENCY_WEBHOOK_ID in docker/.env
+#   nonnahub_call_webhook_id: <random>        # same value as HA_CALL_WEBHOOK_ID
+#   nonnahub_meet_url: <video room link sent to the family>
+#
+# To get alerts on your phone: install the Home Assistant Companion app, log in, then edit
+# script "NonnaHub – Alert family" (Settings > Automations & scenes > Scripts) and add a
+# `notify.mobile_app_<your_phone>` action for each family member.
+
+input_text:
+  # Shown on the tablet's "Latest family note" banner. Edit it from the Home Assistant app.
+  # No `initial:` on purpose, so the note survives restarts.
+  nonna_latest_note:
+    name: NonnaHub – Family note
+    icon: mdi:message-text
+    max: 255
+    mode: text
+
+  nonnahub_meet_url:
+    name: NonnaHub – Video room link
+    icon: mdi:video
+    max: 255
+    initial: !secret nonnahub_meet_url
+
+script:
+  nonnahub_alert_family:
+    alias: NonnaHub – Alert family
+    description: Called by the NonnaHub automations. Add your phones' notify actions here.
+    mode: queued
+    fields:
+      title:
+        description: Notification title
+      message:
+        description: Notification body
+    sequence:
+      - action: persistent_notification.create
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+      # Example – uncomment and adapt (one block per phone):
+      # - action: notify.mobile_app_my_phone
+      #   continue_on_error: true
+      #   data:
+      #     title: "{{ title }}"
+      #     message: "{{ message }}"
+      #     data:
+      #       priority: high
+      #       ttl: 0
+      #       push:
+      #         sound:
+      #           name: default
+      #           critical: 1
+      #           volume: 1.0
+
+automation:
+  - id: nonnahub_emergency_alert
+    alias: NonnaHub – Emergency button
+    description: The emergency button was confirmed on the tablet.
+    mode: single
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret nonnahub_emergency_webhook_id
+        allowed_methods: [POST]
+        # The hub forwards the real client address; the webhook ID itself is the secret.
+        local_only: false
+    actions:
+      - action: script.nonnahub_alert_family
+        data:
+          title: "🚨 URGENCE / EMERGENCY – NonnaHub"
+          message: >
+            Le bouton d'urgence a été pressé sur la tablette à {{ now().strftime('%H:%M') }}.
+            Appelez tout de suite. /
+            The emergency button was pressed on the tablet at {{ now().strftime('%H:%M') }}.
+            Please call right away.
+
+  - id: nonnahub_call_started
+    alias: NonnaHub – Video call started
+    description: The video call button was pressed on the tablet.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret nonnahub_call_webhook_id
+        allowed_methods: [POST]
+        local_only: false
+    actions:
+      - action: script.nonnahub_alert_family
+        data:
+          title: "📞 Appel vidéo / Video call – NonnaHub"
+          message: >
+            La tablette vous attend dans l'appel vidéo / The tablet is waiting in the video call:
+            {{ states('input_text.nonnahub_meet_url') }}
+      # Avoid a burst of notifications if the button is pressed repeatedly.
+      - delay: "00:02:00"

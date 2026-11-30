@@ -1,0 +1,547 @@
+#!/usr/bin/env python3
+"""NonnaHub setup wizard.
+
+Pure standard library so it runs either with the host's Python or inside a throwaway
+`python:3-alpine` container (INSTALL.sh / INSTALL.bat decide which).
+
+Commands:
+  configure            Ask plain-language questions, then write docker/.env, the edge
+                       Caddyfile and the Home Assistant starter files. Safe to re-run:
+                       previous answers become defaults and secrets are kept.
+  set KEY [VALUE]      Set one value in docker/.env (prompts if VALUE is omitted).
+  get KEY              Print one value from docker/.env.
+  summary              Print the access links again.
+
+Environment:
+  NONNA_HOST_OS        windows | linux | darwin  (set by the launcher; the container
+                       would otherwise always report linux)
+  NONNA_IN_CONTAINER   1 when running in a container (host port checks are skipped)
+"""
+
+import ipaddress
+import os
+import platform
+import re
+import secrets
+import socket
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DOCKER_DIR = ROOT / "docker"
+ENV_FILE = DOCKER_DIR / ".env"
+ENV_EXAMPLE = DOCKER_DIR / ".env.example"
+EDGE_CADDYFILE = DOCKER_DIR / "caddy" / "generated" / "edge.Caddyfile"
+HA_TEMPLATE = ROOT / "homeassistant" / "configuration.yaml"
+
+HOST_OS = os.environ.get("NONNA_HOST_OS") or platform.system().lower()
+IN_CONTAINER = os.environ.get("NONNA_IN_CONTAINER") == "1"
+# Repo path as seen from the host (differs from ROOT when running in a container).
+HOST_ROOT = os.environ.get("NONNA_HOST_ROOT") or str(ROOT)
+
+# Ports used by the edge proxy in single-host modes (tailscale / lan).
+EDGE_PORTS = {"photos": 9441, "slideshow": 9442, "meet": 9443, "care": 9444}
+
+SECRET_KEYS = [
+    "TABLET_KEY", "DB_PASSWORD", "JICOFO_AUTH_PASSWORD", "JVB_AUTH_PASSWORD",
+    "HA_EMERGENCY_WEBHOOK_ID", "HA_CALL_WEBHOOK_ID", "JITSI_ROOM",
+]
+
+# --------------------------------------------------------------------------- texts
+
+TEXTS = {
+    "en": {
+        "welcome": "NonnaHub setup. Press Enter to keep the value shown in [brackets].",
+        "lang": "Language of the tablet (fr/en)",
+        "name": "First name or nickname shown on the tablet (e.g. Nonna)",
+        "tz": "Time zone (e.g. Europe/Paris)",
+        "mode_title": "How will the family reach NonnaHub?",
+        "mode_public": "From anywhere, with my own domain name (VPS or home server with open ports)",
+        "mode_tailscale": "Through Tailscale, a free private network app (no domain, no open ports)",
+        "mode_lan": "Only from the home Wi-Fi (simplest, but NO video calls)",
+        "mode_tailscale_linux": "(Linux servers only for now)",
+        "choice": "Your choice",
+        "domain": "Main domain for the tablet (e.g. nonna.example.com)",
+        "dns_needed": "Point these DNS names to this server's public IP (an A record each, or one wildcard *.{base}):",
+        "proxy": "Is a reverse proxy (Caddy) ALREADY running on this server for other sites? (y/n)",
+        "public_ip": "Public IP address of this server (used by video calls)",
+        "ts_host": "This server's Tailscale name (e.g. nuc.tail1234.ts.net)",
+        "ts_ip": "This server's Tailscale IP (100.x.y.z)",
+        "lan_ip": "This server's IP address on the home network",
+        "photos": "Enable family photos (Immich + slideshow)? (y/n)",
+        "meet": "Enable video calls (Jitsi)? (y/n)",
+        "lan_no_meet": "Video calls need HTTPS, which home-Wi-Fi mode cannot provide. They stay off; choose Tailscale or a domain to get them.",
+        "data_dir": "Where to keep photos and settings (relative to docker/)",
+        "port_busy": "Port {port} ({what}) is already in use on this machine. That is fine if NonnaHub is already running; otherwise change {key} in docker/.env.",
+        "port_skip": "Port checks skipped (running in a container); Docker will report conflicts on start.",
+        "written": "Configuration written:",
+        "links": "Your NonnaHub links",
+        "tablet_link": "Tablet start URL (keep it private, it contains the tablet key)",
+        "care_link": "Family / caregivers (Home Assistant)",
+        "photos_link": "Family photos upload (Immich)",
+        "meet_link": "Video room",
+        "host_caddy": "Add this line to your existing Caddyfile (e.g. /etc/caddy/Caddyfile), then reload Caddy:",
+        "host_caddy_perm": "(Caddy must be able to read that file; copy it to /etc/caddy/ if it cannot.)",
+        "firewall": "Open these ports in your firewall / router: {ports}",
+        "invalid": "Invalid value, please try again.",
+        "yes": "y",
+    },
+    "fr": {
+        "welcome": "Installation de NonnaHub. Appuyez sur Entrée pour garder la valeur entre [crochets].",
+        "lang": "Langue de la tablette (fr/en)",
+        "name": "Prénom ou surnom affiché sur la tablette (ex. Nonna)",
+        "tz": "Fuseau horaire (ex. Europe/Paris)",
+        "mode_title": "Comment la famille accédera-t-elle à NonnaHub ?",
+        "mode_public": "De partout, avec mon propre nom de domaine (VPS ou serveur maison avec ports ouverts)",
+        "mode_tailscale": "Via Tailscale, une appli de réseau privé gratuite (sans domaine ni ports ouverts)",
+        "mode_lan": "Uniquement depuis le Wi-Fi de la maison (le plus simple, mais SANS appels vidéo)",
+        "mode_tailscale_linux": "(serveurs Linux uniquement pour l'instant)",
+        "choice": "Votre choix",
+        "domain": "Domaine principal de la tablette (ex. nonna.exemple.fr)",
+        "dns_needed": "Faites pointer ces noms DNS vers l'IP publique du serveur (un enregistrement A chacun, ou un joker *.{base}) :",
+        "proxy": "Un reverse proxy (Caddy) tourne-t-il DÉJÀ sur ce serveur pour d'autres sites ? (o/n)",
+        "public_ip": "Adresse IP publique du serveur (utilisée par les appels vidéo)",
+        "ts_host": "Nom Tailscale du serveur (ex. nuc.tail1234.ts.net)",
+        "ts_ip": "IP Tailscale du serveur (100.x.y.z)",
+        "lan_ip": "Adresse IP du serveur sur le réseau de la maison",
+        "photos": "Activer les photos de famille (Immich + diaporama) ? (o/n)",
+        "meet": "Activer les appels vidéo (Jitsi) ? (o/n)",
+        "lan_no_meet": "Les appels vidéo exigent le HTTPS, impossible en mode Wi-Fi maison. Ils restent désactivés ; choisissez Tailscale ou un domaine pour les avoir.",
+        "data_dir": "Où ranger photos et réglages (relatif à docker/)",
+        "port_busy": "Le port {port} ({what}) est déjà utilisé sur cette machine. Normal si NonnaHub tourne déjà ; sinon changez {key} dans docker/.env.",
+        "port_skip": "Vérification des ports ignorée (exécution en conteneur) ; Docker signalera les conflits au démarrage.",
+        "written": "Configuration écrite :",
+        "links": "Vos liens NonnaHub",
+        "tablet_link": "Adresse de démarrage de la tablette (à garder privée, elle contient la clé)",
+        "care_link": "Famille / aidants (Home Assistant)",
+        "photos_link": "Envoi des photos de famille (Immich)",
+        "meet_link": "Salle d'appel vidéo",
+        "host_caddy": "Ajoutez cette ligne à votre Caddyfile existant (ex. /etc/caddy/Caddyfile), puis rechargez Caddy :",
+        "host_caddy_perm": "(Caddy doit pouvoir lire ce fichier ; sinon copiez-le dans /etc/caddy/.)",
+        "firewall": "Ouvrez ces ports dans votre pare-feu / box : {ports}",
+        "invalid": "Valeur invalide, réessayez.",
+        "yes": "o",
+    },
+}
+
+T = TEXTS["en"]
+
+# --------------------------------------------------------------------------- .env helpers
+
+
+def read_env(path):
+    values = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, value = line.partition("=")
+            values[key.strip()] = value.strip().strip('"').strip("'")
+    return values
+
+
+def write_env(values):
+    """Rewrite docker/.env following the layout of .env.example; extra keys go at the end."""
+    lines, seen = [], set()
+    template = ENV_EXAMPLE.read_text(encoding="utf-8").splitlines() if ENV_EXAMPLE.exists() else []
+    for line in template:
+        m = re.match(r"^([A-Z0-9_]+)=", line)
+        if m:
+            key = m.group(1)
+            seen.add(key)
+            lines.append(f"{key}={values.get(key, '')}")
+        else:
+            lines.append(line)
+    extra = [k for k in values if k not in seen]
+    if extra:
+        lines += ["", "# Other"] + [f"{k}={values[k]}" for k in extra]
+    ENV_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    try:
+        os.chmod(ENV_FILE, 0o600)
+    except OSError:
+        pass
+
+
+# --------------------------------------------------------------------------- prompts
+
+
+def ask(label, default="", validate=None):
+    while True:
+        suffix = f" [{default}]" if default else ""
+        try:
+            answer = input(f"? {label}{suffix}: ").strip()
+        except EOFError:
+            answer = ""
+        value = answer or default
+        if validate is None or validate(value):
+            return value
+        print("  " + T["invalid"])
+
+
+def ask_yes(label, default=True):
+    yes = T["yes"]
+    default_txt = yes if default else "n"
+    value = ask(label, default_txt, lambda v: v.lower()[:1] in ("y", "o", "n"))
+    return value.lower()[:1] in ("y", "o")
+
+
+def ask_choice(title, options, default):
+    print(f"\n{title}")
+    for i, text in enumerate(options, 1):
+        print(f"  {i}) {text}")
+    value = ask(T["choice"], str(default), lambda v: v.isdigit() and 1 <= int(v) <= len(options))
+    return int(value)
+
+
+# --------------------------------------------------------------------------- validators / detection
+
+DOMAIN_RE = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+
+def is_domain(v):
+    return bool(DOMAIN_RE.match(v.lower()))
+
+
+def is_ip(v):
+    try:
+        ipaddress.ip_address(v)
+        return True
+    except ValueError:
+        return False
+
+
+def is_safe_text(v):
+    # Ends up inside a JSON string served by Caddy: keep it simple.
+    return len(v) <= 40 and not any(c in v for c in '"\\{}$`\n')
+
+
+def resolve(host):
+    try:
+        return socket.gethostbyname(host)
+    except OSError:
+        return ""
+
+
+def local_ip():
+    # No packet is sent: connecting a UDP socket only selects the outgoing interface.
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))
+            return s.getsockname()[0]
+    except OSError:
+        return ""
+
+
+def default_timezone():
+    tz = os.environ.get("TZ")
+    if tz:
+        return tz
+    try:
+        link = os.readlink("/etc/localtime")
+        if "zoneinfo/" in link:
+            return link.split("zoneinfo/", 1)[1]
+    except OSError:
+        pass
+    tzfile = Path("/etc/timezone")
+    if tzfile.exists():
+        return tzfile.read_text().strip()
+    return "Europe/Paris"
+
+
+def port_in_use(port):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.3)
+        return s.connect_ex(("127.0.0.1", int(port))) == 0
+
+
+def gen_secret(nbytes=24):
+    return secrets.token_hex(nbytes)
+
+
+# --------------------------------------------------------------------------- URL plan
+
+
+def build_urls(v):
+    """Return the public URLs and upstreams for the chosen mode."""
+    mode, photos, meet = v["NONNA_MODE"], v["ENABLE_PHOTOS"] == "1", v["ENABLE_MEET"] == "1"
+    urls = {}
+    if mode == "public":
+        base = v["BASE_DOMAIN"]
+        urls = {
+            "hub": f"https://{base}",
+            "care": f"https://care.{base}",
+            "photos": f"https://photos.{base}",
+            "slideshow": f"https://slideshow.{base}",
+            "meet": f"https://meet.{base}",
+        }
+    else:
+        host = v["TAILSCALE_HOST"] if mode == "tailscale" else v["LAN_IP"]
+        scheme = "https" if mode == "tailscale" else "http"
+        urls = {"hub": f"{scheme}://{host}"}
+        for name, port in EDGE_PORTS.items():
+            urls[name] = f"{scheme}://{host}:{port}"
+    if not photos:
+        urls.pop("photos"), urls.pop("slideshow")
+    if not meet:
+        urls.pop("meet")
+    return urls
+
+
+def upstreams(v):
+    if v["PROXY_MODE"] == "host":
+        return {
+            "hub": f"127.0.0.1:{v['HUB_PORT']}",
+            "care": f"127.0.0.1:{v['HA_PORT']}",
+            "photos": f"127.0.0.1:{v['PHOTOS_PORT']}",
+            "slideshow": f"127.0.0.1:{v['SLIDESHOW_PORT']}",
+            "meet": f"127.0.0.1:{v['MEET_PORT']}",
+        }
+    return {
+        "hub": "hub:80",
+        "care": "homeassistant:8123",
+        "photos": "immich-server:2283",
+        "slideshow": "slideshow:3000",
+        "meet": "jitsi-web:80",
+    }
+
+
+def render_caddyfile(v, urls):
+    ups = upstreams(v)
+    out = [
+        "# Generated by installer/wizard.py - do not edit, re-run the installer instead.",
+        f"# Mode: {v['NONNA_MODE']} / proxy: {v['PROXY_MODE']}",
+        "",
+    ]
+    if v["NONNA_MODE"] == "lan":
+        # Plain HTTP on the home network.
+        addr = {"hub": "http://:80", **{k: f"http://:{p}" for k, p in EDGE_PORTS.items()}}
+    else:
+        addr = {k: u.replace("https://", "") for k, u in urls.items()}
+        if v["NONNA_MODE"] == "tailscale":
+            addr = {k: "https://" + a for k, a in addr.items()}
+    for name in ("hub", "care", "photos", "slideshow", "meet"):
+        if name not in urls:
+            continue
+        out.append(f"{addr[name]} {{")
+        if name == "slideshow":
+            # Family photos: only the paired tablet (cookie set by the hub page) may see them.
+            out += [
+                "\t@unpaired {",
+                f"\t\tnot header Cookie *nonna_key={v['TABLET_KEY']}*",
+                "\t}",
+                '\trespond @unpaired "Forbidden" 403',
+            ]
+        out.append(f"\treverse_proxy {ups[name]}")
+        out += ["}", ""]
+    EDGE_CADDYFILE.parent.mkdir(parents=True, exist_ok=True)
+    EDGE_CADDYFILE.write_text("\n".join(out), encoding="utf-8")
+
+
+def bootstrap_homeassistant(v, urls):
+    data_dir = (DOCKER_DIR / v["DATA_DIR"]).resolve()
+    ha = data_dir / "homeassistant"
+    ha.mkdir(parents=True, exist_ok=True)
+    (data_dir / "immich" / "library").mkdir(parents=True, exist_ok=True)
+    cfg = ha / "configuration.yaml"
+    if not cfg.exists():
+        cfg.write_text(HA_TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
+    for name, content in (("automations.yaml", "[]\n"), ("scripts.yaml", ""), ("scenes.yaml", "[]\n")):
+        f = ha / name
+        if not f.exists():
+            f.write_text(content, encoding="utf-8")
+    # Keep any user secrets, refresh ours.
+    secrets_file = ha / "secrets.yaml"
+    existing = []
+    if secrets_file.exists():
+        existing = [
+            line for line in secrets_file.read_text(encoding="utf-8").splitlines()
+            if not line.startswith("nonnahub_")
+        ]
+    meet_link = urls.get("meet", "") + ("/" + v["JITSI_ROOM"] if "meet" in urls else "")
+    ours = [
+        f"nonnahub_emergency_webhook_id: {v['HA_EMERGENCY_WEBHOOK_ID']}",
+        f"nonnahub_call_webhook_id: {v['HA_CALL_WEBHOOK_ID']}",
+        f'nonnahub_meet_url: "{meet_link or "-"}"',
+    ]
+    secrets_file.write_text("\n".join(existing + ours) + "\n", encoding="utf-8")
+    return ha
+
+
+# --------------------------------------------------------------------------- commands
+
+
+def configure():
+    global T
+    old = read_env(ENV_FILE)
+    defaults = read_env(ENV_EXAMPLE)
+    v = {**defaults, **old}
+
+    # Migrate pre-wizard .env files (HUB_DOMAIN=nonna.example.com).
+    if not v.get("BASE_DOMAIN") and is_domain(old.get("HUB_DOMAIN", "")):
+        v["BASE_DOMAIN"] = old["HUB_DOMAIN"]
+
+    lang = ask("Language / Langue (fr/en)", v.get("NONNA_LANG") or "fr", lambda x: x in TEXTS)
+    T = TEXTS[lang]
+    v["NONNA_LANG"] = lang
+    print("\n" + T["welcome"] + "\n")
+
+    v["SENIOR_NAME"] = ask(T["name"], v.get("SENIOR_NAME", ""), is_safe_text)
+    v["TZ"] = ask(T["tz"], v.get("TZ") or default_timezone(), lambda x: bool(re.match(r"^[A-Za-z_+\-/0-9]+$", x)))
+
+    modes = ["public", "tailscale", "lan"]
+    tailscale_label = T["mode_tailscale"] + ("" if HOST_OS == "linux" else " " + T["mode_tailscale_linux"])
+    current = modes.index(v["NONNA_MODE"]) + 1 if v.get("NONNA_MODE") in modes else 1
+    while True:
+        choice = ask_choice(T["mode_title"], [T["mode_public"], tailscale_label, T["mode_lan"]], current)
+        if choice == 2 and HOST_OS != "linux":
+            print("  " + T["mode_tailscale_linux"])
+            continue
+        break
+    mode = modes[choice - 1]
+    v["NONNA_MODE"] = mode
+
+    if mode == "public":
+        v["BASE_DOMAIN"] = ask(T["domain"], v.get("BASE_DOMAIN", ""), is_domain).lower()
+        v["PROXY_MODE"] = "host" if ask_yes(T["proxy"], v.get("PROXY_MODE") == "host") else "bundled"
+        guess = v.get("JVB_ADVERTISE_IPS") or resolve(v["BASE_DOMAIN"])
+        v["JVB_ADVERTISE_IPS"] = ask(T["public_ip"], guess, is_ip)
+    elif mode == "tailscale":
+        v["PROXY_MODE"] = "bundled"
+        v["TAILSCALE_HOST"] = ask(T["ts_host"], v.get("TAILSCALE_HOST", ""), lambda x: x.endswith(".ts.net") and is_domain(x)).lower()
+        guess = v.get("JVB_ADVERTISE_IPS") or resolve(v["TAILSCALE_HOST"])
+        v["JVB_ADVERTISE_IPS"] = ask(T["ts_ip"], guess, is_ip)
+    else:
+        v["PROXY_MODE"] = "bundled"
+        v["LAN_IP"] = ask(T["lan_ip"], v.get("LAN_IP") or local_ip(), is_ip)
+        v["JVB_ADVERTISE_IPS"] = v["LAN_IP"]
+
+    v["ENABLE_PHOTOS"] = "1" if ask_yes(T["photos"], v.get("ENABLE_PHOTOS", "1") == "1") else "0"
+    if mode == "lan":
+        print("  " + T["lan_no_meet"])
+        v["ENABLE_MEET"] = "0"
+    else:
+        v["ENABLE_MEET"] = "1" if ask_yes(T["meet"], v.get("ENABLE_MEET", "1") == "1") else "0"
+
+    v["DATA_DIR"] = ask(T["data_dir"], v.get("DATA_DIR") or "../data")
+
+    # Secrets: generate once, keep forever (changing them breaks existing data/pairing).
+    for key in SECRET_KEYS:
+        if not v.get(key) or v[key].startswith("change-me"):
+            v[key] = gen_secret(8) if key == "JITSI_ROOM" else gen_secret()
+
+    # Derived values ---------------------------------------------------------
+    urls = build_urls(v)
+    profiles = [p for p, on in (("photos", v["ENABLE_PHOTOS"]), ("meet", v["ENABLE_MEET"])) if on == "1"]
+    if v["PROXY_MODE"] == "bundled":
+        profiles.append("edge")
+    v["COMPOSE_PROFILES"] = ",".join(profiles)
+    if mode == "tailscale":
+        v["COMPOSE_FILE"] = "docker-compose.yml:docker-compose.tailscale.yml"
+    else:
+        v.pop("COMPOSE_FILE", None)  # an empty COMPOSE_FILE confuses docker compose
+    v["COOKIE_DOMAIN"] = v["BASE_DOMAIN"] if mode == "public" else ""
+    v["TABLET_PHOTOS_URL"] = urls.get("slideshow", "")
+    v["TABLET_MEET_URL"] = urls["meet"] + "/" + v["JITSI_ROOM"] if "meet" in urls else ""
+    v["JITSI_PUBLIC_URL"] = urls.get("meet", "")
+    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY"):
+        v.pop(key, None)  # obsolete pre-wizard keys
+
+    # Port checks ------------------------------------------------------------
+    print()
+    if IN_CONTAINER:
+        print("  " + T["port_skip"])
+    else:
+        checks = [("HUB_PORT", "hub"), ("HA_PORT", "Home Assistant")]
+        if "photos" in profiles:
+            checks += [("PHOTOS_PORT", "Immich"), ("SLIDESHOW_PORT", "slideshow")]
+        if "meet" in profiles:
+            checks += [("MEET_PORT", "Jitsi")]
+        if "edge" in profiles:
+            checks += [("", "80"), ("", "443")]
+        for key, what in checks:
+            port = v[key] if key else what
+            if port_in_use(port):
+                print("  ! " + T["port_busy"].format(port=port, what=what, key=key or "PROXY_MODE"))
+
+    write_env(v)
+    render_caddyfile(v, urls)
+    ha_dir = bootstrap_homeassistant(v, urls)
+
+    print("\n" + T["written"])
+    for p in (ENV_FILE, EDGE_CADDYFILE, ha_dir):
+        print("  - " + str(p.relative_to(ROOT) if p.is_relative_to(ROOT) else p))
+    summary(v)
+
+
+def summary(v=None):
+    global T
+    v = v or read_env(ENV_FILE)
+    T = TEXTS.get(v.get("NONNA_LANG", "en"), TEXTS["en"])
+    urls = build_urls(v)
+    print(f"\n=== {T['links']} ===")
+    print(f"  {T['tablet_link']}:\n    {urls['hub']}/?key={v['TABLET_KEY']}")
+    print(f"  {T['care_link']}:\n    {urls['care']}")
+    if "photos" in urls:
+        print(f"  {T['photos_link']}:\n    {urls['photos']}")
+    if "meet" in urls:
+        print(f"  {T['meet_link']}:\n    {urls['meet']}/{v['JITSI_ROOM']}")
+
+    if v["NONNA_MODE"] == "public":
+        names = [u.replace("https://", "") for u in urls.values()]
+        print("\n" + T["dns_needed"].format(base=v["BASE_DOMAIN"]))
+        for n in names:
+            print("    " + n)
+    if v["PROXY_MODE"] == "host":
+        print("\n" + T["host_caddy"])
+        rel = EDGE_CADDYFILE.relative_to(ROOT).as_posix()
+        print(f"    import {HOST_ROOT.rstrip('/')}/{rel}")
+        print("  " + T["host_caddy_perm"])
+
+    ports = []
+    if v["NONNA_MODE"] == "public":
+        ports += ["80/tcp", "443/tcp"]
+    if v.get("ENABLE_MEET") == "1" and v["NONNA_MODE"] != "tailscale":
+        ports.append(f"{v.get('JVB_PORT') or 10000}/udp")
+    if ports:
+        print("\n" + T["firewall"].format(ports=", ".join(ports)))
+    print()
+
+
+def cmd_set(key, value=None):
+    values = read_env(ENV_FILE)
+    if value is None:
+        value = ask(key, values.get(key, ""))
+    if not re.match(r"^[A-Za-z0-9._\-:/+=]*$", value):
+        sys.exit("Refusing value with unexpected characters.")
+    values[key] = value
+    write_env(values)
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else "configure"
+    if cmd == "configure":
+        configure()
+    elif cmd == "summary":
+        summary()
+    elif cmd == "set" and len(argv) in (3, 4):
+        cmd_set(argv[2], argv[3] if len(argv) == 4 else None)
+    elif cmd == "get" and len(argv) == 3:
+        print(read_env(ENV_FILE).get(argv[2], ""))
+    else:
+        print(__doc__)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError):
+            pass
+    try:
+        sys.exit(main(sys.argv))
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

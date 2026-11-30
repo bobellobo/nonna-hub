@@ -3,215 +3,44 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#f6f3ee" />
   <title>NonnaHub</title>
-  <style>
-    :root {
-      --bg: #f6f3ee;
-      --card: #ffffff;
-      --text: #1b222c;
-      --muted: #526071;
-      --call: #1d6fa5;
-      --photos: #2b7a4b;
-      --messages: #b86b19;
-      --emergency: #b91c1c;
-      --border: #d9dee5;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      display: flex;
-      flex-direction: column;
-      padding: 24px;
-      gap: 20px;
-    }
-
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      background: var(--card);
-      border: 2px solid var(--border);
-      border-radius: 20px;
-      padding: 18px 24px;
-    }
-
-    .greeting {
-      font-size: 2rem;
-      font-weight: 800;
-      margin: 0;
-    }
-
-    .clock {
-      font-size: 1.75rem;
-      font-weight: 700;
-      color: var(--muted);
-    }
-
-    .message-banner {
-      background: #fff8eb;
-      border: 2px solid #f0c987;
-      border-radius: 20px;
-      padding: 18px 24px;
-      font-size: 1.35rem;
-      line-height: 1.4;
-    }
-
-    .message-banner strong {
-      display: block;
-      font-size: 1rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--messages);
-      margin-bottom: 6px;
-    }
-
-    .grid {
-      flex: 1;
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 20px;
-    }
-
-    button.tile {
-      border: none;
-      border-radius: 24px;
-      color: #ffffff;
-      font-family: inherit;
-      font-size: 2rem;
-      font-weight: 800;
-      padding: 28px 20px;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
-      transition: transform 0.12s ease, filter 0.12s ease;
-    }
-
-    button.tile:active {
-      transform: scale(0.98);
-      filter: brightness(0.94);
-    }
-
-    button.tile span.sub {
-      font-size: 1.1rem;
-      font-weight: 600;
-      opacity: 0.92;
-    }
-
-    .btn-call { background: var(--call); }
-    .btn-photos { background: var(--photos); }
-    .btn-messages { background: var(--messages); }
-    .btn-emergency { background: var(--emergency); }
-
-    /* Modal / Overlay for Messages & Emergency Confirmation */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.72);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      z-index: 50;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal {
-      background: var(--card);
-      border-radius: 24px;
-      max-width: 640px;
-      width: 100%;
-      padding: 28px;
-      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
-    }
-
-    .modal h2 {
-      margin: 0 0 14px;
-      font-size: 1.9rem;
-    }
-
-    .modal p {
-      font-size: 1.3rem;
-      line-height: 1.5;
-      color: var(--muted);
-      margin: 0 0 24px;
-    }
-
-    .modal-actions {
-      display: flex;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-
-    .modal-btn {
-      flex: 1;
-      min-width: 180px;
-      padding: 18px 22px;
-      font-size: 1.3rem;
-      font-weight: 700;
-      border-radius: 16px;
-      border: 2px solid transparent;
-      cursor: pointer;
-    }
-
-    .modal-btn.primary {
-      background: var(--emergency);
-      color: #fff;
-    }
-
-    .modal-btn.secondary {
-      background: #eef2f6;
-      color: var(--text);
-      border-color: var(--border);
-    }
-  </style>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header>
-    <h1 class="greeting" id="greeting">Hello!</h1>
-    <div class="clock" id="clock">--:--</div>
+    <h1 class="greeting" id="greeting"></h1>
+    <div class="clock">
+      <div id="clock">--:--</div>
+      <div class="date" id="date"></div>
+    </div>
   </header>
 
   <section class="message-banner" aria-live="polite">
-    <strong>Latest Family Note</strong>
-    <span id="latest-message">Have a lovely afternoon! We will call you around 6:00 PM.</span>
+    <strong data-i18n="noteTitle"></strong>
+    <span id="latest-message"></span>
+    <small class="status" id="status" hidden></small>
   </section>
 
   <main class="grid">
-    <button class="tile btn-call" type="button" onclick="openVideoCall()">
-      <span>Video Call</span>
-      <span class="sub">Talk with family</span>
+    <button class="tile btn-call" id="tile-call" type="button">
+      <span data-i18n="callTitle"></span>
+      <span class="sub" data-i18n="callSub"></span>
     </button>
 
-    <button class="tile btn-photos" type="button" onclick="openPhotos()">
-      <span>Photos</span>
-      <span class="sub">Family slideshow</span>
+    <button class="tile btn-photos" id="tile-photos" type="button">
+      <span data-i18n="photosTitle"></span>
+      <span class="sub" data-i18n="photosSub"></span>
     </button>
 
-    <button class="tile btn-messages" type="button" onclick="openMessages()">
-      <span>Messages</span>
-      <span class="sub">Read family notes</span>
+    <button class="tile btn-messages" id="tile-messages" type="button">
+      <span data-i18n="messagesTitle"></span>
+      <span class="sub" data-i18n="messagesSub"></span>
     </button>
 
-    <button class="tile btn-emergency" type="button" onclick="openEmergency()">
-      <span>Emergency</span>
-      <span class="sub">Alert family for help</span>
+    <button class="tile btn-emergency" id="tile-emergency" type="button">
+      <span data-i18n="emergencyTitle"></span>
+      <span class="sub" data-i18n="emergencySub"></span>
     </button>
   </main>
 
@@ -223,86 +52,7 @@
     </div>
   </div>
 
-  <script>
-    const CONFIG = {
-      meetUrl: "https://meet.nonna.bobellobo.com/family-room",
-      photosUrl: "https://photos.nonna.bobellobo.com"
-    };
-
-    function updateClockAndGreeting() {
-      const now = new Date();
-      const hours = now.getHours();
-      const minutes = String(now.getMinutes()).padStart(2, "0");
-      document.getElementById("clock").textContent = `${hours}:${minutes}`;
-
-      let greet = "Hello!";
-      if (hours < 12) greet = "Good morning!";
-      else if (hours < 18) greet = "Good afternoon!";
-      else greet = "Good evening!";
-      document.getElementById("greeting").textContent = greet;
-    }
-
-    function openModal(title, body, buttons) {
-      document.getElementById("modal-title").textContent = title;
-      document.getElementById("modal-body").textContent = body;
-      const actions = document.getElementById("modal-actions");
-      actions.innerHTML = "";
-      buttons.forEach((btn) => {
-        const el = document.createElement("button");
-        el.type = "button";
-        el.className = `modal-btn ${btn.variant || "secondary"}`;
-        el.textContent = btn.label;
-        el.onclick = btn.onClick;
-        actions.appendChild(el);
-      });
-      document.getElementById("modal").classList.add("open");
-    }
-
-    function closeModal() {
-      document.getElementById("modal").classList.remove("open");
-    }
-
-    function openVideoCall() {
-      window.location.href = CONFIG.meetUrl;
-    }
-
-    function openPhotos() {
-      window.location.href = CONFIG.photosUrl;
-    }
-
-    function openMessages() {
-      const currentNote = document.getElementById("latest-message").textContent;
-      openModal(
-        "Family Messages",
-        currentNote,
-        [{ label: "Close", variant: "secondary", onClick: closeModal }]
-      );
-    }
-
-    function openEmergency() {
-      openModal(
-        "Call for Help?",
-        "This will notify family members right away that you need assistance.",
-        [
-          {
-            label: "Yes, Send Alert",
-            variant: "primary",
-            onClick: () => {
-              // Hook this up to your backend/webhook endpoint once ready
-              openModal(
-                "Alert Sent",
-                "Family members have been notified. Help is on the way.",
-                [{ label: "OK", variant: "secondary", onClick: closeModal }]
-              );
-            }
-          },
-          { label: "Cancel", variant: "secondary", onClick: closeModal }
-        ]
-      );
-    }
-
-    updateClockAndGreeting();
-    setInterval(updateClockAndGreeting, 15000);
-  </script>
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

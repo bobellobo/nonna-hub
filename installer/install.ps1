@@ -1,0 +1,153 @@
+# NonnaHub installer for Windows (Docker Desktop). Launched by INSTALL.bat.
+# Mirrors INSTALL.sh; written for Windows PowerShell 5.1 (no PowerShell 7 syntax).
+#
+#   INSTALL.bat             first install, or re-configure + restart
+#   INSTALL.bat ha-token    paste the Home Assistant token
+#   INSTALL.bat immich-key  paste the Immich API key
+#   INSTALL.bat status | update | links | logs [svc] | stop
+param([string]$Command = "install", [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest)
+
+# Native tools (docker) write progress to stderr; "Stop" would turn that into exceptions in PS 5.1.
+$ErrorActionPreference = "Continue"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$Root = Split-Path -Parent $PSScriptRoot
+$DockerDir = Join-Path $Root "docker"
+$EnvFile = Join-Path $DockerDir ".env"
+
+function Write-Bold($m) { Write-Host $m -ForegroundColor White }
+function Write-Ok($m) { Write-Host "  [OK] $m" -ForegroundColor Green }
+function Write-Warn($m) { Write-Host "  [!]  $m" -ForegroundColor Yellow }
+function Stop-WithError($m) { Write-Host "`n[X] $m" -ForegroundColor Red; exit 1 }
+
+function Test-Prereqs {
+    Write-Bold "Checking prerequisites / Verification des prerequis"
+    if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+        Stop-WithError "Docker Desktop is not installed. Download it from https://www.docker.com/products/docker-desktop/ , start it once, then run INSTALL.bat again."
+    }
+    Write-Ok (docker --version)
+    docker compose version *> $null
+    if ($LASTEXITCODE -ne 0) { Stop-WithError "Docker Compose v2 is missing. Update Docker Desktop." }
+    docker info *> $null
+    if ($LASTEXITCODE -ne 0) { Stop-WithError "Docker Desktop is not running. Start it (whale icon in the taskbar), wait until it says 'running', then retry." }
+    Write-Ok "Docker Desktop is running"
+}
+
+function Invoke-Wizard {
+    $py = $null
+    foreach ($c in @("python", "py")) {
+        $cmd = Get-Command $c -ErrorAction SilentlyContinue
+        # Skip the Microsoft Store stub (WindowsApps\python.exe), which only opens the Store.
+        if ($cmd -and $cmd.Source -notlike "*WindowsApps*") { $py = $cmd.Source; break }
+    }
+    $env:NONNA_HOST_OS = "windows"
+    if ($py) {
+        & $py (Join-Path $Root "installer\wizard.py") @args
+    } else {
+        docker run --rm -it -e NONNA_HOST_OS=windows -e NONNA_IN_CONTAINER=1 -e "NONNA_HOST_ROOT=$Root" `
+            -v "${Root}:/repo" -w /repo python:3.12-alpine python -I installer/wizard.py @args
+    }
+    if ($LASTEXITCODE -ne 0) { Stop-WithError "Setup wizard failed." }
+}
+
+function Get-EnvValue($key) {
+    if (-not (Test-Path $EnvFile)) { return "" }
+    $line = Get-Content $EnvFile | Where-Object { $_ -match "^$key=" } | Select-Object -Last 1
+    if ($line) { return $line.Substring($key.Length + 1) } else { return "" }
+}
+
+function Invoke-Compose {
+    Push-Location $DockerDir
+    try { docker compose @args } finally { Pop-Location }
+}
+
+function Test-Url($name, $url, $timeout) {
+    $waited = 0
+    Write-Host "  ... $name " -NoNewline
+    while ($waited -lt $timeout) {
+        try {
+            Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 5 | Out-Null
+            Write-Host ""; Write-Ok "$name ($url)"; return
+        } catch {
+            if ($_.Exception.Response) { Write-Host ""; Write-Ok "$name ($url)"; return }  # 4xx = up
+        }
+        Start-Sleep -Seconds 3; $waited += 3; Write-Host "." -NoNewline
+    }
+    Write-Host ""; Write-Warn "$name did not answer at $url after ${timeout}s. Check: INSTALL.bat logs"
+}
+
+function Test-Health {
+    Write-Bold "Checking services / Verification des services"
+    $profiles = ",$(Get-EnvValue 'COMPOSE_PROFILES'),"
+    Test-Url "Tablet hub" "http://127.0.0.1:$(Get-EnvValue 'HUB_PORT')/config.json" 60
+    Test-Url "Home Assistant" "http://127.0.0.1:$(Get-EnvValue 'HA_PORT')/" 180
+    if ($profiles -like "*,photos,*") { Test-Url "Immich (photos)" "http://127.0.0.1:$(Get-EnvValue 'PHOTOS_PORT')/api/server/ping" 240 }
+    if ($profiles -like "*,meet,*") { Test-Url "Jitsi (video)" "http://127.0.0.1:$(Get-EnvValue 'MEET_PORT')/" 120 }
+}
+
+function Start-Stack {
+    Write-Bold "Downloading images (first time can take several minutes)"
+    Invoke-Compose pull
+    Write-Bold "Starting NonnaHub"
+    $out = Invoke-Compose up -d --remove-orphans 2>&1 | Out-String
+    Write-Host $out
+    if ($LASTEXITCODE -ne 0) {
+        if ($out -match "port is already allocated|address already in use|ports are not available") {
+            Stop-WithError "A port is already used by another program. Edit the *_PORT values in docker\.env (or stop that program), then run INSTALL.bat again."
+        }
+        Stop-WithError "Docker could not start the stack (see above)."
+    }
+}
+
+function Read-HaToken {
+    Write-Bold "`nHome Assistant token"
+    Write-Host "  1. Open the caregiver link above and create the Home Assistant account."
+    Write-Host "  2. Click your name (bottom-left) > Security > Long-lived access tokens > Create token."
+    Write-Host "  3. Paste it here (or press Enter to do it later with: INSTALL.bat ha-token)."
+    $token = Read-Host "  Token"
+    if ($token) {
+        Invoke-Wizard set HA_TOKEN $token
+        Invoke-Compose up -d hub | Out-Null
+        Write-Ok "Token saved, the tablet will now show the family note."
+    }
+}
+
+function Read-ImmichKey {
+    Write-Bold "`nImmich API key (tablet slideshow)"
+    Write-Host "  1. Open the photos link above and create the Immich admin account."
+    Write-Host "  2. Account settings > API Keys > New API Key."
+    Write-Host "  3. Paste it here (or press Enter to do it later with: INSTALL.bat immich-key)."
+    $key = Read-Host "  API key"
+    if ($key) {
+        Invoke-Wizard set IMMICH_API_KEY $key
+        Invoke-Compose up -d slideshow | Out-Null
+        Write-Ok "Key saved, the slideshow is ready."
+    }
+}
+
+function Install-NonnaHub {
+    Test-Prereqs
+    Write-Host ""
+    Invoke-Wizard configure
+    $go = Read-Host "Start NonnaHub now? / Demarrer maintenant ? [Y/n]"
+    if ($go -match "^[nN]") { Write-Host "Run INSTALL.bat again when ready."; return }
+    Start-Stack
+    Test-Health
+    Invoke-Wizard summary
+    if (-not (Get-EnvValue "HA_TOKEN")) { Read-HaToken }
+    if ((",$(Get-EnvValue 'COMPOSE_PROFILES')," -like "*,photos,*") -and -not (Get-EnvValue "IMMICH_API_KEY")) { Read-ImmichKey }
+    Write-Bold "`nDone. Next: set up the tablet (docs\*\02-*) and the family (docs\*\03-*)."
+}
+
+if ($Command -ne "install" -and -not (Test-Path $EnvFile)) { Stop-WithError "Not configured yet. Run INSTALL.bat first." }
+
+switch ($Command) {
+    "install"    { Install-NonnaHub }
+    "ha-token"   { Read-HaToken }
+    "immich-key" { Read-ImmichKey }
+    "status"     { Invoke-Compose ps; Test-Health }
+    "update"     { Test-Prereqs; Start-Stack; Test-Health }
+    "links"      { Invoke-Wizard summary }
+    "logs"       { Invoke-Compose logs -f --tail 100 @Rest }
+    "stop"       { Invoke-Compose down }
+    default      { Get-Content $PSCommandPath | Select-Object -Skip 1 -First 6; exit 2 }
+}

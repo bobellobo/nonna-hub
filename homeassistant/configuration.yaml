@@ -1,0 +1,23 @@
+# Starter Home Assistant configuration for NonnaHub.
+# The installer copies this file to <DATA_DIR>/homeassistant/ on first install only;
+# after that, edit the copy there. NonnaHub's own logic lives in packages/ (mounted read-only).
+#
+# Already running Home Assistant elsewhere? Skip this file: copy packages/nonnahub.yaml into
+# your packages folder and add the three secrets listed at the top of that file.
+
+default_config:
+
+homeassistant:
+  packages: !include_dir_named packages
+
+http:
+  # Requests arrive through Caddy (hub container or edge proxy).
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 127.0.0.1
+    - ::1
+    - 172.16.0.0/12  # default Docker networks
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml

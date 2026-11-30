@@ -2,6 +2,7 @@
 # NonnaHub installer for Linux / macOS.
 #
 #   ./INSTALL.sh             first install, or re-configure + restart
+#   ./INSTALL.sh caddy       (existing Caddy) copy NonnaHub's config to /etc/caddy and reload
 #   ./INSTALL.sh ha-token    paste the Home Assistant token (enables the family note)
 #   ./INSTALL.sh immich-key  paste the Immich API key (enables the tablet slideshow)
 #   ./INSTALL.sh status      show containers and health
@@ -52,7 +53,6 @@ wizard() {
       --user "$(id -u):$(id -g)" \
       -e NONNA_HOST_OS="$(uname -s | tr '[:upper:]' '[:lower:]')" \
       -e NONNA_IN_CONTAINER=1 \
-      -e NONNA_HOST_ROOT="$ROOT" \
       -v "$ROOT:/repo" -w /repo \
       python:3.12-alpine python -I installer/wizard.py "$@"
   fi
@@ -115,9 +115,15 @@ start_stack() {
 paste_ha_token() {
   echo
   bold "Home Assistant token"
-  echo "  1. Open the caregiver link above and create the Home Assistant account."
-  echo "  2. Click your name (bottom-left) > Security > Long-lived access tokens > Create token."
-  echo "  3. Paste it here (or press Enter to do it later with ./INSTALL.sh ha-token)."
+  echo "  The caregiver link shows '400: Bad Request' until reverse-proxy access is allowed (one time)."
+  echo "  1. Open Home Assistant DIRECTLY, not through the link:"
+  echo "       from your computer: ssh -L 8123:127.0.0.1:$(env_get HA_PORT) $(id -un)@<this-server>"
+  echo "       then browse to http://localhost:8123 (or open that address on this machine if it has a screen)."
+  echo "  2. Create the owner account."
+  echo "  3. Settings > System > Network > HTTP server: enable 'Use X-Forwarded-For', add trusted proxies"
+  echo "     127.0.0.1, ::1, 172.16.0.0/12, save, then CONFIRM the new settings within 5 minutes."
+  echo "  4. Click your name (bottom-left) > Security > Long-lived access tokens > Create token."
+  echo "  5. Paste it here (or press Enter to do it later with ./INSTALL.sh ha-token)."
   read -r -p "  Token: " token || true
   if [[ -n "${token:-}" ]]; then
     wizard set HA_TOKEN "$token"
@@ -140,6 +146,42 @@ paste_immich_key() {
   fi
 }
 
+# Existing Caddy on the host (PROXY_MODE=host): it runs as the `caddy` user, which usually
+# cannot read files in a home folder, so the generated file is copied into /etc/caddy.
+HOST_CADDY_COPY=/etc/caddy/nonnahub.Caddyfile
+host_caddy() {
+  local main=/etc/caddy/Caddyfile
+  echo
+  bold "Caddy (already installed on this server)"
+  if [[ ! -f "$main" ]] || ! command -v caddy >/dev/null 2>&1; then
+    warn "No /etc/caddy/Caddyfile found: copy $DOCKER_DIR/caddy/generated/edge.Caddyfile into your proxy's config yourself."
+    read -r -p "  Press Enter when your proxy is reloaded... " _ || true
+    return 0
+  fi
+  read -r -p "  Copy the NonnaHub config to $HOST_CADDY_COPY and reload Caddy now (uses sudo)? [Y/n] " go || true
+  [[ "${go:-y}" =~ ^[nN] ]] && return 0
+  sudo install -m 644 "$DOCKER_DIR/caddy/generated/edge.Caddyfile" "$HOST_CADDY_COPY"
+  ok "Copied to $HOST_CADDY_COPY"
+  while ! grep -qE "^[[:space:]]*import[[:space:]]+$HOST_CADDY_COPY" "$main"; do
+    warn "Add this line to $main, and delete older blocks for the same domain names:"
+    echo "    import $HOST_CADDY_COPY"
+    read -r -p "  Press Enter when done (or type 'skip') " ans || true
+    [[ "${ans:-}" == "skip" ]] && return 0
+  done
+  # Validate as the caddy user so permission problems show up here, not on reload.
+  if sudo -u caddy caddy validate --config "$main" --adapter caddyfile >/dev/null 2>&1 \
+     || sudo caddy validate --config "$main" --adapter caddyfile >/dev/null 2>&1; then
+    if sudo systemctl reload caddy; then
+      ok "Caddy reloaded"
+    else
+      warn "Reload failed. See: sudo journalctl -u caddy --since '5 min ago'"
+    fi
+  else
+    warn "Caddy rejected the configuration (often a duplicate site block). Details:"
+    sudo caddy validate --config "$main" --adapter caddyfile 2>&1 | grep -iE "error|ambiguous" | tail -5
+  fi
+}
+
 install() {
   check_prereqs
   echo
@@ -149,6 +191,8 @@ install() {
   start_stack
   health
   wizard summary
+  # The links above only work once the host's Caddy serves the generated file.
+  [[ "$(env_get PROXY_MODE)" == "host" ]] && host_caddy
   [[ -z "$(env_get HA_TOKEN)" ]] && paste_ha_token
   if [[ ",$(env_get COMPOSE_PROFILES)," == *",photos,"* && -z "$(env_get IMMICH_API_KEY)" ]]; then
     paste_immich_key
@@ -161,6 +205,7 @@ install() {
 
 case "${1:-install}" in
   install)    install ;;
+  caddy)      host_caddy ;;
   ha-token)   paste_ha_token ;;
   immich-key) paste_immich_key ;;
   status)     compose ps; health ;;
@@ -168,5 +213,5 @@ case "${1:-install}" in
   links)      wizard summary ;;
   logs)       shift; compose logs -f --tail 100 "$@" ;;
   stop)       compose down ;;
-  *)          sed -n '2,12p' "$0"; exit 2 ;;
+  *)          sed -n '2,13p' "$0"; exit 2 ;;
 esac

@@ -11,6 +11,7 @@ Tracks what is done, what is deferred, and known limitations. Keep it current wh
 ## Next
 - [ ] **First real deployment test** on the maintainer's VPS (public mode, host Caddy). Nothing in the Docker/Caddy layer has run yet.
 - [ ] Pin exact image versions (`*_VERSION` in `.env.example`) once a combination is validated, and document how to upgrade.
+- [ ] **Automate Home Assistant's reverse-proxy setting.** Since HA 2026.8 it is UI-only with a 5-minute confirm-or-revert, so today every install needs a manual step over a direct connection (an SSH tunnel on a VPS, which is too hard for non-technical users). Look for a supported API (websocket command) the installer could call with the long-lived token, or a first-run page served by the hub.
 - [ ] Caregiver dashboard in Home Assistant (note editor card, emergency history), shipped as a YAML dashboard.
 - [ ] Immich: create a "Tablet" album automatically and point the slideshow at it (immich-kiosk album setting).
 - [ ] Jitsi: TURN server (coturn) for families behind strict NATs or corporate networks; today only direct UDP 10000 is used.

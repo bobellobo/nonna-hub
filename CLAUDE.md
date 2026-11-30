@@ -31,9 +31,9 @@ Syntax checks: `bash -n INSTALL.sh`; parse `installer/install.ps1` with `[System
 
 ## Architecture
 
-**Configuration flow.** `installer/wizard.py` is the single source of setup logic. The shell launchers only check prerequisites, run the wizard (natively if Python ≥3.9 exists, otherwise in a `python:3.12-alpine` container with `NONNA_IN_CONTAINER=1` and `NONNA_HOST_ROOT`), then run compose and health checks. The wizard writes:
+**Configuration flow.** `installer/wizard.py` is the single source of setup logic. The shell launchers only check prerequisites, run the wizard (natively if Python ≥3.9 exists, otherwise in a `python:3.12-alpine` container with `NONNA_IN_CONTAINER=1`), then run compose and health checks. The wizard writes:
 - `docker/.env`, laid out like `.env.example`. Secrets are generated once and kept on re-runs; `COMPOSE_PROFILES` and `COMPOSE_FILE` are derived here.
-- `docker/caddy/generated/edge.Caddyfile` (gitignored). It is used by the bundled `edge` container, or `import`ed by a host Caddy. Upstreams are `127.0.0.1:<port>` in host mode and service names in bundled mode.
+- `docker/caddy/generated/edge.Caddyfile` (gitignored). It is used by the bundled `edge` container. With a host Caddy, `INSTALL.sh` (`host_caddy`, also `./INSTALL.sh caddy`) copies it to `/etc/caddy/nonnahub.Caddyfile`, because the `caddy` user can't read home folders, then validates it and reloads Caddy. Upstreams are `127.0.0.1:<port>` in host mode and service names in bundled mode.
 - `<DATA_DIR>/homeassistant/`: `configuration.yaml` copied on first run only, empty include files, and a `secrets.yaml` whose `nonnahub_*` entries are rewritten on every run.
 
 Any new setting must be added to `.env.example` (which defines the `.env` layout), and to the `hub` service's `environment:` if Caddy needs it.
@@ -48,7 +48,7 @@ Any new setting must be added to `.env.example` (which defines the `.env` layout
 
 All `/api/*` calls require the `nonna_key=<TABLET_KEY>` cookie. The tablet gets it by opening the start URL `?key=…` once; `client/app.js` sets the cookie, scoped to `COOKIE_DOMAIN` in public mode so `slideshow.` (also cookie-gated in the edge Caddyfile) receives it. **Never put an HA token or webhook ID in `client/`.**
 
-**Home Assistant (`homeassistant/`).** `packages/nonnahub.yaml` (mounted read-only into `/config/packages`) holds all NonnaHub logic: the note `input_text` (deliberately without `initial:`), a `nonnahub_alert_family` script that family phones' notify actions get added to, and the emergency and call-started webhook automations (`local_only: false`; the secret webhook ID is the protection). It uses the modern `triggers:`/`actions:` syntax. `configuration.yaml` is a starter template that sets `http.use_x_forwarded_for` and `trusted_proxies` for Docker ranges; without them Caddy's X-Forwarded-For causes HTTP 400.
+**Home Assistant (`homeassistant/`).** `packages/nonnahub.yaml` (mounted read-only into `/config/packages`) holds all NonnaHub logic: the note `input_text` (deliberately without `initial:`), a `nonnahub_alert_family` script that family phones' notify actions get added to, and the emergency and call-started webhook automations (`local_only: false`; the secret webhook ID is the protection). It uses the modern `triggers:`/`actions:` syntax. `configuration.yaml` is a starter template with **no `http:` block**: since HA 2026.8 HTTP settings are UI-only (Settings > System > Network > HTTP server), YAML is imported once then ignored, and every change must be confirmed in the UI within 5 minutes or it reverts. Reverse-proxy access (`care.` link) therefore needs a one-time manual step done over a direct connection (SSH tunnel / LAN, not through the proxy), documented in `docs/*/01-*`; until then HA answers 400 to proxied requests. The hub sidesteps this by stripping `X-Forwarded-For` on its internal calls to HA.
 
 **Client (`client/`).** Plain HTML/CSS/JS with no build step. Strings live in `i18n.js` (`en`, `fr`); the language comes from `NONNA_LANG` via `/config.json`. The emergency flow must never claim success unless the POST returned OK.
 

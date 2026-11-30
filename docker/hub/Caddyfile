@@ -1,6 +1,8 @@
 # Hub container: serves the tablet page and a tiny API gateway to Home Assistant.
 # Values in {$...} come from docker/.env (passed through docker-compose.yml).
 # The Home Assistant token never leaves this server: the browser only sees /api/*.
+# X-Forwarded-For is dropped towards Home Assistant so these internal calls don't depend on
+# HA's reverse-proxy setting (HA answers 400 to forwarded requests it isn't configured for).
 {
 	admin off
 	auto_https off
@@ -32,6 +34,7 @@
 				reverse_proxy homeassistant:8123 {
 					header_up Authorization "Bearer {$HA_TOKEN}"
 					header_up -Cookie
+					header_up -X-Forwarded-For
 				}
 			}
 
@@ -43,6 +46,7 @@
 				rewrite * /api/webhook/{$HA_EMERGENCY_WEBHOOK_ID}
 				reverse_proxy homeassistant:8123 {
 					header_up -Cookie
+					header_up -X-Forwarded-For
 				}
 			}
 
@@ -54,6 +58,7 @@
 				rewrite * /api/webhook/{$HA_CALL_WEBHOOK_ID}
 				reverse_proxy homeassistant:8123 {
 					header_up -Cookie
+					header_up -X-Forwarded-For
 				}
 			}
 

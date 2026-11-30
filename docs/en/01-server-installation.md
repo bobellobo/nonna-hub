@@ -29,11 +29,11 @@ sudo usermod -aG docker $USER   # then log out and back in
 1. Choose a main name, e.g. `nonna.example.com`. NonnaHub uses it plus four sub-domains: `care.`, `photos.`, `slideshow.` and `meet.`.
 2. At your DNS provider, create an **A record** for each of the five names (or one wildcard `*.nonna.example.com` plus `nonna.example.com`) pointing at the server's public IP.
 3. Open **TCP 80, TCP 443 and UDP 10000** in your firewall (on a VPS, also in the provider's cloud firewall). At home, forward these ports from the router to the server.
-4. **Is a Caddy already running on the server** for other sites? Answer *yes* in the wizard. NonnaHub then won't start its own proxy; it generates `docker/caddy/generated/edge.Caddyfile` instead, and you add one line to your Caddyfile:
+4. **Is a Caddy already running on the server** for other sites? Answer *yes* in the wizard. NonnaHub then won't start its own proxy. The installer copies its config to `/etc/caddy/nonnahub.Caddyfile` (Caddy can't read your home folder), asks you to add this line once to `/etc/caddy/Caddyfile`:
    ```
-   import /path/to/nonna-hub/docker/caddy/generated/edge.Caddyfile
+   import /etc/caddy/nonnahub.Caddyfile
    ```
-   then run `sudo systemctl reload caddy`. If Caddy cannot read files in your home folder, copy that file to `/etc/caddy/` and import the copy. **Copy it again every time you re-run the installer.**
+   then checks the config and reloads Caddy. **Delete any older blocks for the same names** from your Caddyfile: Caddy refuses a site defined twice. After re-running the wizard by hand, refresh the copy with `./INSTALL.sh caddy`.
 
 ### Tailscale mode (Linux)
 1. Create a free account at [tailscale.com](https://tailscale.com) and [install Tailscale](https://tailscale.com/download/linux) on the server: `sudo tailscale up`.
@@ -64,9 +64,16 @@ Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secr
 ## 4. Finish the setup (5 minutes)
 
 **Home Assistant** (link "Family / caregivers"):
-1. Open it, create the owner account and complete the welcome steps.
-2. Click your name (bottom-left) > **Security** > **Long-lived access tokens** > **Create token**, then copy it.
-3. Paste it when the installer asks, or later with `./INSTALL.sh ha-token`.
+
+Until step 3 below is done, the caregiver link answers **"400: Bad Request"**. That's expected: Home Assistant rejects requests from a reverse proxy until you allow it in its own settings, and since version 2026.8 that can only be done in its UI, over a *direct* connection.
+
+1. Open Home Assistant **directly**, without the proxy:
+   - on a VPS, from your computer: `ssh -L 8123:127.0.0.1:8123 you@your-server`, then browse to **http://localhost:8123** (keep the SSH window open);
+   - on a home server with a screen: open **http://localhost:8123** on the server itself.
+2. Create the owner account and complete the welcome steps.
+3. **Settings > System > Network > HTTP server:** turn on **Use X-Forwarded-For**, add the trusted proxies `127.0.0.1`, `::1` and `172.16.0.0/12`, and save. Home Assistant restarts; reload the page and **confirm the new settings within 5 minutes**, or they are undone. The caregiver link now works.
+4. Click your name (bottom-left) > **Security** > **Long-lived access tokens** > **Create token**, then copy it.
+5. Paste it when the installer asks, or later with `./INSTALL.sh ha-token`.
 
 **Immich** (link "Family photos"):
 1. Open it and create the admin account.
@@ -96,5 +103,5 @@ Everything important is in the `data/` folder (photos, Home Assistant) and in Do
 | Tablet says "not paired" | Open the full start URL (with `?key=…`) once on the tablet. |
 | Family note never updates | The Home Assistant token is missing or was deleted: `./INSTALL.sh ha-token`. |
 | Video call connects but no sound/picture | UDP 10000 is not reachable: check the firewall/router, and that the public IP in the wizard is right. |
-| Home Assistant shows "400: Bad Request" | Make sure `data/homeassistant/configuration.yaml` still contains the `http:` section from the template. |
+| Home Assistant shows "400: Bad Request" | Reverse-proxy access isn't allowed and confirmed yet: do step 3 of "Home Assistant" above over a direct connection. |
 | Slideshow shows "Forbidden" | Open it from the tablet's Photos button (the tablet key cookie is needed). |

@@ -10,13 +10,10 @@ default_config:
 homeassistant:
   packages: !include_dir_named packages
 
-http:
-  # Requests arrive through Caddy (hub container or edge proxy).
-  use_x_forwarded_for: true
-  trusted_proxies:
-    - 127.0.0.1
-    - ::1
-    - 172.16.0.0/12  # default Docker networks
+# No `http:` block: since Home Assistant 2026.8 the web server (including reverse-proxy
+# settings) is configured in the UI, Settings > System > Network > HTTP server, and YAML is
+# ignored. The family/caregiver link goes through a reverse proxy, so enable it there once
+# (see docs/*/01-*, "Finish the setup").
 
 automation: !include automations.yaml
 script: !include scripts.yaml

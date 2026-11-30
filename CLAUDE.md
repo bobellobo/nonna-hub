@@ -56,4 +56,4 @@ All `/api/*` calls require the `nonna_key=<TABLET_KEY>` cookie. The tablet gets 
 
 - Docs exist in both `docs/en/` and `docs/fr/` (and `README.md` / `README.fr.md`); change both together.
 - Line endings are enforced by `.gitattributes` (LF for sh/py/yml/Caddyfile, CRLF for bat/ps1).
-- There is no Docker on the dev machine; the stack is tested on the maintainer's VPS (public mode, host Caddy). Verified there: the wizard, the host-Caddy import, Home Assistant behind the proxy, the Immich API key, tablet pairing and the emergency alert through the hub. Not yet verified: Jitsi media (UDP 10000), the slideshow, phone notifications, and the bundled `edge`, Tailscale and LAN modes.
+- There is no Docker on the dev machine; the stack is tested on the maintainer's VPS (public mode, host Caddy). Verified there end to end (2026-11-30): wizard, host-Caddy import, Home Assistant behind the proxy, tablet pairing, family note, emergency alert to a phone, Jitsi video from mobile data, Immich slideshow. Not yet verified: the bundled `edge`, Tailscale and LAN modes, and Windows. Start each session with the "Start here" section of `docs/ROADMAP.md`.

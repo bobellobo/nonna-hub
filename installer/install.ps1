@@ -127,14 +127,20 @@ function Read-HaToken {
 function Read-ImmichKey {
     Write-Bold "`nImmich API key (tablet slideshow)"
     Write-Host "  1. Open the photos link above and create the Immich admin account."
-    Write-Host "  2. Account settings > API Keys > New API Key."
+    Write-Host "  2. Account settings > API Keys > New API Key (keep all permissions selected)."
     Write-Host "  3. Paste it here (or press Enter to do it later with: INSTALL.bat immich-key)."
     $key = Read-Host "  API key"
     if ($key) {
         Invoke-Wizard set IMMICH_API_KEY $key
-        Invoke-Compose up -d slideshow | Out-Null
-        Write-Ok "Key saved, the slideshow is ready."
+        Write-Ok "Key saved."
+        Set-TabletAlbum
     }
+}
+
+# Create (or find) the "Tablet" album and point the slideshow at it. Safe to re-run.
+function Set-TabletAlbum {
+    Invoke-Wizard immich-album
+    Invoke-Compose up -d slideshow | Out-Null
 }
 
 function Install-NonnaHub {
@@ -163,7 +169,10 @@ switch ($Command) {
     "ha-token"   { Read-HaToken }
     "immich-key" { Read-ImmichKey }
     "status"     { Invoke-Compose ps; Test-Health }
-    "update"     { Test-Prereqs; Invoke-Wizard ha-bootstrap; Start-Stack; Update-RepoChanges; Test-Health }
+    "update"     {
+        Test-Prereqs; Invoke-Wizard ha-bootstrap; Start-Stack; Update-RepoChanges; Test-Health
+        if (",$(Get-EnvValue 'COMPOSE_PROFILES')," -like "*,photos,*") { Set-TabletAlbum }
+    }
     "links"      { Invoke-Wizard summary }
     "logs"       { Invoke-Compose logs -f --tail 100 @Rest }
     "stop"       { Invoke-Compose down }

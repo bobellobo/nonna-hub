@@ -106,6 +106,8 @@ services:
       TZ: ${TZ:-UTC}
       KIOSK_IMMICH_URL: http://immich-server:2283
       KIOSK_IMMICH_API_KEY: ${IMMICH_API_KEY:-}
+      # Album ID set by the installer (wizard.py immich-album); "all" until then.
+      KIOSK_ALBUMS: ${IMMICH_ALBUM_ID:-all}
     depends_on: [immich-server]
     ports:
       - "127.0.0.1:${SLIDESHOW_PORT:-3010}:3000"

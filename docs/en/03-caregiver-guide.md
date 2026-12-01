@@ -37,10 +37,10 @@ Tip: add the note to your Home Assistant dashboard (Edit dashboard > Add card > 
 
 ## Send photos
 1. Install the **Immich** app and log in with the photos link (the administrator creates your account under **Administration > Users**).
-2. The administrator creates an album (e.g. "Tablet") and shares it with each family member.
+2. The administrator shares the tablet album (e.g. **Photos for Nonna**, created by the installer in their account) with each family member: open the album > **Share** > add the person.
 3. Add photos to that album from your phone.
 
-The slideshow uses the Immich account whose API key was given to the installer. To show only one album, set the album in the slideshow configuration (see [immich-kiosk](https://github.com/damongolding/immich-kiosk) settings; automating this is on the [roadmap](../ROADMAP.md)).
+The tablet shows only the photos in that album. You can rename the album; the slideshow follows it. If it is deleted, `./INSTALL.sh update` creates a new one.
 
 ## Video calls
 - **When the tablet calls you:** you get the 📞 notification, so open the link.

@@ -77,8 +77,8 @@ Until step 3 below is done, the caregiver link answers **"400: Bad Request"**. T
 
 **Immich** (link "Family photos"):
 1. Open it and create the admin account.
-2. **Account settings > API Keys > New API Key**, then copy it.
-3. Paste it when the installer asks, or later with `./INSTALL.sh immich-key`.
+2. **Account settings > API Keys > New API Key** (keep all permissions selected), then copy it.
+3. Paste it when the installer asks, or later with `./INSTALL.sh immich-key`. The installer then creates an album named after the tablet's name (e.g. **Photos for Nonna**) in this account: the slideshow shows only the photos in that album.
 
 Then go on to [tablet setup](02-tablet-setup.md).
 

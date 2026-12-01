@@ -9,6 +9,7 @@
 # by the installer from homeassistant/seed/scripts.yaml) so it can be edited in the UI: add a
 # `notify.mobile_app_<phone>` action there for each family member's Home Assistant app.
 # Scripts defined in a package are read-only in the UI, so don't move it here.
+# Some alerts pass `extra` (e.g. a "Ring again" button); the documented notify action forwards it.
 
 input_text:
   # Shown on the tablet's "Latest family note" banner. Edit it from the Home Assistant app.
@@ -24,6 +25,14 @@ input_text:
     icon: mdi:video
     max: 255
     initial: !secret nonnahub_meet_url
+
+input_boolean:
+  # Turn on to make the tablet ring (full-screen "Answer" button). Turned off when the tablet
+  # joins the call, after 3 minutes without an answer, and on every restart.
+  nonnahub_incoming_call:
+    name: NonnaHub – Ring the tablet
+    icon: mdi:phone-ring
+    initial: false
 
 automation:
   - id: nonnahub_emergency_alert
@@ -57,11 +66,58 @@ automation:
         allowed_methods: [POST]
         local_only: false
     actions:
+      # Was the tablet answering a ring? Read it before clearing the flag.
+      - variables:
+          answered: "{{ is_state('input_boolean.nonnahub_incoming_call', 'on') }}"
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.nonnahub_incoming_call
       - action: script.nonnahub_alert_family
         data:
-          title: "📞 Appel vidéo / Video call – NonnaHub"
+          title: >-
+            {{ '✅ La tablette a répondu / The tablet answered' if answered
+               else '📞 Appel vidéo / Video call' }} – NonnaHub
           message: >
             La tablette vous attend dans l'appel vidéo / The tablet is waiting in the video call:
             {{ states('input_text.nonnahub_meet_url') }}
-      # Avoid a burst of notifications if the button is pressed repeatedly.
-      - delay: "00:02:00"
+      # Avoid a burst of notifications if the button is pressed repeatedly (short, so tests
+      # a minute apart still notify).
+      - delay: "00:00:30"
+
+  - id: nonnahub_ring_unanswered
+    alias: NonnaHub – Ring not answered
+    description: Stop ringing after 3 minutes and tell the family, with a "Ring again" button.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.nonnahub_incoming_call
+        to: "on"
+        for: "00:03:00"
+    actions:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.nonnahub_incoming_call
+      - action: script.nonnahub_alert_family
+        data:
+          title: "📵 Pas de réponse / No answer – NonnaHub"
+          message: >
+            La tablette a sonné 3 minutes sans réponse. /
+            The tablet rang for 3 minutes without an answer.
+          extra:
+            actions:
+              - action: NONNAHUB_RING
+                title: "Rappeler / Ring again"
+
+  - id: nonnahub_ring_from_notification
+    alias: NonnaHub – Ring from a phone notification
+    description: The "Ring again" button of a NonnaHub notification was pressed.
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: NONNAHUB_RING
+    actions:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.nonnahub_incoming_call

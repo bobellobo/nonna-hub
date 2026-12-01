@@ -23,6 +23,7 @@ Fully's menu names change between versions; look for these settings:
 | Web Content | Autoplay videos | ON |
 | Web Auto Reload | **Go back to Start URL on idle** | e.g. 300 s (returns home after the slideshow; calls come back on their own) |
 | Device Management | Keep screen on | ON |
+| Advanced Web Settings (PLUS) | Enable JavaScript Interface | ON (lets the tablet play the ringtone and wake its screen when the family rings) |
 | Device Management | Launch on boot | ON |
 | Kiosk Mode (PLUS) | Enable kiosk mode + PIN | ON, with a PIN the family knows |
 
@@ -32,6 +33,7 @@ Open the start URL once: the tablet is now **paired** (the key is remembered and
 - **Messages:** shows the current note.
 - **Emergency:** confirm, and the family phones should be notified (see the [caregiver guide](03-caregiver-guide.md)). Tell the family it is a test first!
 - **Video call:** opens the call full screen with camera and microphone on. The first time, Android may ask for permission. The large red **Hang up** button (or Jitsi's own) brings back the home screen.
+- **Ringing:** from Home Assistant, turn on "NonnaHub – Ring the tablet". The tablet rings within 5 seconds. In Fully Kiosk the ringtone always plays (with the JavaScript Interface on). In a normal browser it only plays if the screen was touched since the page loaded (a browser rule).
 - **Photos:** starts the slideshow. After the idle delay, Fully returns to the home screen.
 
 ## Without Fully Kiosk

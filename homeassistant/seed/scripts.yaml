@@ -3,9 +3,11 @@
 nonnahub_alert_family:
   alias: NonnaHub – Alert family
   description: >-
-    Called by the NonnaHub automations (emergency button, video call).
+    Called by the NonnaHub automations (emergency button, video call, ringing).
     Add one "Notifications: Send a notification via mobile_app_..." action per family phone,
-    using {{ title }} and {{ message }} as title and message.
+    using {{ title }} and {{ message }} as title and message, and
+    {{ extra | default({}) | combine({'ttl': 0, 'priority': 'high'}) }} as data, so Android
+    delivers it at once and shows the buttons some alerts carry (example in the caregiver guide).
   icon: mdi:account-alert
   mode: queued
   fields:
@@ -13,6 +15,8 @@ nonnahub_alert_family:
       description: Notification title
     message:
       description: Notification body
+    extra:
+      description: Optional notification data, such as action buttons
   sequence:
     - action: persistent_notification.create
       data:

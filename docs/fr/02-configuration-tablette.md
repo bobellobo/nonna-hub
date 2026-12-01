@@ -23,6 +23,7 @@ Les noms des menus de Fully changent selon les versions ; cherchez ces réglages
 | Web Content | Autoplay videos | ON |
 | Web Auto Reload | **Go back to Start URL on idle** | ex. 300 s (retour à l'accueil après le diaporama ; les appels reviennent seuls) |
 | Device Management | Keep screen on | ON |
+| Advanced Web Settings (PLUS) | Enable JavaScript Interface | ON (permet à la tablette de jouer la sonnerie et de rallumer l'écran quand la famille sonne) |
 | Device Management | Launch on boot | ON |
 | Kiosk Mode (PLUS) | Enable kiosk mode + PIN | ON, avec un code PIN connu de la famille |
 
@@ -32,6 +33,7 @@ Ouvrez une fois l'adresse de démarrage : la tablette est maintenant **associée
 - **Messages :** affiche le message actuel.
 - **Urgence :** confirmez, et les téléphones de la famille doivent être prévenus (voir le [guide des aidants](03-guide-aidants.md)). Prévenez d'abord la famille que c'est un test !
 - **Appel vidéo :** ouvre l'appel en plein écran avec caméra et micro actifs. La première fois, Android peut demander l'autorisation. Le grand bouton rouge **Raccrocher** (ou celui de Jitsi) ramène à l'accueil.
+- **Sonnerie :** dans Home Assistant, activez « NonnaHub – Ring the tablet ». La tablette sonne en moins de 5 secondes. Dans Fully Kiosk la sonnerie est toujours audible (avec la JavaScript Interface activée). Dans un navigateur normal, elle ne l'est que si l'écran a été touché depuis le chargement de la page (règle des navigateurs).
 - **Photos :** lance le diaporama. Après le délai d'inactivité, Fully revient à l'accueil.
 
 ## Sans Fully Kiosk

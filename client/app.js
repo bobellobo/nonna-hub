@@ -5,6 +5,7 @@
   const NOTE_CACHE_KEY = "nonna.latestNote";
   const CALL_LOAD_TIMEOUT_MS = 20 * 1000;
   const CALL_MAX_MS = 2 * 60 * 60 * 1000;
+  const RING_POLL_MS = 5 * 1000;
 
   let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", cookieDomain: "" };
   let t = window.NONNA_I18N.en;
@@ -102,6 +103,99 @@
     } catch (e) {
       setStatus(t.noteOffline);
     }
+  }
+
+  // --- Incoming calls (the family "rings" the tablet from Home Assistant) ---
+  // The hub exposes input_boolean.nonnahub_incoming_call. While it is on, a full-screen
+  // "Answer" screen rings. Answering opens the call; the call-started webhook then clears the
+  // flag in Home Assistant. "Not now" only hides this ring (identified by last_changed).
+  let ringing = null;      // last_changed of the ring being shown
+  let dismissedRing = null;
+  let ringAudio = null;
+  let audioUnlocked = false;
+
+  function inFully() {
+    return typeof window.fully !== "undefined" && typeof window.fully.playSound === "function";
+  }
+
+  // Outside Fully Kiosk, browsers only play sound after a touch (or with autoplay allowed).
+  // Prime the audio element on the first touch so a later ring can be heard.
+  function unlockAudio() {
+    if (audioUnlocked || inFully()) return;
+    audioUnlocked = true;
+    ringAudio = ringAudio || new Audio("ring.wav");
+    ringAudio.loop = true;
+    ringAudio.muted = true;
+    ringAudio.play().then(() => {
+      if (!ringing) ringAudio.pause();
+      ringAudio.muted = false;
+    }).catch(() => { audioUnlocked = false; ringAudio.muted = false; });
+  }
+
+  function startSound() {
+    try {
+      if (inFully()) {
+        window.fully.playSound(new URL("ring.wav", window.location.href).href, true);
+        return;
+      }
+    } catch (e) { /* fall back to the audio element */ }
+    ringAudio = ringAudio || new Audio("ring.wav");
+    ringAudio.loop = true;
+    ringAudio.muted = false;
+    ringAudio.currentTime = 0;
+    ringAudio.play().catch(() => { /* blocked until a touch: the screen still shows the ring */ });
+  }
+
+  function stopSound() {
+    try { if (inFully() && window.fully.stopSound) window.fully.stopSound(); } catch (e) { /* ignore */ }
+    if (ringAudio) ringAudio.pause();
+  }
+
+  function startRinging(id) {
+    ringing = id;
+    $("ring-screen").hidden = false;
+    // Fully Kiosk (with its JavaScript interface on) can wake the screen.
+    try {
+      const f = window.fully;
+      if (f) {
+        if (f.turnScreenOn) f.turnScreenOn();
+        if (f.stopScreensaver) f.stopScreensaver();
+      }
+    } catch (e) { /* not in Fully */ }
+    startSound();
+  }
+
+  function stopRinging() {
+    ringing = null;
+    stopSound();
+    $("ring-screen").hidden = true;
+  }
+
+  async function checkIncoming() {
+    try {
+      const res = await fetch("api/incoming", { cache: "no-store", credentials: "same-origin" });
+      if (!res.ok) return; // unpaired or offline: the note banner already says so
+      const data = await res.json();
+      const id = data.last_changed || "on";
+      if (data.state === "on" && !call && id !== dismissedRing) {
+        if (ringing !== id) startRinging(id);
+      } else if (ringing) {
+        stopRinging();
+      }
+    } catch (e) {
+      // Keep the current screen; next poll will tell.
+    }
+  }
+
+  function answerRing() {
+    dismissedRing = ringing; // don't ring again after hanging up if HA hasn't cleared it yet
+    stopRinging();
+    openVideoCall();
+  }
+
+  function dismissRing() {
+    dismissedRing = ringing;
+    stopRinging();
   }
 
   // --- Tiles ---------------------------------------------------------------
@@ -272,11 +366,18 @@
     $("tile-messages").onclick = openMessages;
     $("tile-emergency").onclick = openEmergency;
     $("call-hangup").onclick = hangUp;
+    $("ring-answer").onclick = answerRing;
+    $("ring-dismiss").onclick = dismissRing;
+    document.addEventListener("pointerdown", unlockAudio, { capture: true });
 
     updateClock();
     setInterval(updateClock, 15 * 1000);
     refreshNote();
     setInterval(refreshNote, NOTE_REFRESH_MS);
+    if (config.meetUrl) {
+      checkIncoming();
+      setInterval(checkIncoming, RING_POLL_MS);
+    }
   }
 
   init();

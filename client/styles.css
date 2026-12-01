@@ -125,6 +125,59 @@ button.tile span.sub {
 .btn-messages { background: var(--messages); }
 .btn-emergency { background: var(--emergency); }
 
+/* Incoming call: the family is ringing the tablet. */
+.ring-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: var(--call);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 32px;
+  text-align: center;
+}
+
+.ring-screen h2 {
+  margin: 0;
+  font-size: 2.6rem;
+  font-weight: 800;
+}
+
+.ring-answer {
+  width: min(100%, 640px);
+  padding: 48px 24px;
+  border: none;
+  border-radius: 28px;
+  background: var(--photos);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 2.6rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  animation: ring-pulse 1.2s ease-in-out infinite;
+}
+
+.ring-dismiss {
+  padding: 18px 40px;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  border-radius: 16px;
+  background: transparent;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 1.4rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@keyframes ring-pulse {
+  50% { transform: scale(1.04); }
+}
+
 /* Full-screen video call (Jitsi frame + our own large Hang up button). */
 .call-screen {
   position: fixed;

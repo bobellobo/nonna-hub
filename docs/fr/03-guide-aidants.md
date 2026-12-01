@@ -10,12 +10,23 @@ Les appels vidéo se font simplement avec un lien dans le navigateur (ou l'appli
 
 ## Recevoir les alertes sur son téléphone (à faire en premier)
 1. Installez l'appli **Home Assistant** ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) et connectez-vous avec le lien aidants et le compte créé pour vous par l'administrateur.
-2. L'administrateur ouvre ensuite **Paramètres > Automatisations et scènes > Scripts > « NonnaHub – Alert family »** et ajoute une action *Notifications : envoyer une notification via mobile_app_…* par téléphone, avec `{{ title }}` comme titre et `{{ message }}` comme message. Gardez l'action « notification persistante » existante, pour que les alertes apparaissent aussi dans Home Assistant.
+2. L'administrateur ouvre ensuite **Paramètres > Automatisations et scènes > Scripts > « NonnaHub – Alert family »**, passe en **Modifier en YAML** (menu ⋮) et ajoute une action par téléphone sous `sequence:`. Gardez l'action « notification persistante » existante, pour que les alertes apparaissent aussi dans Home Assistant.
+   ```yaml
+   - action: notify.mobile_app_pixel_7   # nom de votre téléphone
+     data:
+       title: "{{ title }}"
+       message: "{{ message }}"
+       data: "{{ extra | default({}) | combine({'ttl': 0, 'priority': 'high'}) }}"
+   ```
+   La ligne `data:` compte : `ttl: 0` et `priority: high` font qu'Android livre l'alerte tout de suite, même téléphone en veille, et elle transmet les boutons comme **Rappeler**. Sans elle, les notifications peuvent arriver en retard, voire pas du tout.
 3. Testez avec le bouton **Urgence** de la tablette. Prévenez tout le monde avant !
 
 Vous êtes prévenu quand :
 - 🚨 le bouton **Urgence** est confirmé : appelez tout de suite ;
-- 📞 le bouton **Appel vidéo** est pressé : la notification contient le lien de la salle, rejoignez-la.
+- 📞 le bouton **Appel vidéo** est pressé : la notification contient le lien de la salle, rejoignez-la ;
+- ✅ la tablette a répondu à votre sonnerie, ou 📵 elle a sonné 3 minutes sans réponse (avec un bouton **Rappeler**).
+
+Pour éviter une rafale d'alertes, une deuxième notification d'appel vidéo dans les 30 secondes est ignorée.
 
 Les alertes apparaissent aussi dans le panneau **Notifications** de Home Assistant.
 
@@ -33,7 +44,10 @@ Le diaporama utilise le compte Immich dont la clé API a été donnée à l'inst
 
 ## Appels vidéo
 - **Quand la tablette vous appelle :** vous recevez la notification 📞, ouvrez le lien.
-- **Pour appeler la tablette :** ouvrez le lien de la salle vidéo (`./INSTALL.sh links` l'affiche), puis demandez à votre proche d'appuyer sur **Appel vidéo**. Il n'y a pas encore de « sonnerie » sur la tablette ; c'est prévu.
+- **Pour appeler la tablette (la faire sonner) :**
+  1. Ouvrez le lien de la salle vidéo (`./INSTALL.sh links` l'affiche).
+  2. Dans Home Assistant, activez **« NonnaHub – Ring the tablet »** (Paramètres > Appareils et services > Entrées, ou ajoutez-le à votre tableau de bord pour y accéder en un geste).
+  3. La tablette sonne et affiche un grand bouton **Répondre**. Quand votre proche répond, vous recevez une notification ✅ et il vous rejoint. Sans réponse au bout de 3 minutes, la sonnerie s'arrête et vous recevez une notification 📵.
 - Sur ordinateur, tout navigateur récent fonctionne. Sur téléphone, utilisez le navigateur ou l'appli Jitsi Meet avec l'adresse du serveur.
 
 ## Quand l'alerte d'urgence arrive

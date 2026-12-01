@@ -112,6 +112,15 @@ start_stack() {
   echo "$out" | tail -n 5
 }
 
+# After a git pull: the hub mounts its Caddyfile as a single file, which keeps pointing at the
+# old copy, and `up -d` doesn't recreate an unchanged container. Home Assistant only reads its
+# packages at start-up. So recreate the (stateless) hub and restart Home Assistant.
+apply_repo_changes() {
+  bold "Applying the new NonnaHub files (hub page/API and Home Assistant package)"
+  compose up -d --force-recreate --no-deps hub >/dev/null
+  compose restart homeassistant >/dev/null
+}
+
 paste_ha_token() {
   echo
   bold "Home Assistant token"
@@ -209,7 +218,7 @@ case "${1:-install}" in
   ha-token)   paste_ha_token ;;
   immich-key) paste_immich_key ;;
   status)     compose ps; health ;;
-  update)     check_prereqs; wizard ha-bootstrap; start_stack; health ;;
+  update)     check_prereqs; wizard ha-bootstrap; start_stack; apply_repo_changes; health ;;
   links)      wizard summary ;;
   logs)       shift; compose logs -f --tail 100 "$@" ;;
   stop)       compose down ;;

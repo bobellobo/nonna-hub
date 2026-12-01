@@ -3,6 +3,8 @@
 
   const NOTE_REFRESH_MS = 60 * 1000;
   const NOTE_CACHE_KEY = "nonna.latestNote";
+  const CALL_LOAD_TIMEOUT_MS = 20 * 1000;
+  const CALL_MAX_MS = 2 * 60 * 60 * 1000;
 
   let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", cookieDomain: "" };
   let t = window.NONNA_I18N.en;
@@ -107,19 +109,104 @@
     openModal(t.unavailableTitle, t.unavailableBody, [{ label: t.ok, onClick: closeModal }]);
   }
 
-  function openVideoCall() {
+  // --- Video call (Jitsi embedded in this page) ----------------------------
+  // The call runs in a full-screen frame through Jitsi's IFrame API, so the tablet never leaves
+  // the hub: when the call ends (our Hang up button, Jitsi's own, or the time limit) the home
+  // screen is simply shown again.
+  let call = null; // { api, timer } while the call screen is open
+  let jitsiScript = null;
+
+  function loadJitsiApi(origin) {
+    if (window.JitsiMeetExternalAPI) return Promise.resolve();
+    if (!jitsiScript) {
+      jitsiScript = new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = origin + "/external_api.js";
+        s.onload = resolve;
+        s.onerror = () => {
+          s.remove();
+          jitsiScript = null; // allow a retry on the next press
+          reject(new Error("load"));
+        };
+        document.head.appendChild(s);
+      });
+    }
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), CALL_LOAD_TIMEOUT_MS));
+    return Promise.race([jitsiScript, timeout]);
+  }
+
+  function endCall() {
+    if (!call) return;
+    const c = call;
+    call = null;
+    clearTimeout(c.timer);
+    if (c.api) {
+      try { c.api.dispose(); } catch (e) { /* frame already gone */ }
+    }
+    $("call-frame").replaceChildren();
+    $("call-screen").hidden = true;
+  }
+
+  function hangUp() {
+    if (!call) return;
+    const c = call;
+    $("call-hangup").disabled = true;
+    if (!c.api) return endCall();
+    try { c.api.executeCommand("hangup"); } catch (e) { /* ignore */ }
+    // Jitsi normally answers with videoConferenceLeft; don't wait for it forever.
+    setTimeout(() => { if (call === c) endCall(); }, 3000);
+  }
+
+  async function openVideoCall() {
     if (!config.meetUrl) return notAvailable();
+    if (call) return; // already on the call screen
+    let meet;
+    try { meet = new URL(config.meetUrl); } catch (e) { return notAvailable(); }
+    const room = decodeURIComponent(meet.pathname.replace(/^\/+/, ""));
+
     // Let the family know (fire-and-forget; must not delay the call).
     fetch("api/call-started", { method: "POST", keepalive: true, credentials: "same-origin" }).catch(() => {});
-    const name = JSON.stringify(config.seniorName || "Nonna");
-    const options = [
-      "config.prejoinConfig.enabled=false",
-      "config.disableDeepLinking=true",
-      "config.startWithAudioMuted=false",
-      "config.startWithVideoMuted=false",
-      "userInfo.displayName=" + encodeURIComponent(name)
-    ];
-    window.location.href = config.meetUrl + "#" + options.join("&");
+
+    const c = { api: null, timer: null };
+    call = c;
+    $("call-connecting").hidden = false;
+    $("call-hangup").disabled = false;
+    $("call-screen").hidden = false;
+
+    try {
+      await loadJitsiApi(meet.origin);
+    } catch (e) {
+      if (call !== c) return; // hung up while loading
+      endCall();
+      openModal(t.callFailedTitle, t.callFailedBody, [{ label: t.ok, onClick: closeModal }]);
+      return;
+    }
+    if (call !== c) return;
+
+    c.api = new window.JitsiMeetExternalAPI(meet.host, {
+      roomName: room,
+      parentNode: $("call-frame"),
+      width: "100%",
+      height: "100%",
+      lang: config.lang,
+      userInfo: { displayName: config.seniorName || "Nonna" },
+      configOverwrite: {
+        prejoinConfig: { enabled: false },
+        prejoinPageEnabled: false,
+        disableDeepLinking: true,
+        enableClosePage: false,
+        startWithAudioMuted: false,
+        startWithVideoMuted: false,
+        readOnlyName: true,
+        disableInviteFunctions: true,
+        toolbarButtons: ["microphone", "camera", "hangup"]
+      }
+    });
+    c.api.addListener("videoConferenceJoined", () => { $("call-connecting").hidden = true; });
+    c.api.addListener("videoConferenceLeft", endCall);
+    c.api.addListener("readyToClose", endCall);
+    // Never leave a forgotten call running (camera and microphone on) for hours.
+    c.timer = setTimeout(hangUp, CALL_MAX_MS);
   }
 
   function openPhotos() {
@@ -184,6 +271,7 @@
     $("tile-photos").onclick = openPhotos;
     $("tile-messages").onclick = openMessages;
     $("tile-emergency").onclick = openEmergency;
+    $("call-hangup").onclick = hangUp;
 
     updateClock();
     setInterval(updateClock, 15 * 1000);

@@ -21,7 +21,7 @@ Fully's menu names change between versions; look for these settings:
 | Web Content | **Start URL** | The *tablet start URL* printed by the installer (`https://…/?key=…`) |
 | Web Content | Enable Webcam Access / Enable Microphone Access | ON |
 | Web Content | Autoplay videos | ON |
-| Web Auto Reload | **Go back to Start URL on idle** | e.g. 300 s (returns home after a call or slideshow) |
+| Web Auto Reload | **Go back to Start URL on idle** | e.g. 300 s (returns home after the slideshow; calls come back on their own) |
 | Device Management | Keep screen on | ON |
 | Device Management | Launch on boot | ON |
 | Kiosk Mode (PLUS) | Enable kiosk mode + PIN | ON, with a PIN the family knows |
@@ -31,7 +31,7 @@ Open the start URL once: the tablet is now **paired** (the key is remembered and
 ## 3. Test each button
 - **Messages:** shows the current note.
 - **Emergency:** confirm, and the family phones should be notified (see the [caregiver guide](03-caregiver-guide.md)). Tell the family it is a test first!
-- **Video call:** joins the room with camera and microphone on. The first time, Android may ask for permission.
+- **Video call:** opens the call full screen with camera and microphone on. The first time, Android may ask for permission. The large red **Hang up** button (or Jitsi's own) brings back the home screen.
 - **Photos:** starts the slideshow. After the idle delay, Fully returns to the home screen.
 
 ## Without Fully Kiosk

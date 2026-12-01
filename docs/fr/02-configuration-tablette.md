@@ -21,7 +21,7 @@ Les noms des menus de Fully changent selon les versions ; cherchez ces réglages
 | Web Content | **Start URL** | L'*adresse de démarrage de la tablette* donnée par l'installateur (`https://…/?key=…`) |
 | Web Content | Enable Webcam Access / Enable Microphone Access | ON |
 | Web Content | Autoplay videos | ON |
-| Web Auto Reload | **Go back to Start URL on idle** | ex. 300 s (retour à l'accueil après un appel ou le diaporama) |
+| Web Auto Reload | **Go back to Start URL on idle** | ex. 300 s (retour à l'accueil après le diaporama ; les appels reviennent seuls) |
 | Device Management | Keep screen on | ON |
 | Device Management | Launch on boot | ON |
 | Kiosk Mode (PLUS) | Enable kiosk mode + PIN | ON, avec un code PIN connu de la famille |
@@ -31,7 +31,7 @@ Ouvrez une fois l'adresse de démarrage : la tablette est maintenant **associée
 ## 3. Tester chaque bouton
 - **Messages :** affiche le message actuel.
 - **Urgence :** confirmez, et les téléphones de la famille doivent être prévenus (voir le [guide des aidants](03-guide-aidants.md)). Prévenez d'abord la famille que c'est un test !
-- **Appel vidéo :** rejoint la salle avec caméra et micro actifs. La première fois, Android peut demander l'autorisation.
+- **Appel vidéo :** ouvre l'appel en plein écran avec caméra et micro actifs. La première fois, Android peut demander l'autorisation. Le grand bouton rouge **Raccrocher** (ou celui de Jitsi) ramène à l'accueil.
 - **Photos :** lance le diaporama. Après le délai d'inactivité, Fully revient à l'accueil.
 
 ## Sans Fully Kiosk

@@ -38,6 +38,20 @@
 				}
 			}
 
+			# Polled by the tablet: is the family ringing? (state of an input_boolean)
+			@incoming {
+				path /api/incoming
+				method GET
+			}
+			handle @incoming {
+				rewrite * /api/states/input_boolean.nonnahub_incoming_call
+				reverse_proxy homeassistant:8123 {
+					header_up Authorization "Bearer {$HA_TOKEN}"
+					header_up -Cookie
+					header_up -X-Forwarded-For
+				}
+			}
+
 			@emergency {
 				path /api/emergency
 				method POST

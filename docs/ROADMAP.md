@@ -4,8 +4,8 @@ Tracks what is done, what is deferred, and known limitations. Keep it current wh
 
 ## Start here (next session)
 State on 2026-11-30: the maintainer's personal deployment (VPS, public-domain mode, existing host Caddy) is **fully working end to end**. That covers install, tablet pairing, family note, emergency alert to a phone, video call from outside (mobile data) and the photo slideshow. Pick up with, in this order:
-1. **Return to the home screen after a call:** code done (Jitsi embedded in the hub page), **to verify on the VPS and the real tablet**: the frame loads (no `X-Frame-Options` from the host Caddy), camera and microphone work inside the frame in Fully Kiosk, Hang up and Jitsi's own hang-up both return home, and a long call isn't cut by Fully's idle timer.
-2. **Incoming calls:** let the family "ring" the tablet.
+1. **Return to the home screen after a call:** code done (Jitsi embedded in the hub page), **to verify on the VPS and the real tablet**: the frame loads (no `X-Frame-Options` from the host Caddy), camera and microphone work inside the frame in Fully Kiosk, Hang up and Jitsi's own hang-up both return home, and a long call isn't cut by Fully's idle timer. **Open issue (2026-12-01):** on a laptop + phone test the call connects but neither side sees the other's video. Not diagnosed yet: check audio, the same test with the room link opened directly (no hub), and the JVB/web logs.
+2. **Incoming calls:** code done, to verify on the VPS: ring from HA → Answer screen + ringtone within 5 s, answering clears the ring and sends ✅, 3 min without answer sends 📵 with a working **Ring again** button. Also check the phone notifications arrive reliably once the notify action has `ttl: 0`/`priority: high` (docs/*/03-*).
 3. **Immich tablet album:** the slideshow currently shows the API-key user's whole library.
 4. **Pin image versions** to the combination now validated on the VPS. `docker compose images` only shows the floating tags; get the real versions with `docker image inspect --format '{{.RepoTags}} {{index .Config.Labels "org.opencontainers.image.version"}}' $(docker compose images -q)`.
 
@@ -27,7 +27,7 @@ Not yet done on the maintainer's deployment (manual, not code): add the family m
 ## Next
 - [x] Tablet: return to the home screen after a call. Jitsi runs in a full-screen frame on the hub page (IFrame API) with a large Hang up button and a 2 h limit. Not yet verified on the tablet.
 - [ ] Tablet: offline banner, screen dimming at night.
-- [ ] Incoming calls: the family "rings" the tablet (Home Assistant flag polled by the hub → full-screen "Answer" button opening the embedded call). Nice to have: a "Ring the tablet" button in the phone notification.
+- [x] Incoming calls: the family turns on `input_boolean.nonnahub_incoming_call` in HA, the tablet polls it through the hub and rings with a full-screen Answer button. Missed rings notify the family with a **Ring again** button. Not yet verified on the VPS.
 - [ ] Immich: create a "Tablet" album automatically and point the slideshow at it. Check immich-kiosk's real setting name first; `KIOSK_ALBUM` was suggested but never verified.
 - [ ] Pin exact image versions (`*_VERSION` in `.env.example`) to the combination validated on the VPS, and document how to upgrade.
 - [ ] **Automate Home Assistant's reverse-proxy setting.** Since HA 2026.8 it is UI-only with a 5-minute confirm-or-revert, so today every install needs a manual step over a direct connection (an SSH tunnel on a VPS, which is too hard for non-technical users). Look for a supported API (websocket command) the installer could call with the long-lived token, or a first-run page served by the hub.

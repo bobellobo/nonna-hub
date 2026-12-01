@@ -10,12 +10,23 @@ Video calls just use a browser link (or the Jitsi Meet app).
 
 ## Receive alerts on your phone (do this first)
 1. Install the **Home Assistant** app ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) and log in with the caregiver link and the account the administrator created for you.
-2. The administrator then opens **Settings > Automations & scenes > Scripts > "NonnaHub – Alert family"** and adds one *Notifications: Send a notification via mobile_app_…* action per phone, with `{{ title }}` as the title and `{{ message }}` as the message. Keep the existing "persistent notification" action, so alerts also show up in Home Assistant.
+2. The administrator then opens **Settings > Automations & scenes > Scripts > "NonnaHub – Alert family"**, switches to **Edit in YAML** (⋮ menu) and adds one action per phone under `sequence:`. Keep the existing "persistent notification" action, so alerts also show up in Home Assistant.
+   ```yaml
+   - action: notify.mobile_app_pixel_7   # your phone's name
+     data:
+       title: "{{ title }}"
+       message: "{{ message }}"
+       data: "{{ extra | default({}) | combine({'ttl': 0, 'priority': 'high'}) }}"
+   ```
+   The `data:` line matters: `ttl: 0` and `priority: high` make Android deliver the alert at once even when the phone is asleep, and it carries buttons such as **Ring again**. Without it, notifications can arrive late or not at all.
 3. Test it with the tablet's **Emergency** button. Warn everyone first!
 
 You are notified when:
 - 🚨 the **Emergency** button is confirmed: call right away;
-- 📞 the **Video call** button is pressed: the notification contains the room link, so join it.
+- 📞 the **Video call** button is pressed: the notification contains the room link, so join it;
+- ✅ the tablet answered your ring, or 📵 it rang for 3 minutes without an answer (with a **Ring again** button).
+
+To avoid a burst of alerts, a second video-call notification within 30 seconds is skipped.
 
 Alerts also appear in Home Assistant's **Notifications** panel.
 
@@ -33,7 +44,10 @@ The slideshow uses the Immich account whose API key was given to the installer. 
 
 ## Video calls
 - **When the tablet calls you:** you get the 📞 notification, so open the link.
-- **To call the tablet:** open the video room link (`./INSTALL.sh links` shows it), then ask your relative to press **Video call**. For now there is no "ringing" on the tablet; this is on the roadmap.
+- **To call the tablet (ring it):**
+  1. Open the video room link (`./INSTALL.sh links` shows it).
+  2. In Home Assistant, turn on **"NonnaHub – Ring the tablet"** (Settings > Devices & services > Helpers, or add it to your dashboard for one-tap access).
+  3. The tablet rings and shows a big **Answer** button. When your relative answers, you get a ✅ notification and they join you. After 3 minutes without an answer it stops and you get a 📵 notification.
 - On a computer, any recent browser works. On a phone, use the browser or the Jitsi Meet app with the server address.
 
 ## When the emergency alert arrives

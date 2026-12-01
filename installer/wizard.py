@@ -13,20 +13,29 @@ Commands:
   summary              Print the access links again.
   ha-bootstrap         Recreate missing Home Assistant starter files from docker/.env
                        (run by INSTALL update; never overwrites existing edits).
+  immich-album         Find or create the "Photos for <SENIOR_NAME>" album with IMMICH_API_KEY and save its
+                       ID as IMMICH_ALBUM_ID (the only album the slideshow shows). Never
+                       fails the install: problems are printed as warnings.
 
 Environment:
   NONNA_HOST_OS        windows | linux | darwin  (set by the launcher; the container
                        would otherwise always report linux)
   NONNA_IN_CONTAINER   1 when running in a container (host port checks are skipped)
+  NONNA_IMMICH_URL     Immich API base URL for immich-album (default
+                       http://127.0.0.1:<PHOTOS_PORT>; the container launcher joins the
+                       Immich container's network instead)
 """
 
 import ipaddress
+import json
 import os
 import platform
 import re
 import secrets
 import socket
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -530,6 +539,60 @@ def cmd_set(key, value=None):
     write_env(values)
 
 
+# Named after the person, e.g. "Photos for Nonna"; plain "Tablet" if no name was given.
+ALBUM_NAMES = {"en": ("Photos for {}", "Tablet"), "fr": ("Photos pour {}", "Tablette")}
+
+
+def immich_album():
+    """Point the slideshow at one album that the family shares, instead of the whole library."""
+    v = read_env(ENV_FILE)
+    if "photos" not in v.get("COMPOSE_PROFILES", "").split(",") or not v.get("IMMICH_API_KEY"):
+        return
+    base = os.environ.get("NONNA_IMMICH_URL") or f"http://127.0.0.1:{v.get('PHOTOS_PORT') or 2283}"
+    named, plain = ALBUM_NAMES.get(v.get("NONNA_LANG"), ALBUM_NAMES["en"])
+    name = named.format(v["SENIOR_NAME"]) if v.get("SENIOR_NAME") else plain
+
+    def api(method, path, body=None):
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(base + "/api" + path, data=data, method=method, headers={
+            "x-api-key": v["IMMICH_API_KEY"], "Accept": "application/json",
+            "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.load(r)
+
+    try:
+        album_id = v.get("IMMICH_ALBUM_ID", "")
+        if album_id:
+            try:
+                api("GET", f"/albums/{album_id}?withoutAssets=true")
+                return  # still there (it may have been renamed: keep it)
+            except urllib.error.HTTPError as e:
+                if e.code not in (400, 404):
+                    raise
+        same_name = [a for a in api("GET", "/albums") if a.get("albumName") == name]
+        if same_name:
+            album_id, verb = same_name[0]["id"], "Using"
+        else:
+            album_id, verb = api("POST", "/albums", {
+                "albumName": name,
+                "description": "NonnaHub: photos in this album appear on the tablet."})["id"], "Created"
+    except urllib.error.HTTPError as e:
+        hint = " Check the API key and that it has the album.read and album.create permissions." \
+            if e.code in (401, 403) else ""
+        print(f"  ! Immich answered {e.code} while setting up the '{name}' album.{hint}"
+              " The slideshow shows the whole library until this works"
+              " (retry with: INSTALL immich-key).")
+        return
+    except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
+        print(f"  ! Could not reach Immich at {base} ({e}). The slideshow shows the whole library"
+              " until this works (retry with: INSTALL immich-key).")
+        return
+    v["IMMICH_ALBUM_ID"] = album_id
+    write_env(v)
+    print(f"  ✔ {verb} the Immich album '{name}': the slideshow shows only its photos."
+          " Share it with the family in Immich (open the album > Share).")
+
+
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else "configure"
     if cmd == "configure":
@@ -539,6 +602,8 @@ def main(argv):
     elif cmd == "ha-bootstrap":
         v = read_env(ENV_FILE)
         bootstrap_homeassistant(v, build_urls(v))
+    elif cmd == "immich-album":
+        immich_album()
     elif cmd == "set" and len(argv) in (3, 4):
         cmd_set(argv[2], argv[3] if len(argv) == 4 else None)
     elif cmd == "get" and len(argv) == 3:

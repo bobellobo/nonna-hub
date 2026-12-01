@@ -37,10 +37,10 @@ Astuce : ajoutez le message à votre tableau de bord Home Assistant (Modifier le
 
 ## Envoyer des photos
 1. Installez l'appli **Immich** et connectez-vous avec le lien photos (l'administrateur crée votre compte dans **Administration > Utilisateurs**).
-2. L'administrateur crée un album (ex. « Tablette ») et le partage avec chaque membre de la famille.
+2. L'administrateur partage l'album de la tablette (ex. **Photos pour Nonna**, créé par l'installateur dans son compte) avec chaque membre de la famille : ouvrez l'album > **Partager** > ajoutez la personne.
 3. Ajoutez des photos à cet album depuis votre téléphone.
 
-Le diaporama utilise le compte Immich dont la clé API a été donnée à l'installateur. Pour n'afficher qu'un album, réglez l'album dans la configuration du diaporama (voir les réglages d'[immich-kiosk](https://github.com/damongolding/immich-kiosk) ; l'automatisation est prévue dans la [feuille de route](../ROADMAP.md)).
+La tablette n'affiche que les photos de cet album. Vous pouvez renommer l'album, le diaporama le suit. S'il est supprimé, `./INSTALL.sh update` en crée un nouveau.
 
 ## Appels vidéo
 - **Quand la tablette vous appelle :** vous recevez la notification 📞, ouvrez le lien.

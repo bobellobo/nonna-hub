@@ -4,10 +4,9 @@ Tracks what is done, what is deferred, and known limitations. Keep it current wh
 
 ## Start here (next session)
 State on 2026-11-30: the maintainer's personal deployment (VPS, public-domain mode, existing host Caddy) is **fully working end to end**. That covers install, tablet pairing, family note, emergency alert to a phone, video call from outside (mobile data) and the photo slideshow. Pick up with, in this order:
-1. **Return to the home screen after a call:** code done (Jitsi embedded in the hub page), **to verify on the VPS and the real tablet**: the frame loads (no `X-Frame-Options` from the host Caddy), camera and microphone work inside the frame in Fully Kiosk, Hang up and Jitsi's own hang-up both return home, and a long call isn't cut by Fully's idle timer. **Open issue (2026-12-01):** on a laptop + phone test the call connects but neither side sees the other's video. Not diagnosed yet: check audio, the same test with the room link opened directly (no hub), and the JVB/web logs.
-2. **Incoming calls:** code done. Verified on the VPS (2026-12-01): phone notifications arrive at once with `ttl: 0`/`priority: high` in the notify action (docs/*/03-*), and ringing from HA shows the Answer screen on the hub page (after recreating the hub; `INSTALL.sh update` now does this). **Still to verify:** the ringtone, answering clears the ring and sends ✅, and 3 min without an answer sends 📵 with a working **Ring again** button.
-3. **Immich tablet album:** the slideshow currently shows the API-key user's whole library.
-4. **Pin image versions** to the combination now validated on the VPS. `docker compose images` only shows the floating tags; get the real versions with `docker image inspect --format '{{.RepoTags}} {{index .Config.Labels "org.opencontainers.image.version"}}' $(docker compose images -q)`.
+1. **Immich tablet album:** code done (2026-12-01): the installer finds or creates a "Photos for <name>" / "Photos pour <name>" album (`SENIOR_NAME`; "Tablet"/"Tablette" if empty) through the Immich API (`wizard.py immich-album`, run after `immich-key` and on `update`) and sets `KIOSK_ALBUMS` to its ID. **To verify on the VPS:** run `./INSTALL.sh update`, check `IMMICH_ALBUM_ID` in `.env` and that the slideshow shows only the album. Also check what immich-kiosk shows while the album is **empty** (not documented), and that the `container:nonna-immich` network trick works when the wizard runs in a container (no host Python 3.9+).
+2. **Pin image versions** to the combination now validated on the VPS. `docker compose images` only shows the floating tags; get the real versions with `docker image inspect --format '{{.RepoTags}} {{index .Config.Labels "org.opencontainers.image.version"}}' $(docker compose images -q)`. Note immich-kiosk needs Immich v3.2.0 or later.
+3. **Waiting for the real tablet — return to the home screen after a call:** code done (Jitsi embedded in the hub page). Verified on the VPS (2026-12-01) from a PC browser through the hub: the frame loads, and video and audio work both ways with a phone. **Still to verify on the real tablet:** camera and microphone inside the frame in Fully Kiosk, Hang up and Jitsi's own hang-up both return home, and a long call isn't cut by Fully's idle timer. A device on a network that blocks UDP (e.g. corporate Wi-Fi) gets no media at all; see the Jitsi TURN item under Next.
 
 Not yet done on the maintainer's deployment (manual, not code): add the family members' Home Assistant/Immich accounts and phones, then set up the real tablet (docs/*/02-*).
 
@@ -25,15 +24,16 @@ Not yet done on the maintainer's deployment (manual, not code): add the family m
 - The tablet page says when an emergency failed because the tablet isn't paired.
 
 ## Next
-- [x] Tablet: return to the home screen after a call. Jitsi runs in a full-screen frame on the hub page (IFrame API) with a large Hang up button and a 2 h limit. Not yet verified on the tablet.
+- [x] Tablet: return to the home screen after a call. Jitsi runs in a full-screen frame on the hub page (IFrame API) with a large Hang up button and a 2 h limit. Verified on the VPS from a PC browser; not yet verified on the tablet.
 - [ ] Tablet: offline banner, screen dimming at night.
-- [x] Incoming calls: the family turns on `input_boolean.nonnahub_incoming_call` in HA, the tablet polls it through the hub and rings with a full-screen Answer button. Missed rings notify the family with a **Ring again** button. Not yet verified on the VPS.
-- [ ] Immich: create a "Tablet" album automatically and point the slideshow at it. Check immich-kiosk's real setting name first; `KIOSK_ALBUM` was suggested but never verified.
+- [x] Incoming calls: the family turns on `input_boolean.nonnahub_incoming_call` in HA, the tablet polls it through the hub and rings with a full-screen Answer button. Missed rings notify the family with a **Ring again** button. Verified on the VPS (2026-12-01).
+- [x] Immich: create the tablet album ("Photos for <name>") automatically and point the slideshow at it (`KIOSK_ALBUMS`, album IDs only). Not yet verified on the VPS.
+- [ ] Immich: share the tablet album with family accounts automatically (today: by hand in Immich).
 - [ ] Pin exact image versions (`*_VERSION` in `.env.example`) to the combination validated on the VPS, and document how to upgrade.
 - [ ] **Automate Home Assistant's reverse-proxy setting.** Since HA 2026.8 it is UI-only with a 5-minute confirm-or-revert, so today every install needs a manual step over a direct connection (an SSH tunnel on a VPS, which is too hard for non-technical users). Look for a supported API (websocket command) the installer could call with the long-lived token, or a first-run page served by the hub.
 - [ ] Phone notifications without hand-editing the script: e.g. a helper listing the family's `mobile_app` devices, or a step in the installer.
 - [ ] Caregiver dashboard in Home Assistant (note editor card, emergency history), shipped as a YAML dashboard.
-- [ ] Jitsi: TURN server (coturn) for families behind strict NATs or corporate networks; today only direct UDP 10000 is used (works from mobile data on the VPS).
+- [ ] **Jitsi: TURN server (coturn) over TLS/443** for families behind strict NATs or corporate networks. Today only direct UDP 10000 is used: it works from mobile data, but a corporate Wi-Fi gets no audio or video at all (seen 2026-12-01). On the VPS, 443 is taken by the host Caddy, so this needs either a dedicated IP/port or SNI routing (Caddy layer4); check what the Jitsi images support (`TURN_*` / `TURNS_*` env).
 - [ ] Jitsi: optional room authentication (`ENABLE_AUTH`) so strangers cannot use the server. Today the room name is random but the server is open.
 - [ ] Backup / restore command (`INSTALL.sh backup`): `data/`, the Immich DB dump, and Home Assistant.
 

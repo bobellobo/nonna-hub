@@ -77,8 +77,8 @@ Tant que l'étape 3 ci-dessous n'est pas faite, le lien aidants répond **« 400
 
 **Immich** (lien « Photos de famille ») :
 1. Ouvrez-le et créez le compte administrateur.
-2. **Paramètres du compte > Clés API > Nouvelle clé API**, puis copiez-la.
-3. Collez-la quand l'installateur la demande, ou plus tard avec `./INSTALL.sh immich-key`.
+2. **Paramètres du compte > Clés API > Nouvelle clé API** (gardez toutes les permissions cochées), puis copiez-la.
+3. Collez-la quand l'installateur la demande, ou plus tard avec `./INSTALL.sh immich-key`. L'installateur crée alors un album au nom de la personne (ex. **Photos pour Nonna**) dans ce compte : le diaporama n'affiche que les photos de cet album.
 
 Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md).
 

@@ -98,6 +98,15 @@ function Start-Stack {
     }
 }
 
+# After a git pull: the hub mounts its Caddyfile as a single file, which keeps pointing at the
+# old copy, and "up -d" doesn't recreate an unchanged container. Home Assistant only reads its
+# packages at start-up. So recreate the (stateless) hub and restart Home Assistant.
+function Update-RepoChanges {
+    Write-Bold "Applying the new NonnaHub files (hub page/API and Home Assistant package)"
+    Invoke-Compose up -d --force-recreate --no-deps hub | Out-Null
+    Invoke-Compose restart homeassistant | Out-Null
+}
+
 function Read-HaToken {
     Write-Bold "`nHome Assistant token"
     Write-Host "  The caregiver link shows '400: Bad Request' until reverse-proxy access is allowed (one time)."
@@ -154,7 +163,7 @@ switch ($Command) {
     "ha-token"   { Read-HaToken }
     "immich-key" { Read-ImmichKey }
     "status"     { Invoke-Compose ps; Test-Health }
-    "update"     { Test-Prereqs; Invoke-Wizard ha-bootstrap; Start-Stack; Test-Health }
+    "update"     { Test-Prereqs; Invoke-Wizard ha-bootstrap; Start-Stack; Update-RepoChanges; Test-Health }
     "links"      { Invoke-Wizard summary }
     "logs"       { Invoke-Compose logs -f --tail 100 @Rest }
     "stop"       { Invoke-Compose down }

@@ -3,12 +3,48 @@
 Tracks what is done, what is deferred, and known limitations. Keep it current when you finish or postpone something.
 
 ## Start here (next session)
-State on 2026-11-30: the maintainer's personal deployment (VPS, public-domain mode, existing host Caddy) is **fully working end to end**. That covers install, tablet pairing, family note, emergency alert to a phone, video call from outside (mobile data) and the photo slideshow. Pick up with, in this order:
-1. **Immich tablet album:** code done (2026-12-01): the installer finds or creates a "Photos for <name>" / "Photos pour <name>" album (`SENIOR_NAME`; "Tablet"/"Tablette" if empty) through the Immich API (`wizard.py immich-album`, run after `immich-key` and on `update`) and sets `KIOSK_ALBUMS` to its ID. **To verify on the VPS:** run `./INSTALL.sh update`, check `IMMICH_ALBUM_ID` in `.env` and that the slideshow shows only the album. Also check what immich-kiosk shows while the album is **empty** (not documented), and that the `container:nonna-immich` network trick works when the wizard runs in a container (no host Python 3.9+).
-2. **Pin image versions** to the combination now validated on the VPS. `docker compose images` only shows the floating tags; get the real versions with `docker image inspect --format '{{.RepoTags}} {{index .Config.Labels "org.opencontainers.image.version"}}' $(docker compose images -q)`. Note immich-kiosk needs Immich v3.2.0 or later.
-3. **Waiting for the real tablet — return to the home screen after a call:** code done (Jitsi embedded in the hub page). Verified on the VPS (2026-12-01) from a PC browser through the hub: the frame loads, and video and audio work both ways with a phone. **Still to verify on the real tablet:** camera and microphone inside the frame in Fully Kiosk, Hang up and Jitsi's own hang-up both return home, and a long call isn't cut by Fully's idle timer. A device on a network that blocks UDP (e.g. corporate Wi-Fi) gets no media at all; see the Jitsi TURN item under Next.
+State on 2026-12-01: the maintainer's personal deployment (VPS, public-domain mode, existing host Caddy) is **fully working end to end**. That covers install, tablet pairing, family note, emergency alert to a phone, video call from outside (mobile data) and the photo slideshow.
+
+**Priority decided 2026-12-01: the installer comes before fine-tuning features.** Pick up with, in this order:
+1. **Fresh-install test on the VPS:** wipe NonnaHub only (`docker compose down -v`, `sudo rm -rf data`, remove `docker/.env`, `/etc/caddy/nonnahub.Caddyfile` and its `import` line; Jellyfin/*arr stay untouched), clear the HA phone app's storage, then run `./INSTALL.sh` and follow the docs like a new user. Write every friction point into the **Fresh-install friction log** below. This test also verifies the Immich album and the automatic phone alerts (see items under Next).
+2. **Installer redesign** (see the section below): step model first, then the web GUI. Use the friction log to shape the steps.
+3. **Pin image versions** to the combination validated on the VPS. `docker compose images` only shows the floating tags; get the real versions with `docker image inspect --format '{{.RepoTags}} {{index .Config.Labels "org.opencontainers.image.version"}}' $(docker compose images -q)`. Note immich-kiosk needs Immich v3.2.0 or later.
+4. **Waiting for the real tablet — return to the home screen after a call:** code done (Jitsi embedded in the hub page). Verified on the VPS (2026-12-01) from a PC browser through the hub: the frame loads, and video and audio work both ways with a phone. **Still to verify on the real tablet:** camera and microphone inside the frame in Fully Kiosk, Hang up and Jitsi's own hang-up both return home, and a long call isn't cut by Fully's idle timer. A device on a network that blocks UDP (e.g. corporate Wi-Fi) gets no media at all; see the Jitsi TURN item under Next.
 
 Not yet done on the maintainer's deployment (manual, not code): add the family members' Home Assistant/Immich accounts and phones, then set up the real tablet (docs/*/02-*).
+
+## Fresh-install friction log
+Filled in by the maintainer during the fresh-install test. Each entry: the step, what went wrong or felt hard, and what would have made it work out of the box.
+- *(empty: to fill after the test)*
+
+## Installer redesign: steps + web GUI (main priority)
+Goal: work out of the box for non-technical users, from the command line **or** a web page, with every step doable or redoable on its own (e.g. re-sync the family phones).
+
+**Steps.** Split `wizard.py` into independent steps. Each one can check whether it is done (`check()`), runs on its own, and is safe to re-run:
+
+| Step | "Done" check |
+|---|---|
+| basics (language, name, time zone) | values in `.env` |
+| access (mode, domain, DNS check) | DNS names resolve to this server |
+| features (photos, video) | profiles set |
+| services (pull, up, health) | health checks pass |
+| proxy (host Caddy import + reload) | links answer over HTTPS |
+| homeassistant (owner, reverse-proxy setting, token) | token works on `/api/` |
+| photos (Immich key, album) | key works, album exists |
+| phones | `mobile_app` devices listed from the HA API, with a "send test alert" per phone |
+| tablet (pairing) | start URL shown, ideally as a QR code |
+
+**Command line:** `./INSTALL.sh` runs all steps as today; `./INSTALL.sh step <name>` redoes one; `./INSTALL.sh status` shows a ✔/✘ checklist.
+
+**Web GUI:** `./INSTALL.sh gui` starts a stdlib-only web page (`http.server`) over the same steps: a checklist with Do/Redo buttons. It runs only while in use, binds `127.0.0.1` with a one-time key in the URL (it handles tokens and keys, so it must never be public). A VPS user reaches it through an SSH tunnel, the same one the HA reverse-proxy step already needs; a `--lan` option is for home servers. Rejected: a desktop GUI (headless servers, Tkinter often missing) and a page inside the hub (needs the stack running; Caddy can't drive Docker).
+
+**Side benefit:** move the orchestration (compose up, health checks, token prompts, host Caddy copy) from `INSTALL.sh` and `install.ps1` into Python, so the CLI, the GUI and Windows share one code base. The launchers would only check prerequisites and start Python.
+
+**Open questions (maintainer to decide):**
+- Is an SSH tunnel acceptable for reaching the GUI on a VPS?
+- Hosts without Python: the wizard then runs in a `python` container, which can't drive Docker. Ship a small installer image (Docker CLI + socket mount), or require Python on the host (easy on Linux, harder on Windows)?
+
+**Order:** (1) fresh-install test and friction log; (2) step model with `step` and `status` (CLI only); (3) web GUI on top; (4) extras: QR code for pairing, test alerts, maybe creating family HA/Immich accounts from the GUI.
 
 ## Done
 **v0.1 – packaging**
@@ -27,7 +63,7 @@ Not yet done on the maintainer's deployment (manual, not code): add the family m
 - [x] Tablet: return to the home screen after a call. Jitsi runs in a full-screen frame on the hub page (IFrame API) with a large Hang up button and a 2 h limit. Verified on the VPS from a PC browser; not yet verified on the tablet.
 - [ ] Tablet: offline banner, screen dimming at night.
 - [x] Incoming calls: the family turns on `input_boolean.nonnahub_incoming_call` in HA, the tablet polls it through the hub and rings with a full-screen Answer button. Missed rings notify the family with a **Ring again** button. Verified on the VPS (2026-12-01).
-- [x] Immich: create the tablet album ("Photos for <name>") automatically and point the slideshow at it (`KIOSK_ALBUMS`, album IDs only). Not yet verified on the VPS.
+- [x] Immich: create the tablet album ("Photos for <name>") automatically and point the slideshow at it (`KIOSK_ALBUMS`, album IDs only). To verify during the fresh-install test: `IMMICH_ALBUM_ID` is set, the slideshow shows only the album, what immich-kiosk shows while the album is **empty** (not documented), and the `container:nonna-immich` network trick when the wizard runs in a container (no host Python 3.9+).
 - [ ] Immich: share the tablet album with family accounts automatically (today: by hand in Immich).
 - [ ] Pin exact image versions (`*_VERSION` in `.env.example`) to the combination validated on the VPS, and document how to upgrade.
 - [ ] **Automate Home Assistant's reverse-proxy setting.** Since HA 2026.8 it is UI-only with a 5-minute confirm-or-revert, so today every install needs a manual step over a direct connection (an SSH tunnel on a VPS, which is too hard for non-technical users). Look for a supported API (websocket command) the installer could call with the long-lived token, or a first-run page served by the hub.
@@ -46,6 +82,5 @@ Works today (untested on real hardware): public-domain mode and home-LAN mode wi
 ## Before public release
 - [ ] End-to-end tests of the other modes on fresh machines: bundled `edge` Caddy, Tailscale, home LAN (Debian/Ubuntu, Raspberry Pi 5 with ARM64 images?, Windows).
 - [ ] Screenshots in the docs, and a short video.
-- [ ] A web setup wizard (first-run page) instead of the terminal, for less technical users.
 - [ ] Translations beyond fr/en (Italian is an obvious one): `client/i18n.js`, `installer/wizard.py` TEXTS, docs.
 - [ ] Remove the maintainer's GitHub path from the README clone URL if the repo moves to an organization.

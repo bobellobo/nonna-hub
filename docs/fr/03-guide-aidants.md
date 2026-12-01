@@ -10,15 +10,8 @@ Les appels vidéo se font simplement avec un lien dans le navigateur (ou l'appli
 
 ## Recevoir les alertes sur son téléphone (à faire en premier)
 1. Installez l'appli **Home Assistant** ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) et connectez-vous avec le lien aidants et le compte créé pour vous par l'administrateur.
-2. L'administrateur ouvre ensuite **Paramètres > Automatisations et scènes > Scripts > « NonnaHub – Alert family »**, passe en **Modifier en YAML** (menu ⋮) et ajoute une action par téléphone sous `sequence:`. Gardez l'action « notification persistante » existante, pour que les alertes apparaissent aussi dans Home Assistant.
-   ```yaml
-   - action: notify.mobile_app_pixel_7   # nom de votre téléphone
-     data:
-       title: "{{ title }}"
-       message: "{{ message }}"
-       data: "{{ extra | default({}) | combine({'ttl': 0, 'priority': 'high'}) }}"
-   ```
-   La ligne `data:` compte : `ttl: 0` et `priority: high` font qu'Android livre l'alerte tout de suite, même téléphone en veille, et elle transmet les boutons comme **Rappeler**. Sans elle, les notifications peuvent arriver en retard, voire pas du tout.
+2. Autorisez les notifications quand l'appli le demande. C'est tout : chaque téléphone connecté à l'appli reçoit les alertes automatiquement, livrées tout de suite même téléphone en veille. Elles apparaissent aussi dans le panneau **Notifications** de Home Assistant.
+   Pour exclure un téléphone, ou ajouter d'autres moyens d'alerte, l'administrateur modifie **Paramètres > Automatisations et scènes > Scripts > « NonnaHub – Alert family »**.
 3. Testez avec le bouton **Urgence** de la tablette. Prévenez tout le monde avant !
 
 Vous êtes prévenu quand :

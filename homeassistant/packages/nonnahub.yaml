@@ -9,7 +9,7 @@
 # by the installer from homeassistant/seed/scripts.yaml) so it can be edited in the UI: add a
 # `notify.mobile_app_<phone>` action there for each family member's Home Assistant app.
 # Scripts defined in a package are read-only in the UI, so don't move it here.
-# Some alerts pass `extra` (e.g. a "Ring again" button); the documented notify action forwards it.
+# Some alerts pass `extra` (e.g. a "Ring again" button); the script forwards it to each phone.
 
 input_text:
   # Shown on the tablet's "Latest family note" banner. Edit it from the Home Assistant app.

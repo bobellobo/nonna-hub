@@ -4,10 +4,9 @@ nonnahub_alert_family:
   alias: NonnaHub – Alert family
   description: >-
     Called by the NonnaHub automations (emergency button, video call, ringing).
-    Add one "Notifications: Send a notification via mobile_app_..." action per family phone,
-    using {{ title }} and {{ message }} as title and message, and
-    {{ extra | default({}) | combine({'ttl': 0, 'priority': 'high'}) }} as data, so Android
-    delivers it at once and shows the buttons some alerts carry (example in the caregiver guide).
+    Notifies every phone logged in to the Home Assistant app (found automatically), plus
+    Home Assistant's own notifications panel. ttl 0 / priority high make Android deliver
+    at once; `extra` carries the buttons some alerts have (e.g. Ring again).
   icon: mdi:account-alert
   mode: queued
   fields:
@@ -22,3 +21,16 @@ nonnahub_alert_family:
       data:
         title: "{{ title }}"
         message: "{{ message }}"
+    # One notification per Home Assistant app install: each phone logged in to the app is a
+    # mobile_app device whose notify action is notify.mobile_app_<device name as a slug>.
+    - repeat:
+        for_each: >-
+          {{ integration_entities('mobile_app') | map('device_id') | reject('none') | unique
+             | map('device_attr', 'name') | map('slugify') | list }}
+        sequence:
+          - action: "notify.mobile_app_{{ repeat.item }}"
+            continue_on_error: true
+            data:
+              title: "{{ title }}"
+              message: "{{ message }}"
+              data: "{{ extra | default({}) | combine({'ttl': 0, 'priority': 'high'}) }}"

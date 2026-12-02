@@ -12,7 +12,7 @@ Recommandé : une tablette Android récente (10" ou plus) avec caméra frontale,
 3. **Mode Tailscale uniquement :** installez l'appli Tailscale, connectez-vous et laissez-la active (activez « VPN permanent » dans les réglages VPN d'Android).
 
 ## 2. Installer et configurer Fully Kiosk Browser
-Installez-le depuis le Play Store, ouvrez-le et autorisez caméra, micro et « affichage par-dessus les autres applis » quand c'est demandé.
+Installez-le depuis le Play Store, ouvrez-le et autorisez caméra, micro et « affichage par-dessus les autres applis » quand c'est demandé. Pour la caméra et le micro, choisissez **Lorsque vous utilisez l'appli** (pas « Uniquement cette fois-ci »), sinon Android redemandera à chaque appel. Avec les deux réglages Web Content ci-dessous activés, Fully les accorde ensuite seul à NonnaHub : aucune demande d'autorisation pendant les appels.
 
 Les noms des menus de Fully changent selon les versions ; cherchez ces réglages :
 
@@ -32,7 +32,7 @@ Ouvrez une fois l'adresse de démarrage : la tablette est maintenant **associée
 ## 3. Tester chaque bouton
 - **Messages :** affiche le message actuel.
 - **Urgence :** confirmez, et les téléphones de la famille doivent être prévenus (voir le [guide des aidants](03-guide-aidants.md)). Prévenez d'abord la famille que c'est un test !
-- **Appel vidéo :** ouvre l'appel en plein écran avec caméra et micro actifs. La première fois, Android peut demander l'autorisation. Le grand bouton rouge **Raccrocher** (ou celui de Jitsi) ramène à l'accueil.
+- **Appel vidéo :** ouvre l'appel en plein écran avec la **caméra avant** et le micro actifs, sans demande d'autorisation (voir plus haut). L'écran d'appel n'a pas de bouton pour changer de caméra : la caméra avant ne peut pas être changée par erreur. Le grand bouton rouge **Raccrocher** (ou celui de Jitsi) ramène à l'accueil.
 - **Sonnerie :** dans Home Assistant, activez « NonnaHub – Ring the tablet ». La tablette sonne en moins de 5 secondes. Dans Fully Kiosk la sonnerie est toujours audible (avec la JavaScript Interface activée). Dans un navigateur normal, elle ne l'est que si l'écran a été touché depuis le chargement de la page (règle des navigateurs).
 - **Photos :** lance le diaporama. Après le délai d'inactivité, Fully revient à l'accueil.
 

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>NonnaHub admin</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Login: a Home Assistant admin account -->
+  <div class="login-wrap" id="login" hidden>
+    <form class="panel login" id="login-form" novalidate>
+      <div class="brand light">
+        <span class="logo" aria-hidden="true">N</span>
+        <div><strong>NonnaHub</strong><small data-t="admin"></small></div>
+      </div>
+      <p class="muted" data-t="login_intro"></p>
+      <label class="flabel" for="lg-user" data-t="username"></label>
+      <input type="text" id="lg-user" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <label class="flabel" for="lg-pass" data-t="password"></label>
+      <input type="password" id="lg-pass" autocomplete="current-password" required>
+      <div id="lg-code-wrap" hidden>
+        <label class="flabel" for="lg-code" data-t="mfa_code"></label>
+        <input type="text" id="lg-code" inputmode="numeric" autocomplete="one-time-code">
+      </div>
+      <p class="form-error" id="lg-error" role="alert"></p>
+      <button type="submit" id="lg-submit" data-t="login"></button>
+    </form>
+  </div>
+
+  <div class="app" id="app" hidden>
+    <aside class="nav">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">N</span>
+        <div><strong>NonnaHub</strong><small id="brand-sub"></small></div>
+      </div>
+      <nav aria-label="Sections"><ol id="sections"></ol></nav>
+      <div class="nav-foot">
+        <p class="who" id="who"></p>
+        <button type="button" id="logout" class="ghost" data-t="logout"></button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- Status -->
+      <section class="panel" id="page-status" hidden>
+        <header class="panel-head">
+          <div><h1 data-t="status"></h1><p class="sub" id="status-sub"></p></div>
+          <button type="button" class="ghost small" id="status-refresh" data-t="refresh"></button>
+        </header>
+        <h2 data-t="services"></h2>
+        <ul class="tiles" id="services"></ul>
+        <h2 data-t="overview"></h2>
+        <ul class="facts" id="facts"></ul>
+      </section>
+
+      <!-- Family -->
+      <section class="panel" id="page-family" hidden>
+        <header class="panel-head">
+          <div><h1 data-t="family"></h1><p class="sub" data-t="family_sub"></p></div>
+          <button type="button" id="add-open" data-t="add_person"></button>
+        </header>
+        <p class="form-error" id="family-error" role="alert"></p>
+
+        <form id="add-form" class="addbox" novalidate autocomplete="off" hidden>
+          <h2 data-t="add_person"></h2>
+          <p class="muted" id="add-intro"></p>
+          <div class="field" data-f="name">
+            <label class="flabel" for="f-name" data-t="f_name"></label>
+            <div class="control"><input type="text" id="f-name" maxlength="40"><span class="status"></span></div>
+            <p class="msg"></p>
+          </div>
+          <div class="field" data-f="username">
+            <label class="flabel" for="f-username" data-t="f_username"></label>
+            <div class="control"><input type="text" id="f-username" autocapitalize="none" spellcheck="false"><span class="status"></span></div>
+            <p class="msg"></p>
+          </div>
+          <div class="field" data-f="email" id="f-email-wrap">
+            <label class="flabel" for="f-email" data-t="f_email"></label>
+            <div class="control"><input type="email" id="f-email" autocapitalize="none" spellcheck="false"><span class="status"></span></div>
+            <p class="msg"></p>
+          </div>
+          <div class="field" data-f="password">
+            <label class="flabel" for="f-password" data-t="f_password"></label>
+            <div class="control"><input type="text" id="f-password" autocapitalize="none" spellcheck="false"><span class="status"></span></div>
+            <p class="help" data-t="f_password_help"></p>
+            <p class="msg"></p>
+          </div>
+          <p class="form-error" id="add-error" role="alert"></p>
+          <div class="buttons">
+            <button type="submit" id="add-submit" data-t="add_submit"></button>
+            <button type="button" class="ghost" id="add-cancel" data-t="cancel"></button>
+          </div>
+        </form>
+
+        <div id="add-result" class="resultbox" hidden>
+          <h2 id="add-result-title"></h2>
+          <ul class="checks" id="add-result-checks"></ul>
+          <p id="add-result-send"></p>
+          <div class="message"><button type="button" class="ghost small" id="copy-message" data-t="copy"></button><span id="add-message"></span></div>
+          <div class="buttons"><button type="button" class="ghost" id="add-result-close" data-t="close"></button></div>
+        </div>
+
+        <ul class="people" id="people"></ul>
+        <div id="loose"></div>
+        <div id="immich"></div>
+        <input type="file" id="photo-input" accept="image/*" hidden>
+      </section>
+
+      <!-- Setup -->
+      <section class="panel" id="page-setup" hidden>
+        <header class="panel-head"><div><h1 data-t="setup"></h1><p class="sub" data-t="setup_sub"></p></div></header>
+        <div id="setup-body"></div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

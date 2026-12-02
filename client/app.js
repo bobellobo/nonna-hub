@@ -7,6 +7,11 @@
   const CALL_MAX_MS = 2 * 60 * 60 * 1000;
   const RING_POLL_MS = 5 * 1000;
   const PHOTOS_CHECK_TIMEOUT_MS = 4 * 1000;
+  const CONTACTS_TIMEOUT_MS = 2500;
+  const CONTACTS_FRESH_MS = 60 * 1000;
+  const CONTACTS_REFRESH_MS = 10 * 60 * 1000;
+  const PICK_IDLE_MS = 60 * 1000;
+  const HELLO_MS = 60 * 1000;
 
   let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", cookieDomain: "" };
   let t = window.NONNA_I18N.en;
@@ -191,6 +196,7 @@
   function answerRing() {
     dismissedRing = ringing; // don't ring again after hanging up if HA hasn't cleared it yet
     stopRinging();
+    closePicker();
     openVideoCall();
   }
 
@@ -252,15 +258,98 @@
     setTimeout(() => { if (call === c) endCall(); }, 3000);
   }
 
-  async function openVideoCall() {
+  // --- Who to call ----------------------------------------------------------
+  // The family members the admin dashboard puts on the tablet (name, photo), from the hub.
+  // With nobody listed, or on any error, the Call button calls everyone at once, as before.
+  let contacts = { at: 0, list: [] };
+  let pickTimer = null;
+
+  async function loadContacts(timeoutMs) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch("api/contacts", { cache: "no-store", credentials: "same-origin", signal: ctrl.signal });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const list = await res.json();
+      if (Array.isArray(list)) contacts = { at: Date.now(), list: list.filter((c) => c && c.entity_id && c.name) };
+    } catch (e) {
+      // Keep the last list (or none): never block the call on this.
+    } finally {
+      clearTimeout(timer);
+    }
+    return contacts.list;
+  }
+
+  function initials(name) {
+    return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+  }
+
+  function pickTile(label, photo, onPick, extraClass) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pick-tile" + (extraClass ? " " + extraClass : "");
+    const face = document.createElement("span");
+    face.className = "pick-face";
+    if (photo) {
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = photo;
+      img.onerror = () => { img.remove(); face.textContent = initials(label); };
+      face.appendChild(img);
+    } else {
+      face.textContent = extraClass === "everyone" ? "👪" : initials(label);
+    }
+    const name = document.createElement("span");
+    name.className = "pick-name";
+    name.textContent = label;
+    b.append(face, name);
+    b.onclick = onPick;
+    return b;
+  }
+
+  function closePicker() {
+    clearTimeout(pickTimer);
+    $("pick-screen").hidden = true;
+  }
+
+  function openPicker(list) {
+    const grid = $("pick-grid");
+    grid.replaceChildren();
+    grid.appendChild(pickTile(t.everyone, null, () => { closePicker(); openVideoCall(); }, "everyone"));
+    list.forEach((c) => {
+      grid.appendChild(pickTile(c.name, c.photo, () => { closePicker(); openVideoCall(c.entity_id); }));
+    });
+    grid.dataset.count = String(list.length + 1);
+    $("pick-screen").hidden = false;
+    // Forgotten open: back to the home screen.
+    clearTimeout(pickTimer);
+    pickTimer = setTimeout(closePicker, PICK_IDLE_MS);
+  }
+
+  async function onCallTile() {
+    if (!config.meetUrl) return notAvailable();
+    const fresh = Date.now() - contacts.at < CONTACTS_FRESH_MS;
+    const list = fresh ? contacts.list : await loadContacts(CONTACTS_TIMEOUT_MS);
+    if (!list.length) return openVideoCall();
+    openPicker(list);
+  }
+
+  async function openVideoCall(person) {
     if (!config.meetUrl) return notAvailable();
     if (call) return; // already on the call screen
     let meet;
     try { meet = new URL(config.meetUrl); } catch (e) { return notAvailable(); }
     const room = decodeURIComponent(meet.pathname.replace(/^\/+/, ""));
 
-    // Let the family know (fire-and-forget; must not delay the call).
-    fetch("api/call-started", { method: "POST", keepalive: true, credentials: "same-origin" }).catch(() => {});
+    // Let the family know: everyone, or only the person picked (fire-and-forget; must not
+    // delay the call).
+    fetch("api/call-started", {
+      method: "POST",
+      keepalive: true,
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(typeof person === "string" ? { person } : {})
+    }).catch(() => {});
 
     const c = { api: null, timer: null };
     call = c;
@@ -385,7 +474,8 @@
     applyTranslations();
 
     $("latest-message").textContent = storage((s) => s.getItem(NOTE_CACHE_KEY)) || t.noteDefault;
-    $("tile-call").onclick = openVideoCall;
+    $("tile-call").onclick = onCallTile;
+    $("pick-back").onclick = closePicker;
     $("tile-photos").onclick = openPhotos;
     $("tile-messages").onclick = openMessages;
     $("tile-emergency").onclick = openEmergency;
@@ -401,7 +491,13 @@
     if (config.meetUrl) {
       checkIncoming();
       setInterval(checkIncoming, RING_POLL_MS);
+      loadContacts(10 * 1000); // so the first press opens the picker at once
+      setInterval(() => loadContacts(10 * 1000), CONTACTS_REFRESH_MS);
     }
+    // "This tablet is on": shown on the admin dashboard's status page.
+    const hello = () => fetch("api/hello", { method: "POST", credentials: "same-origin" }).catch(() => {});
+    hello();
+    setInterval(hello, HELLO_MS);
   }
 
   init();

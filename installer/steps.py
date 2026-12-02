@@ -767,6 +767,7 @@ class ServicesStep(Step):
         """(name, URL, seconds to wait at start-up)"""
         profiles = v.get("COMPOSE_PROFILES", "").split(",")
         out = [("Tablet hub", f"http://127.0.0.1:{v.get('HUB_PORT')}/config.json", 60),
+               ("Admin dashboard", f"http://127.0.0.1:{v.get('HUB_PORT')}/admin/", 60),
                ("Home Assistant", f"http://127.0.0.1:{v.get('HA_PORT')}/", 180)]
         if "photos" in profiles:
             out.append(("Immich (photos)", f"http://127.0.0.1:{v.get('PHOTOS_PORT')}/api/server/ping", 240))

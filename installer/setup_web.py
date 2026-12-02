@@ -651,6 +651,20 @@ def self_test(url, t, wait=60):
     print("  ! " + t["unreachable"].format(why=why, cmd=launcher()) + "\n", flush=True)
 
 
+def announce(v, url):
+    """Tell the admin dashboard (admin/server.py) where the page is while it runs: it shows an
+    "Open the setup page" link to logged-in admins. Returns the file to remove at the end."""
+    try:
+        folder = (wizard.DOCKER_DIR / (v.get("DATA_DIR") or "../data")).resolve() / "admin"
+        folder.mkdir(parents=True, exist_ok=True)
+        f = folder / "setup.json"
+        f.write_text(json.dumps({"url": url, "started": int(time.time())}), encoding="utf-8")
+        os.chmod(f, 0o600)  # holds the one-time key; the admin container runs as root
+        return f
+    except OSError:
+        return None
+
+
 def main(argv):
     local = "--local" in argv
     if not wizard.ENV_FILE.exists():
@@ -673,6 +687,7 @@ def main(argv):
     threading.Thread(target=app.watch_idle, daemon=True).start()
 
     url = f"{base}/setup/{app.key}/"
+    announced = announce(v, url)
     print(f"\n\033[1m{t['open']}\033[0m\n\n    {url}\n")
     if base.startswith("https://"):
         threading.Thread(target=self_test, args=(url, t), daemon=True).start()
@@ -692,6 +707,11 @@ def main(argv):
             app.s.cond.notify_all()
         app.server.server_close()
         wizard.UI = None
+        if announced:
+            try:
+                announced.unlink()
+            except OSError:
+                pass
     print("\n" + gui_texts(wizard.read_env(wizard.ENV_FILE))["server_stopped"])
     return 0
 

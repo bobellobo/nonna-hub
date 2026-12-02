@@ -40,7 +40,7 @@ An account created by hand in Immich (**Administration > Users**) gets access to
 The tablet shows only the photos in that album. You can rename the album; the slideshow follows it. If it is deleted, `./INSTALL.sh update` creates a new one.
 
 ## Video calls
-- **When the tablet calls you:** you get the 📞 notification, so open the link.
+- **When the tablet calls you:** you get the 📞 notification: tap it (or open the link) to join. When you press **Video call**, the tablet shows the family members with their photo, plus **Everyone**. If your relative picks you, only your phones get the notification; **Everyone** alerts the whole family. Someone whose phone isn't set up yet can't be reached alone, so a call to them alerts everyone.
 - **To call the tablet (ring it):**
   1. Open the video room link (`./INSTALL.sh links` shows it).
   2. On the **NonnaHub** dashboard in Home Assistant, turn on **Ring the tablet**. The dashboard also has a **Join the video room** link.

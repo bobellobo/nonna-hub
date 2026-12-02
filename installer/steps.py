@@ -15,9 +15,12 @@ import re
 import secrets
 import subprocess
 import sys
+import socket
+import ssl
 import time
 import urllib.error
 import urllib.request
+from http.client import HTTPConnection, HTTPSConnection
 
 import wizard
 
@@ -79,7 +82,7 @@ TEXTS = {
         "fa_title": "Family (Home Assistant and Immich accounts, tablet album)",
         "fa_none": "no family member yet",
         "fa_not_in_album": "no access to the tablet album yet: {}",
-        "fa_needs": "do the {} step first",
+        "fa_needs": "do these steps first: {}",
         "fa_current": "Family now:",
         "fa_nobody": "  (nobody yet)",
         "fa_shared": "Tablet album shared with {}.",
@@ -109,6 +112,39 @@ TEXTS = {
             "2. Install the \"Immich\" app. Server: {photos}\n"
             "   Email: {email}   Password: {password}\n"
             "   Add photos to the album \"{album}\": they appear on {senior}'s tablet.\n"),
+        "ba_title": "Basics (language, name shown on the tablet, time zone)",
+        "ac_title": "Access (how the family reaches NonnaHub, domain and DNS)",
+        "fe_title": "Features (photos, video calls, data folder)",
+        "sv_title": "Services (download, start, health checks)",
+        "px_title": "Links (Caddy serves them over HTTPS)",
+        "apply_hint": "Saved. Apply it with: ./INSTALL.sh step services",
+        "apply_hint_access": "Saved. Apply it with: ./INSTALL.sh step services, then ./INSTALL.sh step proxy",
+        "sv_pull": "Downloading images (the first time can take several minutes)",
+        "sv_up": "Starting NonnaHub",
+        "sv_port": "A port is already used by another program. Change the matching *_PORT in docker/.env, or stop the other program, then retry.",
+        "sv_up_failed": "Docker could not start the stack (see above).",
+        "sv_down": "{what} does not answer at {url}",
+        "sv_ok": "{what} answers ({url})",
+        "sv_edge": "the bundled Caddy (edge) is not running",
+        "sv_stop": "Some services are not running: fix this first (./INSTALL.sh logs), then run ./INSTALL.sh again.",
+        "px_bad": "{url}: {why}",
+        "px_no_answer": "no answer (DNS, firewall, or Caddy not serving it yet)",
+        "px_cert": "certificate problem ({e})",
+        "px_status": "answers {code}",
+        "px_local": "{url} answers on this server ({code}); check it from outside too (your router may not loop back)",
+        "px_waiting": "Waiting for the links (Caddy may be getting certificates)",
+        "px_no_caddyfile": "No /etc/caddy/Caddyfile here: copy docker/caddy/generated/edge.Caddyfile into your proxy's config yourself, then reload it.",
+        "px_enter": "Press Enter when your proxy is reloaded",
+        "px_copy": "Copy the NonnaHub config to {dest} and reload Caddy now (uses sudo)?",
+        "px_copied": "Copied to {dest}",
+        "px_import": "Add this line to {main}, and delete older blocks for the same names:",
+        "px_import_wait": "Press Enter when done (or type 'skip')",
+        "px_reloaded": "Caddy reloaded",
+        "px_reload_failed": "Reload failed. See: sudo journalctl -u caddy --since '5 min ago'",
+        "px_invalid": "Caddy rejected the configuration (often a duplicate site block). Details:",
+        "start_now": "Start NonnaHub now?",
+        "later": "Run ./INSTALL.sh again when ready.",
+        "all_done": "Done. Next: set up the tablet (docs/*/02-*). Add family members later with: ./INSTALL.sh step family",
         "step_done": "Step done.",
         "done": "done",
         "todo": "to do",
@@ -172,7 +208,7 @@ TEXTS = {
         "fa_title": "Famille (comptes Home Assistant et Immich, album de la tablette)",
         "fa_none": "pas encore de membre de la famille",
         "fa_not_in_album": "pas encore accès à l'album de la tablette : {}",
-        "fa_needs": "faites d'abord l'étape {}",
+        "fa_needs": "faites d'abord ces étapes : {}",
         "fa_current": "La famille aujourd'hui :",
         "fa_nobody": "  (personne pour l'instant)",
         "fa_shared": "Album de la tablette partagé avec {}.",
@@ -202,6 +238,39 @@ TEXTS = {
             "2. Installez l'application « Immich ». Serveur : {photos}\n"
             "   E-mail : {email}   Mot de passe : {password}\n"
             "   Ajoutez des photos à l'album « {album} » : elles s'affichent sur la tablette de {senior}.\n"),
+        "ba_title": "Bases (langue, prénom affiché sur la tablette, fuseau horaire)",
+        "ac_title": "Accès (comment la famille rejoint NonnaHub, domaine et DNS)",
+        "fe_title": "Fonctions (photos, appels vidéo, dossier des données)",
+        "sv_title": "Services (téléchargement, démarrage, vérifications)",
+        "px_title": "Liens (Caddy les sert en HTTPS)",
+        "apply_hint": "Enregistré. Appliquez avec : ./INSTALL.sh step services",
+        "apply_hint_access": "Enregistré. Appliquez avec : ./INSTALL.sh step services, puis ./INSTALL.sh step proxy",
+        "sv_pull": "Téléchargement des images (la première fois peut prendre plusieurs minutes)",
+        "sv_up": "Démarrage de NonnaHub",
+        "sv_port": "Un port est déjà utilisé par un autre programme. Changez le *_PORT correspondant dans docker/.env, ou arrêtez l'autre programme, puis réessayez.",
+        "sv_up_failed": "Docker n'a pas pu démarrer l'ensemble (voir ci-dessus).",
+        "sv_down": "{what} ne répond pas à {url}",
+        "sv_ok": "{what} répond ({url})",
+        "sv_edge": "le Caddy intégré (edge) ne tourne pas",
+        "sv_stop": "Des services ne tournent pas : réglez d'abord ce problème (./INSTALL.sh logs), puis relancez ./INSTALL.sh.",
+        "px_bad": "{url} : {why}",
+        "px_no_answer": "pas de réponse (DNS, pare-feu, ou Caddy ne le sert pas encore)",
+        "px_cert": "problème de certificat ({e})",
+        "px_status": "répond {code}",
+        "px_local": "{url} répond sur ce serveur ({code}) ; vérifiez aussi depuis l'extérieur (votre box peut ne pas boucler)",
+        "px_waiting": "Attente des liens (Caddy obtient peut-être les certificats)",
+        "px_no_caddyfile": "Pas de /etc/caddy/Caddyfile ici : copiez docker/caddy/generated/edge.Caddyfile dans la config de votre proxy, puis rechargez-le.",
+        "px_enter": "Appuyez sur Entrée une fois votre proxy rechargé",
+        "px_copy": "Copier la config NonnaHub dans {dest} et recharger Caddy maintenant (utilise sudo) ?",
+        "px_copied": "Copié dans {dest}",
+        "px_import": "Ajoutez cette ligne à {main}, et supprimez les anciens blocs pour les mêmes noms :",
+        "px_import_wait": "Appuyez sur Entrée une fois fait (ou tapez 'skip')",
+        "px_reloaded": "Caddy rechargé",
+        "px_reload_failed": "Échec du rechargement. Voir : sudo journalctl -u caddy --since '5 min ago'",
+        "px_invalid": "Caddy a refusé la configuration (souvent un bloc de site en double). Détails :",
+        "start_now": "Démarrer NonnaHub maintenant ?",
+        "later": "Relancez ./INSTALL.sh quand vous serez prêt.",
+        "all_done": "Terminé. Ensuite : installez la tablette (docs/*/02-*). Ajoutez la famille plus tard avec : ./INSTALL.sh step family",
         "step_done": "Étape terminée.",
         "done": "fait",
         "todo": "à faire",
@@ -293,6 +362,275 @@ class Step:
     def run(self, v, ui):
         """Do whatever is missing; return True when the step is done."""
         raise NotImplementedError
+
+
+# --------------------------------------------------------------------------- configuration steps
+# The questions themselves live in wizard.py (ask_basics / ask_access / ask_features), so
+# `wizard.py configure` still asks them all in one go, even in the container fallback.
+class ConfigStep(Step):
+    ask = missing = None
+    hint = "apply_hint"
+
+    def check(self, v):
+        reasons = type(self).missing(v)
+        return not reasons, reasons
+
+    def run(self, v, ui):
+        v = wizard.load_values()
+        wizard.use_language(v)
+        type(self).ask(v)
+        if self.name == "features":
+            wizard.derive(v)
+            wizard.port_checks(v)
+        wizard.save(v)
+        reasons = type(self).missing(v)
+        for r in reasons:
+            ui.warn(r)
+        if not reasons and container_running(HA_CONTAINER):
+            ui.say("  " + texts(v)[self.hint])
+        return not reasons
+
+
+class BasicsStep(ConfigStep):
+    name = "basics"
+    ask = staticmethod(wizard.ask_basics)
+    missing = staticmethod(wizard.basics_missing)
+
+    def title(self, v):
+        return texts(v)["ba_title"]
+
+
+class AccessStep(ConfigStep):
+    name = "access"
+    ask = staticmethod(wizard.ask_access)
+    missing = staticmethod(wizard.access_missing)
+    hint = "apply_hint_access"
+
+    def title(self, v):
+        return texts(v)["ac_title"]
+
+
+class FeaturesStep(ConfigStep):
+    name = "features"
+    ask = staticmethod(wizard.ask_features)
+    missing = staticmethod(wizard.features_missing)
+
+    def title(self, v):
+        return texts(v)["fe_title"]
+
+
+# --------------------------------------------------------------------------- services
+def http_code(url, timeout=5):
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except (urllib.error.URLError, OSError, ValueError):
+        return None
+
+
+class ServicesStep(Step):
+    """docker compose pull + up, then each service's health URL (on the loopback ports)."""
+
+    name = "services"
+
+    def title(self, v):
+        return texts(v)["sv_title"]
+
+    @staticmethod
+    def targets(v):
+        """(name, URL, seconds to wait at start-up)"""
+        profiles = v.get("COMPOSE_PROFILES", "").split(",")
+        out = [("Tablet hub", f"http://127.0.0.1:{v.get('HUB_PORT')}/config.json", 60),
+               ("Home Assistant", f"http://127.0.0.1:{v.get('HA_PORT')}/", 180)]
+        if "photos" in profiles:
+            out.append(("Immich (photos)", f"http://127.0.0.1:{v.get('PHOTOS_PORT')}/api/server/ping", 240))
+        if "meet" in profiles:
+            out.append(("Jitsi (video)", f"http://127.0.0.1:{v.get('MEET_PORT')}/", 120))
+        return out
+
+    @staticmethod
+    def answers(url):
+        code = http_code(url)
+        return code is not None and 200 <= code < 500
+
+    def check(self, v):
+        t = texts(v)
+        reasons = [t["sv_down"].format(what=w, url=u) for w, u, _ in self.targets(v) if not self.answers(u)]
+        if "edge" in v.get("COMPOSE_PROFILES", "").split(",") and not container_running("nonna-edge"):
+            reasons.append(t["sv_edge"])
+        return not reasons, reasons
+
+    def run(self, v, ui):
+        t = texts(v)
+        ui.say("  " + t["sv_pull"])
+        subprocess.run(["docker", "compose", "pull"], cwd=wizard.DOCKER_DIR)
+        ui.say("  " + t["sv_up"])
+        p = subprocess.run(["docker", "compose", "up", "-d", "--remove-orphans"], cwd=wizard.DOCKER_DIR,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if p.returncode != 0:
+            ui.say(p.stdout)
+            busy = re.search(r"port is already allocated|address already in use", p.stdout, re.I)
+            ui.warn(t["sv_port"] if busy else t["sv_up_failed"])
+            return False
+        ui.say("\n".join(p.stdout.strip().splitlines()[-5:]))
+        for what, url, timeout in self.targets(v):
+            end = time.time() + timeout
+            print(f"  \u2026 {what} ", end="", flush=True)
+            while not self.answers(url) and time.time() < end:
+                print(".", end="", flush=True)
+                time.sleep(3)
+            print("\r", end="")
+            if self.answers(url):
+                ui.ok(t["sv_ok"].format(what=what, url=url))
+            else:
+                ui.warn(t["sv_down"].format(what=what, url=url))
+        done, reasons = self.check(v)
+        return done
+
+
+# --------------------------------------------------------------------------- proxy (links)
+HOST_CADDY_MAIN = "/etc/caddy/Caddyfile"
+
+
+def fetch_status(url, local=False):
+    """HTTP status of url, or an exception. local=True connects to this server (127.0.0.1) while
+    still asking for the real name, for routers that don't loop a server's own address back."""
+    from urllib.parse import urlsplit
+    u = urlsplit(url)
+    path = (u.path or "/") + (f"?{u.query}" if u.query else "")
+    host = "127.0.0.1" if local else u.hostname
+    if u.scheme == "https":
+        ctx = ssl.create_default_context()
+        conn = HTTPSConnection(host, u.port or 443, timeout=6, context=ctx)
+        if local:  # TLS for the real name over a socket to ourselves
+            sock = socket.create_connection((host, u.port or 443), timeout=6)
+            conn.sock = ctx.wrap_socket(sock, server_hostname=u.hostname)
+    else:
+        conn = HTTPConnection(host, u.port or 80, timeout=6)
+    try:
+        conn.request("GET", path, headers={"Host": u.netloc, "User-Agent": "NonnaHub installer"})
+        return conn.getresponse().status
+    finally:
+        conn.close()
+
+
+class ProxyStep(Step):
+    """The links, as the family will open them: through Caddy (the host's or the bundled one)."""
+
+    name = "proxy"
+
+    def title(self, v):
+        return texts(v)["px_title"]
+
+    def problems(self, v):
+        """(reasons the links fail, notes about links only checked from this server)"""
+        t = texts(v)
+        urls = wizard.build_urls(v)
+        reasons, notes = [], []
+        for name, url in urls.items():
+            target = url + ("/config.json" if name == "hub" else "/")
+            try:
+                code, how = fetch_status(target), ""
+            except ssl.SSLError as e:
+                reasons.append(t["px_bad"].format(url=url, why=t["px_cert"].format(e=getattr(e, "reason", e))))
+                continue
+            except OSError:
+                if not url.startswith("https://"):
+                    reasons.append(t["px_bad"].format(url=url, why=t["px_no_answer"]))
+                    continue
+                try:
+                    code, how = fetch_status(target, local=True), "local"
+                except (OSError, ssl.SSLError):
+                    reasons.append(t["px_bad"].format(url=url, why=t["px_no_answer"]))
+                    continue
+            ok = code == 200 if name == "hub" else code < 500
+            if not ok:
+                reasons.append(t["px_bad"].format(url=url, why=t["px_status"].format(code=code)))
+            elif how == "local":
+                notes.append(t["px_local"].format(url=url, code=code))
+        return reasons, notes
+
+    def check(self, v):
+        if not wizard.access_complete(v):
+            return False, [texts(v)["fa_needs"].format("access")]
+        reasons, _ = self.problems(v)
+        return not reasons, reasons
+
+    def run(self, v, ui):
+        t = texts(v)
+        if not wizard.access_complete(v):
+            ui.warn(t["fa_needs"].format("access"))
+            return False
+        if v.get("PROXY_MODE") == "host":
+            self.host_caddy(v, ui)
+        else:
+            compose("up", "-d", "edge")
+        # A first certificate can take a minute or two.
+        ui.say(f"  \u2026 {t['px_waiting']}")
+        end = time.time() + 150
+        while True:
+            reasons, notes = self.problems(v)
+            if not reasons or time.time() > end:
+                break
+            time.sleep(5)
+        for n in notes:
+            ui.warn(n)
+        for r in reasons:
+            ui.warn(r)
+        return not reasons
+
+    def host_caddy(self, v, ui):
+        """A Caddy already installed on the host: it runs as the `caddy` user, which usually can't
+        read files in a home folder, so the generated file is copied into /etc/caddy."""
+        t = texts(v)
+        dest, main, src = wizard.HOST_CADDY_COPY, HOST_CADDY_MAIN, wizard.EDGE_CADDYFILE
+        if not os.path.exists(main) or not shutil_which("caddy"):
+            ui.warn(t["px_no_caddyfile"])
+            ui.ask(t["px_enter"])
+            return
+        import_re = re.compile(r"^\s*import\s+" + re.escape(dest) + r"\s*$", re.M)
+
+        def imported():
+            try:
+                with open(main, encoding="utf-8") as f:
+                    return bool(import_re.search(f.read()))
+            except OSError:
+                return False
+
+        same = os.path.exists(dest) and open(dest, "rb").read() == src.read_bytes()
+        if same and imported():
+            return  # nothing to change: the links check follows
+        if not same:
+            if not ui.ask_yes(t["px_copy"].format(dest=dest), True):
+                return
+            if subprocess.run(["sudo", "install", "-m", "644", str(src), dest]).returncode != 0:
+                return
+            ui.ok(t["px_copied"].format(dest=dest))
+        while not imported():
+            ui.warn(t["px_import"].format(main=main))
+            ui.say(f"    import {dest}")
+            if ui.ask(t["px_import_wait"]).strip() == "skip":
+                return
+        validate = ["caddy", "validate", "--config", main, "--adapter", "caddyfile"]
+        ok = subprocess.run(["sudo", "-u", "caddy", *validate], capture_output=True).returncode == 0 \
+            or subprocess.run(["sudo", *validate], capture_output=True).returncode == 0
+        if not ok:
+            ui.warn(t["px_invalid"])
+            out = subprocess.run(["sudo", *validate], capture_output=True, text=True)
+            lines = [line for line in (out.stdout + out.stderr).splitlines() if re.search("error|ambiguous", line, re.I)]
+            ui.say("\n".join(lines[-5:]))
+            return
+        if subprocess.run(["sudo", "systemctl", "reload", "caddy"]).returncode == 0:
+            ui.ok(t["px_reloaded"])
+        else:
+            ui.warn(t["px_reload_failed"])
+
+
+def shutil_which(cmd):
+    import shutil
+    return shutil.which(cmd)
 
 
 class HomeAssistantStep(Step):
@@ -785,7 +1123,8 @@ class FamilyStep(Step):
         ui.say("\n".join("  | " + line for line in message.splitlines()) + "\n")
 
 
-STEPS = [HomeAssistantStep(), PhotosStep(), FamilyStep()]
+STEPS = [BasicsStep(), AccessStep(), FeaturesStep(), ServicesStep(), ProxyStep(),
+         HomeAssistantStep(), PhotosStep(), FamilyStep()]
 BY_NAME = {s.name: s for s in STEPS}
 
 
@@ -808,7 +1147,35 @@ def cmd_step(name):
     ui = TerminalUI()
     if not step.run(v, ui):
         return 1
-    ui.ok(texts(v)["step_done"])
+    ui.ok(texts(wizard.read_env(wizard.ENV_FILE))["step_done"])  # the language may just have changed
+    return 0
+
+
+def cmd_install():
+    """The whole installation, step by step. Every step is safe to repeat, so re-running
+    ./INSTALL.sh is safe too: previous answers become the defaults."""
+    wizard.configure()  # basics, access and features: all the questions in one go
+    v = wizard.read_env(wizard.ENV_FILE)
+    use_language(v)
+    t, ui = texts(v), TerminalUI()
+    if not ui.ask_yes(t["start_now"], True):
+        ui.say(t["later"])
+        return 0
+
+    def run(step):
+        v = wizard.read_env(wizard.ENV_FILE)  # earlier steps may have saved new values
+        print(f"\n\033[1m{step.title(v)}\033[0m")
+        return step.run(v, ui) if step.used(v) else True
+
+    if not run(BY_NAME["services"]):
+        ui.warn(t["sv_stop"])
+        return 1
+    wizard.summary(v)
+    run(BY_NAME["proxy"])
+    for name in ("homeassistant", "photos", "family"):
+        run(BY_NAME[name])
+    cmd_status()
+    print(f"\n\033[1m{t['all_done']}\033[0m")
     return 0
 
 

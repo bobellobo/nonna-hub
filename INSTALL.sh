@@ -2,8 +2,9 @@
 # NonnaHub installer for Linux / macOS.
 #
 #   ./INSTALL.sh             first install, or re-configure + restart
-#   ./INSTALL.sh caddy       (existing Caddy) copy NonnaHub's config to /etc/caddy and reload
-#   ./INSTALL.sh step NAME   do or redo one setup step (homeassistant, photos, family)
+#   ./INSTALL.sh caddy       (existing Caddy) copy NonnaHub's config to /etc/caddy and reload (= step proxy)
+#   ./INSTALL.sh step NAME   do or redo one setup step: basics, access, features, services, proxy,
+#                            homeassistant, photos, family
 #   ./INSTALL.sh ha-token    same as: step homeassistant
 #   ./INSTALL.sh immich-key  same as: step photos
 #   ./INSTALL.sh status      show containers, health and the setup checklist
@@ -262,6 +263,13 @@ host_caddy() {
 install() {
   check_prereqs
   echo
+  # With the host's Python, the whole installation runs as steps (installer/steps.py).
+  if host_python; then
+    wizard install
+    return
+  fi
+  # Fallback: the questions in a container, the rest here.
+  warn "Python 3.9+ was not found: some steps will ask you to do things by hand (sudo apt install python3 avoids that)."
   wizard configure
   read -r -p "Start NonnaHub now? / Démarrer maintenant ? [Y/n] " go || true
   [[ "${go:-y}" =~ ^[nN] ]] && { echo "Run ./INSTALL.sh again when ready."; exit 0; }
@@ -281,15 +289,17 @@ install() {
 
 case "${1:-install}" in
   install)    install ;;
-  caddy)      host_caddy ;;
+  caddy)      if host_python; then wizard step proxy; else host_caddy; fi ;;
   step)       need_host_python; shift; wizard step "$@" ;;
   ha-token)   ha_step ;;
   immich-key) photos_step ;;
-  status)     compose ps; health; if host_python; then wizard status || true; fi ;;
-  update)     check_prereqs; wizard upgrade-env; wizard ha-bootstrap; start_stack; apply_repo_changes; health
+  status)     compose ps; if host_python; then wizard status || true; else health; fi ;;
+  update)     check_prereqs; wizard upgrade-env; wizard ha-bootstrap
+              if host_python; then wizard step services || true; else start_stack; fi
+              apply_repo_changes; host_python || health
               ha_step; photos_step ;;
   links)      wizard summary ;;
   logs)       shift; compose logs -f --tail 100 "$@" ;;
   stop)       compose down ;;
-  *)          sed -n '2,14p' "$0"; exit 2 ;;
+  *)          sed -n '2,15p' "$0"; exit 2 ;;
 esac

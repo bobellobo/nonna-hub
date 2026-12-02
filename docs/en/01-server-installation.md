@@ -33,7 +33,7 @@ sudo usermod -aG docker $USER   # then log out and back in
    ```
    import /etc/caddy/nonnahub.Caddyfile
    ```
-   then checks the config and reloads Caddy. **Delete any older blocks for the same names** from your Caddyfile: Caddy refuses a site defined twice. After re-running the wizard by hand, refresh the copy with `./INSTALL.sh caddy`.
+   then checks the config and reloads Caddy. **Delete any older blocks for the same names** from your Caddyfile: Caddy refuses a site defined twice. After changing the access settings, refresh the copy with `./INSTALL.sh step proxy`.
 
 ### Tailscale mode (Linux)
 1. Create a free account at [tailscale.com](https://tailscale.com) and [install Tailscale](https://tailscale.com/download/linux) on the server: `sudo tailscale up`.
@@ -52,14 +52,22 @@ cd nonna-hub
 ./INSTALL.sh        # Windows: INSTALL.bat
 ```
 
-The wizard:
-1. checks Docker,
-2. asks the language, the senior's first name, the time zone, the connection mode and which services to enable,
-3. writes `docker/.env` (with random secrets), the Caddy config and the Home Assistant starter files,
-4. downloads and starts everything, then checks that each service answers,
-5. prints **your links**. Keep the *tablet start URL* private: it contains the tablet key.
+The installer checks Docker, then goes through these steps in order:
 
-Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secrets are kept.
+| Step | What it does |
+|---|---|
+| **basics** | asks the language, the senior's first name and the time zone |
+| **access** | asks how the family will connect (domain, Tailscale or home Wi-Fi), checks the domain's DNS |
+| **features** | asks which services to enable (photos, video calls) and where to keep the data; writes `docker/.env` (with random secrets), the Caddy config and the Home Assistant starter files |
+| **services** | downloads and starts everything, then checks that each service answers |
+| **proxy** | gives the config to Caddy (yours, or the bundled one) and checks every link over HTTPS |
+| **homeassistant**, **photos**, **family** | the accounts: see section 4 |
+
+It prints **your links** along the way. Keep the *tablet start URL* private: it contains the tablet key.
+
+Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secrets are kept. Each step can also be redone on its own, e.g. `./INSTALL.sh step access` to change the domain (then `step services` and `step proxy` to apply it). `./INSTALL.sh status` shows ✔ or ✘ for each step, with the reason.
+
+> **Without Python 3.9+** (`sudo apt install python3` on Debian/Ubuntu/Raspberry Pi OS; Windows for now), the questions run in a small container and a few steps ask you to do things by hand: they are mentioned below.
 
 > **Coming soon: setup in the browser, without SSH.** The installer will soon ask only the first questions here (language, connection mode, domain), then give you a link to finish everything else in your browser, from a computer or a phone:
 > - **domain mode:** `https://<your domain>/setup/…`, over NonnaHub's own HTTPS;
@@ -105,7 +113,7 @@ Then go on to [tablet setup](02-tablet-setup.md). The family guide is [here](03-
 |---|---|
 | `./INSTALL.sh status` | Container list, health checks and the setup checklist (✔ / ✘ per step, and why) |
 | `./INSTALL.sh step family` | Add a family member (accounts, album, message to send them) |
-| `./INSTALL.sh step homeassistant` / `step photos` | Redo one setup step (safe to repeat: it only does what is missing) |
+| `./INSTALL.sh step NAME` | Redo one setup step (basics, access, features, services, proxy, homeassistant, photos, family): safe to repeat |
 | `./INSTALL.sh links` | Print the links again |
 | `./INSTALL.sh update` | Apply a NonnaHub update (after `git pull`) and restart |
 | `./INSTALL.sh logs [service]` | Live logs (e.g. `logs homeassistant`) |

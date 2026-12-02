@@ -65,20 +65,21 @@ Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs p
 > - **mode domaine :** `https://<votre domaine>/setup/…`, via le HTTPS de NonnaHub ;
 > - **modes Wi-Fi maison et Tailscale :** l'adresse du serveur sur votre réseau.
 >
-> Le lien ne fonctionne que pendant la configuration. Le compte et le jeton Home Assistant ci-dessous seront alors créés pour vous (sans tunnel SSH), et sous Windows l'installateur récupérera seul un Python portable. En attendant, suivez les étapes ci-dessous.
+> Le lien ne fonctionne que pendant la configuration. Sous Windows, l'installateur récupérera aussi seul un Python portable. En attendant, terminez dans le terminal comme ci-dessous.
 
 ## 4. Terminer la configuration (5 minutes)
 
 **Home Assistant** (lien « Famille / aidants ») :
 
-Tant que l'étape 4 ci-dessous n'est pas faite, le lien aidants répond **« 400: Bad Request »**. C'est normal : Home Assistant refuse les requêtes venant d'un reverse proxy tant que ce n'est pas autorisé dans ses réglages. L'installateur l'autorise pour vous dès qu'il a le jeton (Home Assistant redémarre, environ une minute) ; une connexion *directe* ne sert qu'à créer le compte et le jeton.
+L'installateur fait cette partie dans le terminal, **sans ouvrir Home Assistant et sans tunnel SSH** :
+- **Première installation :** il demande **votre** nom, un nom d'utilisateur et un mot de passe (8 caractères minimum, saisi deux fois et non affiché). Cela crée le **compte propriétaire** Home Assistant, avec lequel vous gérerez NonnaHub (les membres de la famille auront leur propre compte ensuite). Il termine aussi les écrans d'accueil de Home Assistant (fuseau horaire et langue repris de l'assistant).
+- **Home Assistant a déjà un propriétaire** (réinstallation, ou jeton supprimé) : il vous demande de vous connecter avec ce compte administrateur, avec le code à deux facteurs si vous l'avez activé. Appuyez sur Entrée sans nom d'utilisateur pour coller plutôt un jeton longue durée (dans Home Assistant : votre nom > **Sécurité** > **Jetons d'accès longue durée**).
 
-1. Ouvrez Home Assistant **directement**, sans passer par le proxy :
-   - sur un VPS, depuis votre ordinateur : `ssh -L 8123:127.0.0.1:8123 vous@votre-serveur`, puis allez sur **http://localhost:8123** (vous pouvez fermer la fenêtre SSH une fois le jeton collé) ;
-   - sur un serveur maison avec écran : ouvrez **http://localhost:8123** sur le serveur lui-même.
-2. Créez le compte propriétaire et terminez les étapes d'accueil.
-3. Cliquez sur votre nom (en bas à gauche) > **Sécurité** > **Jetons d'accès longue durée** > **Créer un jeton**, puis copiez-le.
-4. Collez-le quand l'installateur le demande, ou plus tard avec `./INSTALL.sh ha-token`. L'installateur autorise alors le reverse proxy, vérifie le lien aidants et confirme le réglage (pour que Home Assistant ne l'annule pas au bout de 5 minutes). Le lien aidants fonctionne alors.
+Il crée ensuite son propre jeton, autorise Home Assistant derrière le proxy de NonnaHub (Home Assistant redémarre, environ une minute), vérifie le lien aidants et confirme le réglage, puis fait du tableau de bord **NonnaHub** la page d'accueil de tous. Tant que ce n'est pas fait, le lien aidants répond « 400: Bad Request ». Votre mot de passe n'est enregistré nulle part, seulement le jeton, dans `docker/.env`.
+
+Refaites-la quand vous voulez avec `./INSTALL.sh step homeassistant` ; elle ne fait que ce qui manque.
+
+> **Windows, ou Linux sans Python 3.9+** : l'installateur vous demande encore d'ouvrir Home Assistant directement (**http://localhost:8123** sur le serveur, ou `ssh -L 8123:127.0.0.1:8123 vous@votre-serveur` depuis votre ordinateur), de créer le compte propriétaire, puis de créer un jeton longue durée (votre nom > **Sécurité** > **Jetons d'accès longue durée**) et de le coller. Il règle ensuite lui-même le proxy et le tableau de bord.
 
 **Immich** (lien « Photos de famille ») :
 1. Ouvrez-le et créez le compte administrateur.
@@ -91,7 +92,8 @@ Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md
 
 | Commande | Effet |
 |---|---|
-| `./INSTALL.sh status` | Liste des conteneurs et vérifications |
+| `./INSTALL.sh status` | Liste des conteneurs, vérifications et liste des étapes d'installation (✔ / ✘ par étape, et pourquoi) |
+| `./INSTALL.sh step homeassistant` | Refaire l'étape Home Assistant (sans risque : elle ne fait que ce qui manque) |
 | `./INSTALL.sh links` | Réaffiche les liens |
 | `./INSTALL.sh update` | Télécharge les nouvelles versions et redémarre |
 | `./INSTALL.sh logs [service]` | Journaux en direct (ex. `logs homeassistant`) |
@@ -106,7 +108,7 @@ Tout ce qui compte est dans le dossier `data/` (photos, Home Assistant) et dans 
 |---|---|
 | « port is already allocated » | Un autre programme utilise ce port. Changez le `*_PORT` correspondant dans `docker/.env` et relancez. |
 | La tablette indique « pas encore associée » | Ouvrez une fois sur la tablette l'adresse de démarrage complète (avec `?key=…`). |
-| Le message de la famille ne se met jamais à jour | Le jeton Home Assistant manque ou a été supprimé : `./INSTALL.sh ha-token`. |
+| Le message de la famille ne se met jamais à jour | Le jeton Home Assistant manque ou a été supprimé : `./INSTALL.sh step homeassistant`. |
 | L'appel vidéo se connecte mais sans son ni image | Le port UDP 10000 n'est pas joignable : vérifiez le pare-feu/la box, et que l'IP publique saisie dans l'assistant est correcte. |
-| Home Assistant affiche « 400: Bad Request » | L'accès par reverse proxy n'est pas encore autorisé : collez le jeton (étape 4 de « Home Assistant » ci-dessus), ou lancez `./INSTALL.sh update`, qui l'autorise de nouveau si besoin. |
+| Home Assistant affiche « 400: Bad Request » | L'accès par reverse proxy n'est pas encore autorisé : `./INSTALL.sh step homeassistant` l'autorise de nouveau. |
 | Le diaporama affiche « Forbidden » | Ouvrez-le depuis le bouton Photos de la tablette (le cookie de la clé tablette est nécessaire). |

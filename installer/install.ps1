@@ -117,20 +117,26 @@ function Invoke-HaApi {
     Remove-Item Env:HA_TOKEN
 }
 
+# Home Assistant's reverse-proxy setting (UI-only since HA 2026.8), done over its API: stored,
+# checked through the care link, then confirmed. A no-op when it is already in place.
+function Set-HaProxy {
+    $careUrl = (Invoke-Wizard url care | Out-String).Trim()
+    Invoke-HaApi reverse-proxy $careUrl
+}
+
 function Read-HaToken {
     Write-Bold "`nHome Assistant token"
-    Write-Host "  The caregiver link shows '400: Bad Request' until reverse-proxy access is allowed (one time)."
+    Write-Host "  The caregiver link answers '400: Bad Request' until this is done: the installer then allows it."
     Write-Host "  1. On this PC, open Home Assistant DIRECTLY: http://localhost:$(Get-EnvValue 'HA_PORT')"
     Write-Host "  2. Create the owner account."
-    Write-Host "  3. Settings > System > Network > HTTP server: enable 'Use X-Forwarded-For', add trusted proxies"
-    Write-Host "     127.0.0.1, ::1, 172.16.0.0/12, save, then CONFIRM the new settings within 5 minutes."
-    Write-Host "  4. Click your name (bottom-left) > Security > Long-lived access tokens > Create token."
-    Write-Host "  5. Paste it here (or press Enter to do it later with: INSTALL.bat ha-token)."
+    Write-Host "  3. Click your name (bottom-left) > Security > Long-lived access tokens > Create token."
+    Write-Host "  4. Paste it here (or press Enter to do it later with: INSTALL.bat ha-token)."
     $token = Read-Host "  Token"
     if ($token) {
         Invoke-Wizard set HA_TOKEN $token
         Invoke-Compose up -d hub | Out-Null
         Write-Ok "Token saved, the tablet will now show the family note."
+        Set-HaProxy
         Invoke-HaApi default-dashboard
     }
 }
@@ -183,6 +189,7 @@ switch ($Command) {
     "status"     { Invoke-Compose ps; Test-Health }
     "update"     {
         Test-Prereqs; Invoke-Wizard ha-bootstrap; Start-Stack; Update-RepoChanges; Test-Health
+        Set-HaProxy
         Invoke-HaApi default-dashboard
         if (",$(Get-EnvValue 'COMPOSE_PROFILES')," -like "*,photos,*") { Set-TabletAlbum }
     }

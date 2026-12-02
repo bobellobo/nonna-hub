@@ -14,6 +14,9 @@ import os
 import re
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 
 import wizard
 
@@ -49,6 +52,30 @@ TEXTS = {
         "ha_token_ok": "Token saved: the tablet can now show the family note.",
         "ha_gave_up": "Home Assistant step not finished. Redo it with: ./INSTALL.sh step homeassistant",
         "ha_failed": "Home Assistant refused",
+        "ph_title": "Photos (Immich admin account, API key, tablet album)",
+        "ph_down": "Immich (photos) is not answering (./INSTALL.sh status)",
+        "ph_no_admin": "no Immich admin account yet",
+        "ph_key_missing": "the installer has no Immich API key",
+        "ph_key_refused": "the Immich API key was refused",
+        "ph_not_admin": "the key's account is not the Immich administrator",
+        "ph_album": "the tablet album is not set up yet",
+        "ph_waiting": "Waiting for Immich",
+        "ph_admin_intro": "Create the Immich administrator account (you). It also manages the photos of\n"
+                          "  family members, who get their own accounts later.",
+        "ph_email": "Email (used to log in to Immich; no email is sent)",
+        "ph_email_login": "Immich administrator email",
+        "ph_login_intro": "Log in with your Immich administrator account: the installer creates its API key\n"
+                          "  itself. Press Enter with no email to paste an API key instead.",
+        "ph_login_bad": "Wrong email or password.",
+        "ph_paste_intro": "In Immich: Account settings > API Keys > New API Key (all permissions). Paste it\n"
+                          "  here (Enter to skip).",
+        "ph_key": "API key",
+        "ph_admin_ok": "Immich administrator created; its welcome screens are done.",
+        "ph_key_ok": "Immich API key saved.",
+        "ph_gave_up": "Photos step not finished. Redo it with: ./INSTALL.sh step photos",
+        "ph_failed": "Immich refused",
+        "not_used": "not used (photos are turned off)",
+        "step_done": "Step done.",
         "done": "done",
         "todo": "to do",
         "status_title": "NonnaHub setup",
@@ -85,6 +112,30 @@ TEXTS = {
         "ha_token_ok": "Jeton enregistré : la tablette peut afficher le mot de la famille.",
         "ha_gave_up": "Étape Home Assistant non terminée. Refaites-la avec : ./INSTALL.sh step homeassistant",
         "ha_failed": "Home Assistant a refusé",
+        "ph_title": "Photos (compte administrateur Immich, clé API, album de la tablette)",
+        "ph_down": "Immich (photos) ne répond pas (./INSTALL.sh status)",
+        "ph_no_admin": "pas encore de compte administrateur Immich",
+        "ph_key_missing": "l'installateur n'a pas de clé API Immich",
+        "ph_key_refused": "la clé API Immich est refusée",
+        "ph_not_admin": "le compte de la clé n'est pas l'administrateur Immich",
+        "ph_album": "l'album de la tablette n'est pas encore prêt",
+        "ph_waiting": "Attente d'Immich",
+        "ph_admin_intro": "Créez le compte administrateur Immich (vous). Il gère aussi les photos de la\n"
+                          "  famille, dont chaque membre aura son propre compte ensuite.",
+        "ph_email": "E-mail (pour se connecter à Immich ; aucun e-mail n'est envoyé)",
+        "ph_email_login": "E-mail de l'administrateur Immich",
+        "ph_login_intro": "Connectez-vous avec votre compte administrateur Immich : l'installateur crée sa clé\n"
+                          "  API lui-même. Entrée sans e-mail pour coller une clé API à la place.",
+        "ph_login_bad": "E-mail ou mot de passe incorrect.",
+        "ph_paste_intro": "Dans Immich : Paramètres du compte > Clés API > Nouvelle clé API (toutes les\n"
+                          "  permissions). Collez-la ici (Entrée pour passer).",
+        "ph_key": "Clé API",
+        "ph_admin_ok": "Administrateur Immich créé ; ses écrans d'accueil sont faits.",
+        "ph_key_ok": "Clé API Immich enregistrée.",
+        "ph_gave_up": "Étape Photos non terminée. Refaites-la avec : ./INSTALL.sh step photos",
+        "ph_failed": "Immich a refusé",
+        "not_used": "non utilisée (photos désactivées)",
+        "step_done": "Étape terminée.",
         "done": "fait",
         "todo": "à faire",
         "status_title": "Installation NonnaHub",
@@ -157,6 +208,10 @@ def ha_api(cmd, *args, env=None, capture=False):
 # --------------------------------------------------------------------------- steps
 class Step:
     name = ""
+
+    def used(self, v):
+        """False when the user turned this feature off: the step is then skipped."""
+        return True
 
     def title(self, v):
         raise NotImplementedError
@@ -311,19 +366,221 @@ class HomeAssistantStep(Step):
         return token
 
 
-STEPS = [HomeAssistantStep()]
+# --------------------------------------------------------------------------- photos (Immich)
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class PhotosStep(Step):
+    """Immich admin account and API key (no Immich UI needed), then the tablet album.
+
+    Immich's API, from its v3.4 source: `GET /api/server/config` says whether an admin exists
+    (`isInitialized`); `POST /api/auth/admin-sign-up` needs no login and works only until the
+    first admin exists; `POST /api/auth/login` gives a session token; `POST /api/api-keys` makes
+    the key. All plain HTTP, so this runs on the host against the published loopback port."""
+
+    name = "photos"
+
+    def used(self, v):
+        return "photos" in v.get("COMPOSE_PROFILES", "").split(",")
+
+    def title(self, v):
+        return texts(v)["ph_title"]
+
+    @staticmethod
+    def call(v, method, path, body=None, key=None, bearer=None):
+        """(HTTP status, JSON body or None); status None when Immich can't be reached."""
+        base = f"http://127.0.0.1:{v.get('PHOTOS_PORT') or 2283}/api"
+        headers = {"Accept": "application/json", "Content-Type": "application/json"}
+        if key:
+            headers["x-api-key"] = key
+        if bearer:
+            headers["Authorization"] = f"Bearer {bearer}"
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(base + path, data=data, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                raw = r.read()
+                return r.status, (json.loads(raw) if raw else None)
+        except urllib.error.HTTPError as e:
+            try:
+                return e.code, json.loads(e.read() or b"null")
+            except ValueError:
+                return e.code, None
+        except (urllib.error.URLError, OSError, ValueError):
+            return None, None
+
+    def state(self, v, key=None):
+        key = v.get("IMMICH_API_KEY", "") if key is None else key
+        code, conf = self.call(v, "GET", "/server/config")
+        if code != 200:
+            return None
+        st = {"initialized": bool(conf.get("isInitialized")), "key": "missing", "admin": False, "album": False}
+        if key:
+            code, me = self.call(v, "GET", "/users/me", key=key)
+            st["key"] = "ok" if code == 200 else "refused"
+            st["admin"] = code == 200 and bool(me.get("isAdmin"))
+            album = v.get("IMMICH_ALBUM_ID")
+            if st["key"] == "ok" and album:
+                st["album"] = self.call(v, "GET", f"/albums/{album}?withoutAssets=true", key=key)[0] == 200
+        return st
+
+    def check(self, v):
+        t = texts(v)
+        st = self.state(v)
+        if st is None:
+            return False, [t["ph_down"]]
+        if not st["initialized"]:
+            return False, [t["ph_no_admin"]]
+        if st["key"] != "ok":
+            return False, [t["ph_key_missing" if st["key"] == "missing" else "ph_key_refused"]]
+        if not st["admin"]:
+            return False, [t["ph_not_admin"]]
+        return (True, []) if st["album"] else (False, [t["ph_album"]])
+
+    def wait_until_up(self, v, ui, timeout=240):
+        end = time.time() + timeout
+        ui.say(f"  \u2026 {texts(v)['ph_waiting']}")
+        while time.time() < end:
+            if self.call(v, "GET", "/server/ping")[0] == 200:
+                return True
+            time.sleep(3)
+        return False
+
+    def run(self, v, ui):
+        t = texts(v)
+        if not self.wait_until_up(v, ui) or (st := self.state(v)) is None:
+            ui.warn(t["ph_down"])
+            return False
+        if st["key"] != "ok" or not st["admin"]:
+            key = self.new_key(v, ui, st)
+            if not key:
+                ui.warn(t["ph_gave_up"])
+                return False
+            wizard.cmd_set("IMMICH_API_KEY", key)
+            v["IMMICH_API_KEY"] = key
+            ui.ok(t["ph_key_ok"])
+        wizard.immich_album()  # finds or creates the album and saves IMMICH_ALBUM_ID
+        compose("up", "-d", "slideshow", "hub")  # both read the key and album at start-up
+        done, reasons = self.check(wizard.read_env(wizard.ENV_FILE))
+        for r in reasons:
+            ui.warn(r)
+        return done
+
+    # -- key --------------------------------------------------------------
+    def key_from_session(self, v, token, first_admin=False):
+        """Create the installer's API key with a login session, then end the session."""
+        try:
+            if first_admin:  # skip Immich's welcome screens; every setting stays reachable later
+                self.call(v, "POST", "/system-metadata/admin-onboarding", {"isOnboarded": True}, bearer=token)
+                self.call(v, "PUT", "/users/me/onboarding", {"isOnboarded": True}, bearer=token)
+            name = "NonnaHub installer " + time.strftime("%Y-%m-%d %H:%M:%S")
+            code, res = self.call(v, "POST", "/api-keys", {"name": name, "permissions": ["all"]}, bearer=token)
+            return res.get("secret") if code in (200, 201) and res else None
+        finally:
+            self.call(v, "POST", "/auth/logout", {}, bearer=token)
+
+    def login(self, v, email, password):
+        code, res = self.call(v, "POST", "/auth/login", {"email": email, "password": password})
+        if code in (200, 201) and res and res.get("accessToken"):
+            return res
+        return None
+
+    def new_key(self, v, ui, st):
+        t = texts(v)
+        if not st["initialized"]:
+            return self.create_admin(v, ui)
+        ui.say("\n  " + t["ph_login_intro"])
+        for _ in range(3):
+            email = ui.ask(t["ph_email_login"]).strip().lower()
+            if not email:
+                return self.paste_key(v, ui)
+            res = self.login(v, email, ui.secret(t["ha_login_password"]))
+            if not res:
+                ui.warn(t["ph_login_bad"])
+                continue
+            if not res.get("isAdmin"):
+                self.call(v, "POST", "/auth/logout", {}, bearer=res["accessToken"])
+                ui.warn(t["ph_not_admin"])
+                continue
+            key = self.key_from_session(v, res["accessToken"])
+            if key:
+                return key
+            ui.warn(t["ph_failed"])
+            return self.paste_key(v, ui)
+        return None
+
+    def create_admin(self, v, ui):
+        t = texts(v)
+        ui.say("\n  " + t["ph_admin_intro"])
+        name = ui.ask(t["ha_owner_name"], "", wizard.is_safe_text)
+        while True:
+            email = ui.ask(t["ph_email"], "", lambda x: bool(EMAIL_RE.match(x.strip()))).strip().lower()
+            while True:  # Immich itself asks for at least 8 characters when a password changes
+                password = ui.secret(t["ha_password"])
+                if len(password) < 8:
+                    ui.warn(t["ha_password_short"])
+                elif password != ui.secret(t["ha_password2"]):
+                    ui.warn(t["ha_password_mismatch"])
+                else:
+                    break
+            code, res = self.call(v, "POST", "/auth/admin-sign-up",
+                                  {"email": email, "password": password, "name": name})
+            if code in (200, 201):
+                break
+            message = (res or {}).get("message") if isinstance(res, dict) else None
+            ui.warn(f"{t['ph_failed']}: {message or code}")
+            if code != 400 or "not available" in str(message):  # e.g. an admin was created meanwhile
+                return None
+        res = self.login(v, email, password)
+        key = self.key_from_session(v, res["accessToken"], first_admin=True) if res else None
+        if key:
+            ui.ok(t["ph_admin_ok"])
+        return key
+
+    def paste_key(self, v, ui):
+        t = texts(v)
+        ui.say("  " + t["ph_paste_intro"])
+        key = ui.secret(t["ph_key"])
+        if not key:
+            return None
+        if not re.fullmatch(r"[A-Za-z0-9._\-]+", key):
+            ui.warn(t["ph_key_refused"])
+            return None
+        st = self.state(v, key) or {}
+        if st.get("key") != "ok":
+            ui.warn(t["ph_key_refused"])
+            return None
+        if not st.get("admin"):
+            ui.warn(t["ph_not_admin"])
+            return None
+        return key
+
+
+STEPS = [HomeAssistantStep(), PhotosStep()]
 BY_NAME = {s.name: s for s in STEPS}
 
 
 # --------------------------------------------------------------------------- commands
+def use_language(v):
+    wizard.T = wizard.TEXTS.get(v.get("NONNA_LANG"), wizard.TEXTS["en"])  # the wizard's prompt texts
+
+
 def cmd_step(name):
     v = wizard.read_env(wizard.ENV_FILE)
+    use_language(v)
     step = BY_NAME.get(name)
     if step is None:
         print("Steps: " + ", ".join(BY_NAME))
         return 2
     print(f"\n\033[1m{step.title(v)}\033[0m")
-    return 0 if step.run(v, TerminalUI()) else 1
+    if not step.used(v):
+        print("  " + texts(v)["not_used"])
+        return 0
+    ui = TerminalUI()
+    if not step.run(v, ui):
+        return 1
+    ui.ok(texts(v)["step_done"])
+    return 0
 
 
 def cmd_status(as_json=False):
@@ -331,14 +588,18 @@ def cmd_status(as_json=False):
     t = texts(v)
     rows = []
     for step in STEPS:
+        if not step.used(v):
+            rows.append({"step": step.name, "title": step.title(v), "done": True, "used": False,
+                         "reasons": [t["not_used"]]})
+            continue
         done, reasons = step.check(v)
-        rows.append({"step": step.name, "title": step.title(v), "done": done, "reasons": reasons})
+        rows.append({"step": step.name, "title": step.title(v), "done": done, "used": True, "reasons": reasons})
     if as_json:
         print(json.dumps(rows, ensure_ascii=False))
     else:
         print(f"\n\033[1m{t['status_title']}\033[0m")
         for r in rows:
-            mark = "\033[32m✔\033[0m" if r["done"] else "\033[31m✘\033[0m"
+            mark = "-" if not r["used"] else "\033[32m✔\033[0m" if r["done"] else "\033[31m✘\033[0m"
             print(f"  {mark} {r['step']:<14} {r['title']}")
             for reason in r["reasons"]:
                 print(f"      - {reason}")

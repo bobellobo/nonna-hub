@@ -67,7 +67,7 @@ Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs p
 >
 > Le lien ne fonctionne que pendant la configuration. Sous Windows, l'installateur récupérera aussi seul un Python portable. En attendant, terminez dans le terminal comme ci-dessous.
 
-## 4. Terminer la configuration (5 minutes)
+## 4. Vos comptes (5 minutes, dans le terminal)
 
 **Home Assistant** (lien « Famille / aidants ») :
 
@@ -81,10 +81,17 @@ Refaites-la quand vous voulez avec `./INSTALL.sh step homeassistant` ; elle ne f
 
 > **Windows, ou Linux sans Python 3.9+** : l'installateur vous demande encore d'ouvrir Home Assistant directement (**http://localhost:8123** sur le serveur, ou `ssh -L 8123:127.0.0.1:8123 vous@votre-serveur` depuis votre ordinateur), de créer le compte propriétaire, puis de créer un jeton longue durée (votre nom > **Sécurité** > **Jetons d'accès longue durée**) et de le coller. Il règle ensuite lui-même le proxy et le tableau de bord.
 
-**Immich** (lien « Photos de famille ») :
-1. Ouvrez-le et créez le compte administrateur.
-2. **Paramètres du compte > Clés API > Nouvelle clé API** (gardez toutes les permissions cochées), puis copiez-la.
-3. Collez-la quand l'installateur la demande, ou plus tard avec `./INSTALL.sh immich-key`. L'installateur crée alors un album au nom de la personne (ex. **Photos pour Nonna**) dans ce compte : le diaporama n'affiche que les photos de cet album.
+**Immich** (lien « Photos de famille »), de la même façon, **sans ouvrir Immich** :
+- **Première installation :** il demande votre nom, un e-mail (seulement pour se connecter ; Immich n'envoie aucun e-mail) et un mot de passe (8 caractères minimum, saisi deux fois). Cela crée l'**administrateur** Immich et passe les écrans d'accueil d'Immich : tous les réglages restent dans **Administration** dans Immich.
+- **Immich a déjà un administrateur :** il vous demande de vous connecter avec. Appuyez sur Entrée sans e-mail pour coller plutôt une clé API (dans Immich : **Paramètres du compte > Clés API > Nouvelle clé API**, toutes les permissions).
+
+Il crée ensuite sa propre clé API et un album au nom de la personne (ex. **Photos pour Nonna**) : le diaporama n'affiche que les photos de cet album. Refaites-la avec `./INSTALL.sh step photos`.
+
+Sur un domaine public, la page « créer le premier administrateur » d'Immich est ouverte à tous tant qu'aucun administrateur n'existe : le proxy de NonnaHub la refuse donc depuis l'extérieur, et l'installateur crée l'administrateur directement sur le serveur.
+
+> **Windows, ou Linux sans Python 3.9+** : ouvrez le lien photos, créez l'administrateur, créez une clé API (**Paramètres du compte > Clés API > Nouvelle clé API**, toutes les permissions) et collez-la quand l'installateur la demande.
+
+Vérifiez le tout avec `./INSTALL.sh status` : chaque étape affiche ✔, ou ✘ avec la raison.
 
 Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md).
 
@@ -93,11 +100,22 @@ Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md
 | Commande | Effet |
 |---|---|
 | `./INSTALL.sh status` | Liste des conteneurs, vérifications et liste des étapes d'installation (✔ / ✘ par étape, et pourquoi) |
-| `./INSTALL.sh step homeassistant` | Refaire l'étape Home Assistant (sans risque : elle ne fait que ce qui manque) |
+| `./INSTALL.sh step homeassistant` / `step photos` | Refaire une étape (sans risque : elle ne fait que ce qui manque) |
 | `./INSTALL.sh links` | Réaffiche les liens |
-| `./INSTALL.sh update` | Télécharge les nouvelles versions et redémarre |
+| `./INSTALL.sh update` | Applique une mise à jour de NonnaHub (après `git pull`) et redémarre |
 | `./INSTALL.sh logs [service]` | Journaux en direct (ex. `logs homeassistant`) |
 | `./INSTALL.sh stop` | Arrête tout (les données sont conservées) |
+
+## Versions et mises à jour
+Chaque version de NonnaHub utilise des versions exactes de Home Assistant, Immich, Jitsi et du reste, testées ensemble. Une mise à jour ne télécharge jamais seule une version non testée.
+
+Pour mettre à jour : faites d'abord une sauvegarde (voir ci-dessous), puis
+```sh
+git pull
+./INSTALL.sh update
+```
+
+Pour essayer une version plus récente d'un seul service, indiquez-la dans `docker/.env` (ex. `IMMICH_VERSION=v3.5.0` ou `HOMEASSISTANT_VERSION=2026.12.0`) puis lancez `./INSTALL.sh update`. Videz la valeur pour revenir à la version testée. Immich et Home Assistant mettent à jour leur base de données au démarrage : **revenir à une version plus ancienne demande votre sauvegarde**.
 
 ## Sauvegardes
 Tout ce qui compte est dans le dossier `data/` (photos, Home Assistant) et dans les volumes Docker (base de données Immich). En attendant `INSTALL.sh backup` (voir la [feuille de route](../ROADMAP.md)), sauvegardez régulièrement `data/` et `docker/.env`.

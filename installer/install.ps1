@@ -102,9 +102,15 @@ function Start-Stack {
 # old copy, and "up -d" doesn't recreate an unchanged container. Home Assistant only reads its
 # packages at start-up. So recreate the (stateless) hub and restart Home Assistant.
 function Update-RepoChanges {
-    Write-Bold "Applying the new NonnaHub files (hub page/API and Home Assistant package)"
+    Write-Bold "Applying the new NonnaHub files (hub page/API, Caddy config, Home Assistant package)"
     Invoke-Compose up -d --force-recreate --no-deps hub | Out-Null
     Invoke-Compose restart homeassistant | Out-Null
+    # The edge Caddyfile was regenerated (wizard upgrade-env): give it to whichever Caddy serves it.
+    if (",$(Get-EnvValue 'COMPOSE_PROFILES')," -like "*,edge,*") {
+        Invoke-Compose up -d --force-recreate --no-deps edge | Out-Null
+    } elseif ((Get-EnvValue "PROXY_MODE") -eq "host") {
+        Write-Warn "If docker\caddy\generated\edge.Caddyfile changed, copy it to your proxy again and reload it."
+    }
 }
 
 # Admin calls to Home Assistant (installer\ha_api.py runs inside its container, with HA's own
@@ -188,7 +194,7 @@ switch ($Command) {
     "immich-key" { Read-ImmichKey }
     "status"     { Invoke-Compose ps; Test-Health }
     "update"     {
-        Test-Prereqs; Invoke-Wizard ha-bootstrap; Start-Stack; Update-RepoChanges; Test-Health
+        Test-Prereqs; Invoke-Wizard upgrade-env; Invoke-Wizard ha-bootstrap; Start-Stack; Update-RepoChanges; Test-Health
         Set-HaProxy
         Invoke-HaApi default-dashboard
         if (",$(Get-EnvValue 'COMPOSE_PROFILES')," -like "*,photos,*") { Set-TabletAlbum }

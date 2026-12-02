@@ -17,6 +17,10 @@ Not yet done on the maintainer's deployment (manual, not code): add the family m
 Filled in by the maintainer during the fresh-install test. Each entry: the step, what went wrong or felt hard, and what would have made it work out of the box.
 - **Access / domain (2026-12-02):** a typo in the domain went unnoticed until the links failed. *Fixed:* the wizard looks the domain up, warns when it does not resolve or points to another server, and asks again; the DNS list in the summary marks each name ✔ / ! / ✘.
 - **Immich API key (2026-12-02):** the prompt said "open the photos link above", which had scrolled far out of view. *Fixed:* the prompt prints the photos link again (`wizard.py url photos`).
+- **Home Assistant reverse-proxy setting (2026-12-02):** the SSH tunnel closed (the maintainer stepped away) before the new HTTP settings were confirmed, so HA reverted them after 5 minutes and the `care.` link answered **400: Bad Request**. Nothing told the user why. *Worked around* from the server, without a tunnel, through HA's admin websocket API (see the HA automation item under Next). *To fix:* the installer should do this step itself.
+- **Immich first-login password (2026-12-02):** a family member's new password was refused with only "There is an error updating your password". Immich requires at least 8 characters and doesn't say so. *Fixed in the docs* (caregiver guide); the planned family step should set a long enough initial password.
+- **Where are the features? (2026-12-02):** a non-admin family member has no Settings, so the guide's "Settings > Helpers" path for the note and the ring switch was unreachable, and the default Overview (by areas) doesn't show them. *Fixed:* a **NonnaHub** dashboard (package-declared YAML dashboard, generated in the setup language by the wizard) is everyone's default landing page, set by `installer/ha_api.py` after the token step and on `update`. Verified on the VPS.
+- **Family accounts (2026-12-02):** the non-admin Immich and HA accounts for the family are created by hand in each app, and each Immich user must also be added to the tablet album. *To fix:* a `family` step (see the installer redesign).
 
 ## Installer redesign: steps + web GUI (main priority)
 Goal: work out of the box for non-technical users, from the command line **or** a web page, with every step doable or redoable on its own (e.g. re-sync the family phones).
@@ -34,6 +38,9 @@ Goal: work out of the box for non-technical users, from the command line **or** 
 | photos (Immich key, album) | key works, album exists |
 | phones | `mobile_app` devices listed from the HA API, with a "send test alert" per phone |
 | tablet (pairing) | start URL shown, ideally as a QR code |
+| family (redoable, to add people later) | each person has an HA account, an Immich account, and access to the album |
+
+**Family step (planned, not built):** ask each person's name, username and initial password once, then: create the Immich user with the admin API key (`POST /api/admin/users`) and share the tablet album with them (`PUT /api/albums/{id}/users`); create a non-admin HA user with the owner token over HA's websocket API (the same calls as the HA users screen); print a short message to send them (links, username, "install the Home Assistant and Immich apps"). Their phone gets alerts on its own once they log in to the HA app.
 
 **Command line:** `./INSTALL.sh` runs all steps as today; `./INSTALL.sh step <name>` redoes one; `./INSTALL.sh status` shows a ✔/✘ checklist.
 
@@ -45,7 +52,7 @@ Goal: work out of the box for non-technical users, from the command line **or** 
 - Is an SSH tunnel acceptable for reaching the GUI on a VPS?
 - Hosts without Python: the wizard then runs in a `python` container, which can't drive Docker. Ship a small installer image (Docker CLI + socket mount), or require Python on the host (easy on Linux, harder on Windows)?
 
-**Order:** (1) fresh-install test and friction log; (2) step model with `step` and `status` (CLI only); (3) web GUI on top; (4) extras: QR code for pairing, test alerts, maybe creating family HA/Immich accounts from the GUI.
+**Order:** (1) fresh-install test and friction log; (2) step model with `step` and `status` (CLI only); (3) web GUI on top; (4) extras: QR code for pairing, test alerts, the family step.
 
 ## Done
 **v0.1 – packaging**
@@ -67,9 +74,9 @@ Goal: work out of the box for non-technical users, from the command line **or** 
 - [x] Immich: create the tablet album ("Photos for <name>") automatically and point the slideshow at it (`KIOSK_ALBUMS`, album IDs only). To verify during the fresh-install test: `IMMICH_ALBUM_ID` is set, the slideshow shows only the album, what immich-kiosk shows while the album is **empty** (not documented), and the `container:nonna-immich` network trick when the wizard runs in a container (no host Python 3.9+).
 - [ ] Immich: share the tablet album with family accounts automatically (today: by hand in Immich).
 - [ ] Pin exact image versions (`*_VERSION` in `.env.example`) to the combination validated on the VPS, and document how to upgrade.
-- [ ] **Automate Home Assistant's reverse-proxy setting.** Since HA 2026.8 it is UI-only with a 5-minute confirm-or-revert, so today every install needs a manual step over a direct connection (an SSH tunnel on a VPS, which is too hard for non-technical users). Look for a supported API (websocket command) the installer could call with the long-lived token, or a first-run page served by the hub.
+- [ ] **Automate Home Assistant's reverse-proxy setting.** Since HA 2026.8 it is UI-only with a 5-minute confirm-or-revert, so today every install needs a manual step over a direct connection (an SSH tunnel on a VPS, which is too hard for non-technical users). **API found and used on the VPS (2026-12-02):** admin websocket commands `http/config` (read: `stable`, `pending`, `revert_at`), `http/config/configure` with `config` = the stable config plus `use_x_forwarded_for: true` and `trusted_proxies: [127.0.0.1, ::1, 172.16.0.0/12]` (HA restarts), then `http/config/promote` once `care.` answers 200 (cancels the revert). The owner's long-lived token is enough. With no websocket client in the Python stdlib, the simplest route is `docker exec nonna-homeassistant python3` with HA's own `aiohttp`. Going further, HA's onboarding API (create the owner, then a long-lived token) could remove the SSH tunnel from the install entirely: check it before building.
 - [x] Phone notifications without hand-editing the script: the seeded `NonnaHub – Alert family` script notifies every `mobile_app` device (phones logged in to the HA app). Discovery template checked on the VPS (2026-12-01); the full script is to verify on the fresh install. Existing installs keep their old script (seeded only if missing).
-- [ ] Caregiver dashboard in Home Assistant (note editor card, emergency history), shipped as a YAML dashboard.
+- [x] Caregiver dashboard in Home Assistant: the **NonnaHub** dashboard (ring, video room link, note, recent activity), for every user and set as everyone's default. Verified on the VPS (2026-12-02): loads, default panel set, not admin-only. Still to check by eye on a non-admin phone.
 - [ ] **Jitsi: TURN server (coturn) over TLS/443** for families behind strict NATs or corporate networks. Today only direct UDP 10000 is used: it works from mobile data, but a corporate Wi-Fi gets no audio or video at all (seen 2026-12-01). On the VPS, 443 is taken by the host Caddy, so this needs either a dedicated IP/port or SNI routing (Caddy layer4); check what the Jitsi images support (`TURN_*` / `TURNS_*` env).
 - [ ] Jitsi: optional room authentication (`ENABLE_AUTH`) so strangers cannot use the server. Today the room name is random but the server is open.
 - [ ] Backup / restore command (`INSTALL.sh backup`): `data/`, the Immich DB dump, and Home Assistant.

@@ -124,6 +124,14 @@ apply_repo_changes() {
   compose restart homeassistant >/dev/null
 }
 
+# Admin calls to Home Assistant (installer/ha_api.py runs inside its container, with HA's own
+# aiohttp). The token is passed by name (-e HA_TOKEN), so it never shows on a command line.
+ha_api() {
+  [[ -n "$(env_get HA_TOKEN)" ]] || return 0
+  HA_TOKEN="$(env_get HA_TOKEN)" docker exec -i -e HA_TOKEN nonna-homeassistant \
+    python3 - "$@" < "$ROOT/installer/ha_api.py" || true
+}
+
 paste_ha_token() {
   echo
   bold "Home Assistant token"
@@ -141,6 +149,7 @@ paste_ha_token() {
     wizard set HA_TOKEN "$token"
     compose up -d hub >/dev/null
     ok "Token saved, the tablet will now show the family note."
+    ha_api default-dashboard
   fi
 }
 
@@ -228,6 +237,7 @@ case "${1:-install}" in
   immich-key) paste_immich_key ;;
   status)     compose ps; health ;;
   update)     check_prereqs; wizard ha-bootstrap; start_stack; apply_repo_changes; health
+              ha_api default-dashboard
               [[ ",$(env_get COMPOSE_PROFILES)," == *",photos,"* ]] && tablet_album; true ;;
   links)      wizard summary ;;
   logs)       shift; compose logs -f --tail 100 "$@" ;;

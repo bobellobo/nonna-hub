@@ -107,6 +107,16 @@ function Update-RepoChanges {
     Invoke-Compose restart homeassistant | Out-Null
 }
 
+# Admin calls to Home Assistant (installer\ha_api.py runs inside its container, with HA's own
+# aiohttp). The token is passed by name (-e HA_TOKEN), so it never shows on a command line.
+function Invoke-HaApi {
+    $token = Get-EnvValue "HA_TOKEN"
+    if (-not $token) { return }
+    $env:HA_TOKEN = $token
+    Get-Content -Raw (Join-Path $Root "installer\ha_api.py") | docker exec -i -e HA_TOKEN nonna-homeassistant python3 - @args
+    Remove-Item Env:HA_TOKEN
+}
+
 function Read-HaToken {
     Write-Bold "`nHome Assistant token"
     Write-Host "  The caregiver link shows '400: Bad Request' until reverse-proxy access is allowed (one time)."
@@ -121,6 +131,7 @@ function Read-HaToken {
         Invoke-Wizard set HA_TOKEN $token
         Invoke-Compose up -d hub | Out-Null
         Write-Ok "Token saved, the tablet will now show the family note."
+        Invoke-HaApi default-dashboard
     }
 }
 
@@ -172,6 +183,7 @@ switch ($Command) {
     "status"     { Invoke-Compose ps; Test-Health }
     "update"     {
         Test-Prereqs; Invoke-Wizard ha-bootstrap; Start-Stack; Update-RepoChanges; Test-Health
+        Invoke-HaApi default-dashboard
         if (",$(Get-EnvValue 'COMPOSE_PROFILES')," -like "*,photos,*") { Set-TabletAlbum }
     }
     "links"      { Invoke-Wizard summary }

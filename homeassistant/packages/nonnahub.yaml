@@ -6,10 +6,23 @@
 #   nonnahub_meet_url: <video room link sent to the family>
 #
 # The automations below call script.nonnahub_alert_family, which lives in scripts.yaml (seeded
-# by the installer from homeassistant/seed/scripts.yaml) so it can be edited in the UI: add a
-# `notify.mobile_app_<phone>` action there for each family member's Home Assistant app.
+# by the installer from homeassistant/seed/scripts.yaml) so it can be edited in the UI. It alerts
+# every phone logged in to the Home Assistant app automatically.
 # Scripts defined in a package are read-only in the UI, so don't move it here.
 # Some alerts pass `extra` (e.g. a "Ring again" button); the script forwards it to each phone.
+
+# The family's dashboard: every NonnaHub feature on one page, for every user (admins or not).
+# The installer writes nonnahub_dashboard.yaml in the setup language and makes it everyone's
+# default dashboard (installer/ha_api.py).
+lovelace:
+  dashboards:
+    nonna-hub:
+      mode: yaml
+      filename: nonnahub_dashboard.yaml
+      title: NonnaHub
+      icon: mdi:tablet-dashboard
+      show_in_sidebar: true
+      require_admin: false
 
 input_text:
   # Shown on the tablet's "Latest family note" banner. Edit it from the Home Assistant app.

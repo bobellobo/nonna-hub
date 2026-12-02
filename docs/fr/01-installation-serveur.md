@@ -61,6 +61,12 @@ L'assistant :
 
 Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs par défaut et les secrets sont conservés.
 
+> **Bientôt : la configuration dans le navigateur, sans SSH.** L'installateur posera bientôt ici seulement les premières questions (langue, mode de connexion, domaine), puis donnera un lien pour terminer tout le reste dans votre navigateur, depuis un ordinateur ou un téléphone :
+> - **mode domaine :** `https://<votre domaine>/setup/…`, via le HTTPS de NonnaHub ;
+> - **modes Wi-Fi maison et Tailscale :** l'adresse du serveur sur votre réseau.
+>
+> Le lien ne fonctionne que pendant la configuration. L'étape Home Assistant ci-dessous deviendra alors automatique (sans tunnel SSH), et sous Windows l'installateur récupérera seul un Python portable. En attendant, suivez les étapes ci-dessous.
+
 ## 4. Terminer la configuration (5 minutes)
 
 **Home Assistant** (lien « Famille / aidants ») :
@@ -68,7 +74,7 @@ Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs p
 Tant que l'étape 3 ci-dessous n'est pas faite, le lien aidants répond **« 400: Bad Request »**. C'est normal : Home Assistant refuse les requêtes venant d'un reverse proxy tant que vous ne l'avez pas autorisé dans ses propres réglages, et depuis la version 2026.8 cela ne se fait que dans son interface, via une connexion *directe*.
 
 1. Ouvrez Home Assistant **directement**, sans passer par le proxy :
-   - sur un VPS, depuis votre ordinateur : `ssh -L 8123:127.0.0.1:8123 vous@votre-serveur`, puis allez sur **http://localhost:8123** (gardez la fenêtre SSH ouverte) ;
+   - sur un VPS, depuis votre ordinateur : `ssh -L 8123:127.0.0.1:8123 vous@votre-serveur`, puis allez sur **http://localhost:8123** (gardez la fenêtre SSH ouverte jusqu'à ce que l'étape 3 soit **confirmée** : si elle se ferme avant, Home Assistant annule le réglage au bout de 5 minutes et le lien aidants affiche de nouveau « 400: Bad Request » ; refaites simplement l'étape 3) ;
    - sur un serveur maison avec écran : ouvrez **http://localhost:8123** sur le serveur lui-même.
 2. Créez le compte propriétaire et terminez les étapes d'accueil.
 3. **Paramètres > Système > Réseau > Serveur HTTP :** activez **Utiliser X-Forwarded-For**, ajoutez les proxys de confiance `127.0.0.1`, `::1` et `172.16.0.0/12`, puis enregistrez. Home Assistant redémarre ; rechargez la page et **confirmez les nouveaux réglages dans les 5 minutes**, sinon ils sont annulés. Le lien aidants fonctionne alors.

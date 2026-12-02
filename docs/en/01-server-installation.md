@@ -61,6 +61,12 @@ The wizard:
 
 Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secrets are kept.
 
+> **Coming soon: setup in the browser, without SSH.** The installer will soon ask only the first questions here (language, connection mode, domain), then give you a link to finish everything else in your browser, from a computer or a phone:
+> - **domain mode:** `https://<your domain>/setup/…`, over NonnaHub's own HTTPS;
+> - **home Wi-Fi and Tailscale modes:** the server's address on your network.
+>
+> The link works only while setup runs. The Home Assistant step below will then be automatic (no SSH tunnel), and on Windows the installer will fetch a portable Python by itself. Until then, follow the steps below.
+
 ## 4. Finish the setup (5 minutes)
 
 **Home Assistant** (link "Family / caregivers"):
@@ -68,7 +74,7 @@ Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secr
 Until step 3 below is done, the caregiver link answers **"400: Bad Request"**. That's expected: Home Assistant rejects requests from a reverse proxy until you allow it in its own settings, and since version 2026.8 that can only be done in its UI, over a *direct* connection.
 
 1. Open Home Assistant **directly**, without the proxy:
-   - on a VPS, from your computer: `ssh -L 8123:127.0.0.1:8123 you@your-server`, then browse to **http://localhost:8123** (keep the SSH window open);
+   - on a VPS, from your computer: `ssh -L 8123:127.0.0.1:8123 you@your-server`, then browse to **http://localhost:8123** (keep the SSH window open until step 3 is **confirmed**: if it closes first, Home Assistant undoes the setting after 5 minutes and the caregiver link shows "400: Bad Request" again; just redo step 3);
    - on a home server with a screen: open **http://localhost:8123** on the server itself.
 2. Create the owner account and complete the welcome steps.
 3. **Settings > System > Network > HTTP server:** turn on **Use X-Forwarded-For**, add the trusted proxies `127.0.0.1`, `::1` and `172.16.0.0/12`, and save. Home Assistant restarts; reload the page and **confirm the new settings within 5 minutes**, or they are undone. The caregiver link now works.

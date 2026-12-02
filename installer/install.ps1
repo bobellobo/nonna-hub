@@ -4,6 +4,7 @@
 #   INSTALL.bat             first install, or re-configure + restart
 #   INSTALL.bat step NAME   do or redo one setup step (basics, access, features, services, proxy,
 #                           homeassistant, photos, family)
+#   INSTALL.bat gui         the same steps on a web page (only while it runs; --local: this PC only)
 #   INSTALL.bat status | update | links | logs [svc] | stop | ha-token | immich-key
 #
 # The setup itself is Python (installer\wizard.py and steps.py, as on Linux). On first use this
@@ -272,6 +273,10 @@ switch ($Command) {
         if (-not (Get-Python)) { Stop-WithError "Steps need Python, which could not be downloaded. Check the internet connection and retry." }
         Invoke-Step step @Rest
     }
+    "gui"        {
+        if (-not (Get-Python)) { Stop-WithError "The setup page needs Python, which could not be downloaded. Check the internet connection and retry." }
+        Invoke-Step gui @Rest
+    }
     "ha-token"   { if (Get-Python) { Invoke-Step step homeassistant } else { Read-HaToken } }
     "immich-key" { if (Get-Python) { Invoke-Step step photos } else { Read-ImmichKey } }
     "caddy"      { if (Get-Python) { Invoke-Step step proxy } else { Write-Warn "Copy docker\caddy\generated\edge.Caddyfile to your proxy and reload it." } }
@@ -293,5 +298,5 @@ switch ($Command) {
     "links"      { Invoke-Wizard summary }
     "logs"       { Invoke-Compose logs -f --tail 100 @Rest }
     "stop"       { Invoke-Compose down }
-    default      { Get-Content $PSCommandPath | Select-Object -Skip 1 -First 7; exit 2 }
+    default      { Get-Content $PSCommandPath | Select-Object -Skip 1 -First 8; exit 2 }
 }

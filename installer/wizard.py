@@ -21,6 +21,7 @@ Commands:
   step NAME            Do (or redo) one setup step; each is safe to re-run. Needs the host's
                        Python, since steps talk to Docker (see installer/steps.py).
   status [--json]      Checklist of the setup steps (done / to do, and why).
+  install              The whole installation: the questions, then every step in order.
   immich-album         Find or create the "Photos for <SENIOR_NAME>" album with IMMICH_API_KEY and save its
                        ID as IMMICH_ALBUM_ID (the only album the slideshow shows). Never
                        fails the install: problems are printed as warnings.
@@ -109,6 +110,10 @@ TEXTS = {
         "host_caddy_perm": "INSTALL.sh copies the generated file there (Caddy cannot read your home folder) and reloads Caddy.",
         "firewall": "Open these ports in your firewall / router: {ports}",
         "invalid": "Invalid value, please try again.",
+        "miss_lang": "no language chosen",
+        "miss_tz": "no valid time zone",
+        "miss_access": "the connection mode is not set up",
+        "miss_features": "the features (photos, video, data folder) are not chosen",
         "yes": "y",
     },
     "fr": {
@@ -150,6 +155,10 @@ TEXTS = {
         "host_caddy_perm": "INSTALL.sh y copie le fichier généré (Caddy ne peut pas lire votre dossier personnel) et recharge Caddy.",
         "firewall": "Ouvrez ces ports dans votre pare-feu / box : {ports}",
         "invalid": "Valeur invalide, réessayez.",
+        "miss_lang": "aucune langue choisie",
+        "miss_tz": "pas de fuseau horaire valide",
+        "miss_access": "le mode de connexion n'est pas configuré",
+        "miss_features": "les fonctions (photos, vidéo, dossier des données) ne sont pas choisies",
         "yes": "o",
     },
 }
@@ -530,35 +539,45 @@ def bootstrap_homeassistant(v, urls):
 # --------------------------------------------------------------------------- commands
 
 
-def configure():
-    global T
+def load_values():
+    """Current answers: docker/.env over the .env.example defaults, brought up to date."""
     old = read_env(ENV_FILE)
-    defaults = read_env(ENV_EXAMPLE)
-    v = {**defaults, **old}
+    v = {**read_env(ENV_EXAMPLE), **old}
     upgrade_env(v)
-
     # Migrate pre-wizard .env files (HUB_DOMAIN=nonna.example.com).
     if not v.get("BASE_DOMAIN") and is_domain(old.get("HUB_DOMAIN", "")):
         v["BASE_DOMAIN"] = old["HUB_DOMAIN"]
+    return v
 
+
+def use_language(v):
+    global T
+    T = TEXTS.get(v.get("NONNA_LANG"), TEXTS["en"])
+
+
+MODES = ["public", "tailscale", "lan"]
+
+
+# The questions, in three groups (installer/steps.py: basics, access, features). -------------
+def ask_basics(v):
     lang = ask("Language / Langue (fr/en)", v.get("NONNA_LANG") or "fr", lambda x: x in TEXTS)
-    T = TEXTS[lang]
     v["NONNA_LANG"] = lang
+    use_language(v)
     print("\n" + T["welcome"] + "\n")
-
     v["SENIOR_NAME"] = ask(T["name"], v.get("SENIOR_NAME", ""), is_safe_text)
-    v["TZ"] = ask(T["tz"], v.get("TZ") or default_timezone(), lambda x: bool(re.match(r"^[A-Za-z_+\-/0-9]+$", x)))
+    v["TZ"] = ask(T["tz"], v.get("TZ") or default_timezone(), is_timezone)
 
-    modes = ["public", "tailscale", "lan"]
+
+def ask_access(v):
     tailscale_label = T["mode_tailscale"] + ("" if HOST_OS == "linux" else " " + T["mode_tailscale_linux"])
-    current = modes.index(v["NONNA_MODE"]) + 1 if v.get("NONNA_MODE") in modes else 1
+    current = MODES.index(v["NONNA_MODE"]) + 1 if v.get("NONNA_MODE") in MODES else 1
     while True:
         choice = ask_choice(T["mode_title"], [T["mode_public"], tailscale_label, T["mode_lan"]], current)
         if choice == 2 and HOST_OS != "linux":
             print("  " + T["mode_tailscale_linux"])
             continue
         break
-    mode = modes[choice - 1]
+    mode = MODES[choice - 1]
     v["NONNA_MODE"] = mode
 
     if mode == "public":
@@ -577,7 +596,7 @@ def configure():
         v["JVB_ADVERTISE_IPS"] = ask(T["public_ip"], guess, is_ip)
     elif mode == "tailscale":
         v["PROXY_MODE"] = "bundled"
-        v["TAILSCALE_HOST"] = ask(T["ts_host"], v.get("TAILSCALE_HOST", ""), lambda x: x.endswith(".ts.net") and is_domain(x)).lower()
+        v["TAILSCALE_HOST"] = ask(T["ts_host"], v.get("TAILSCALE_HOST", ""), is_ts_host).lower()
         guess = v.get("JVB_ADVERTISE_IPS") or resolve(v["TAILSCALE_HOST"])
         v["JVB_ADVERTISE_IPS"] = ask(T["ts_ip"], guess, is_ip)
     else:
@@ -585,60 +604,145 @@ def configure():
         v["LAN_IP"] = ask(T["lan_ip"], v.get("LAN_IP") or local_ip(), is_ip)
         v["JVB_ADVERTISE_IPS"] = v["LAN_IP"]
 
+
+def ask_features(v):
     v["ENABLE_PHOTOS"] = "1" if ask_yes(T["photos"], v.get("ENABLE_PHOTOS", "1") == "1") else "0"
-    if mode == "lan":
+    if v.get("NONNA_MODE") == "lan":
         print("  " + T["lan_no_meet"])
         v["ENABLE_MEET"] = "0"
     else:
         v["ENABLE_MEET"] = "1" if ask_yes(T["meet"], v.get("ENABLE_MEET", "1") == "1") else "0"
-
     v["DATA_DIR"] = ask(T["data_dir"], v.get("DATA_DIR") or "../data")
 
-    # Secrets: generate once, keep forever (changing them breaks existing data/pairing).
+
+# What is missing in each group (read only, for the steps' check()). ---------------------------
+def is_timezone(x):
+    return bool(re.match(r"^[A-Za-z_+\-/0-9]+$", x))
+
+
+def is_ts_host(x):
+    return x.endswith(".ts.net") and is_domain(x)
+
+
+def basics_missing(v):
+    t = TEXTS.get(v.get("NONNA_LANG"), TEXTS["en"])
+    out = []
+    if v.get("NONNA_LANG") not in TEXTS:
+        out.append(t["miss_lang"])
+    if not is_timezone(v.get("TZ", "")):
+        out.append(t["miss_tz"])
+    return out
+
+
+def access_complete(v):
+    """The answers the links are built from (DNS aside)."""
+    mode = v.get("NONNA_MODE")
+    if mode == "public":
+        return is_domain(v.get("BASE_DOMAIN", "")) and v.get("PROXY_MODE") in ("host", "bundled") \
+            and is_ip(v.get("JVB_ADVERTISE_IPS", ""))
+    if mode == "tailscale":
+        return is_ts_host(v.get("TAILSCALE_HOST", "")) and is_ip(v.get("JVB_ADVERTISE_IPS", ""))
+    if mode == "lan":
+        return is_ip(v.get("LAN_IP", ""))
+    return False
+
+
+def access_missing(v):
+    """Missing answers, or DNS names that don't lead to this server."""
+    t = TEXTS.get(v.get("NONNA_LANG"), TEXTS["en"])
+    if not access_complete(v):
+        return [t["miss_access"]]
+    out = []
+    want = v.get("JVB_ADVERTISE_IPS", "")
+    if v["NONNA_MODE"] == "public":
+        for url in build_urls(v).values():
+            name = url.replace("https://", "")
+            ip = resolve(name)
+            if not ip:
+                out.append(t["dns_none"].format(d=name))
+            elif want and ip != want:
+                out.append(t["dns_other"].format(d=name, ip=ip, here=want))
+    elif v["NONNA_MODE"] == "tailscale" and not resolve(v["TAILSCALE_HOST"]):
+        out.append(t["dns_none"].format(d=v["TAILSCALE_HOST"]))
+    return out
+
+
+def features_missing(v):
+    t = TEXTS.get(v.get("NONNA_LANG"), TEXTS["en"])
+    if v.get("ENABLE_PHOTOS") not in ("0", "1") or v.get("ENABLE_MEET") not in ("0", "1") or not v.get("DATA_DIR"):
+        return [t["miss_features"]]
+    return []
+
+
+# Derived values and files. -------------------------------------------------------------------
+def derive(v):
+    """Secrets (generated once, kept forever: changing them breaks data and pairing), compose
+    profiles and the values computed from the answers. Changes v only."""
     for key in SECRET_KEYS:
         if not v.get(key) or v[key].startswith("change-me"):
             v[key] = gen_secret(8) if key == "JITSI_ROOM" else gen_secret()
-
-    # Derived values ---------------------------------------------------------
-    urls = build_urls(v)
-    profiles = [p for p, on in (("photos", v["ENABLE_PHOTOS"]), ("meet", v["ENABLE_MEET"])) if on == "1"]
-    if v["PROXY_MODE"] == "bundled":
+    profiles = [p for p, on in (("photos", v.get("ENABLE_PHOTOS")), ("meet", v.get("ENABLE_MEET"))) if on == "1"]
+    if v.get("PROXY_MODE") == "bundled":
         profiles.append("edge")
     v["COMPOSE_PROFILES"] = ",".join(profiles)
-    if mode == "tailscale":
+    if v.get("NONNA_MODE") == "tailscale":
         v["COMPOSE_FILE"] = "docker-compose.yml:docker-compose.tailscale.yml"
     else:
         v.pop("COMPOSE_FILE", None)  # an empty COMPOSE_FILE confuses docker compose
-    v["COOKIE_DOMAIN"] = v["BASE_DOMAIN"] if mode == "public" else ""
+    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY"):
+        v.pop(key, None)  # obsolete pre-wizard keys
+    if not access_complete(v):
+        return
+    urls = build_urls(v)
+    v["COOKIE_DOMAIN"] = v["BASE_DOMAIN"] if v["NONNA_MODE"] == "public" else ""
     v["TABLET_PHOTOS_URL"] = urls.get("slideshow", "")
     v["TABLET_MEET_URL"] = urls["meet"] + "/" + v["JITSI_ROOM"] if "meet" in urls else ""
     v["JITSI_PUBLIC_URL"] = urls.get("meet", "")
-    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY"):
-        v.pop(key, None)  # obsolete pre-wizard keys
 
-    # Port checks ------------------------------------------------------------
+
+def save(v):
+    """derive(), then write docker/.env and, once the access answers exist, the edge Caddyfile and
+    the Home Assistant files. Returns the paths written."""
+    derive(v)
+    write_env(v)
+    written = [ENV_FILE]
+    if access_complete(v):
+        urls = build_urls(v)
+        render_caddyfile(v, urls)
+        written += [EDGE_CADDYFILE, bootstrap_homeassistant(v, urls)]
+    return written
+
+
+def port_checks(v):
     print()
     if IN_CONTAINER:
         print("  " + T["port_skip"])
-    else:
-        checks = [("HUB_PORT", "hub"), ("HA_PORT", "Home Assistant")]
-        if "photos" in profiles:
-            checks += [("PHOTOS_PORT", "Immich"), ("SLIDESHOW_PORT", "slideshow")]
-        if "meet" in profiles:
-            checks += [("MEET_PORT", "Jitsi")]
-        if "edge" in profiles:
-            checks += [("", "80"), ("", "443")]
-        for key, what in checks:
-            port = v[key] if key else what
-            if port_in_use(port):
-                print("  ! " + T["port_busy"].format(port=port, what=what, key=key or "PROXY_MODE"))
+        return
+    profiles = v.get("COMPOSE_PROFILES", "").split(",")
+    checks = [("HUB_PORT", "hub"), ("HA_PORT", "Home Assistant")]
+    if "photos" in profiles:
+        checks += [("PHOTOS_PORT", "Immich"), ("SLIDESHOW_PORT", "slideshow")]
+    if "meet" in profiles:
+        checks += [("MEET_PORT", "Jitsi")]
+    if "edge" in profiles:
+        checks += [("", "80"), ("", "443")]
+    for key, what in checks:
+        port = v[key] if key else what
+        if port_in_use(port):
+            print("  ! " + T["port_busy"].format(port=port, what=what, key=key or "PROXY_MODE"))
 
-    write_env(v)
-    render_caddyfile(v, urls)
-    ha_dir = bootstrap_homeassistant(v, urls)
 
+def configure():
+    """All the questions (the basics, access and features steps), then the files."""
+    v = load_values()
+    ask_basics(v)
+    ask_access(v)
+    ask_features(v)
+    derive(v)
+    port_checks(v)
+    written = save(v)
     print("\n" + T["written"])
-    for p in (ENV_FILE, EDGE_CADDYFILE, ha_dir):
+    for p in written:
         print("  - " + str(p.relative_to(ROOT) if p.is_relative_to(ROOT) else p))
     summary(v)
 
@@ -765,6 +869,9 @@ def main(argv):
     elif cmd == "status":
         import steps
         return steps.cmd_status("--json" in argv)
+    elif cmd == "install":
+        import steps
+        return steps.cmd_install()
     elif cmd == "set" and len(argv) in (3, 4):
         cmd_set(argv[2], argv[3] if len(argv) == 4 else None)
     elif cmd == "url" and len(argv) == 3:

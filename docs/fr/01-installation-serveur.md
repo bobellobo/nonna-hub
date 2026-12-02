@@ -33,7 +33,7 @@ sudo usermod -aG docker $USER   # puis déconnectez-vous et reconnectez-vous
    ```
    import /etc/caddy/nonnahub.Caddyfile
    ```
-   puis vérifie la configuration et recharge Caddy. **Supprimez les anciens blocs pour les mêmes noms** de votre Caddyfile : Caddy refuse un site défini deux fois. Après une relance manuelle de l'assistant, mettez la copie à jour avec `./INSTALL.sh caddy`.
+   puis vérifie la configuration et recharge Caddy. **Supprimez les anciens blocs pour les mêmes noms** de votre Caddyfile : Caddy refuse un site défini deux fois. Après un changement des réglages d'accès, mettez la copie à jour avec `./INSTALL.sh step proxy`.
 
 ### Mode Tailscale (Linux)
 1. Créez un compte gratuit sur [tailscale.com](https://tailscale.com) et [installez Tailscale](https://tailscale.com/download/linux) sur le serveur : `sudo tailscale up`.
@@ -52,14 +52,22 @@ cd nonna-hub
 ./INSTALL.sh        # Windows : INSTALL.bat
 ```
 
-L'assistant :
-1. vérifie Docker,
-2. demande la langue, le prénom de la personne âgée, le fuseau horaire, le mode de connexion et les services à activer,
-3. écrit `docker/.env` (avec des secrets aléatoires), la configuration Caddy et les fichiers de départ de Home Assistant,
-4. télécharge et démarre tout, puis vérifie que chaque service répond,
-5. affiche **vos liens**. Gardez l'*adresse de démarrage de la tablette* privée : elle contient la clé de la tablette.
+L'installateur vérifie Docker, puis enchaîne ces étapes :
 
-Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs par défaut et les secrets sont conservés.
+| Étape | Ce qu'elle fait |
+|---|---|
+| **basics** | demande la langue, le prénom de la personne âgée et le fuseau horaire |
+| **access** | demande comment la famille se connecte (domaine, Tailscale ou Wi-Fi maison), vérifie le DNS du domaine |
+| **features** | demande les services à activer (photos, appels vidéo) et où ranger les données ; écrit `docker/.env` (avec des secrets aléatoires), la configuration Caddy et les fichiers de départ de Home Assistant |
+| **services** | télécharge et démarre tout, puis vérifie que chaque service répond |
+| **proxy** | donne la configuration à Caddy (le vôtre, ou celui fourni) et vérifie chaque lien en HTTPS |
+| **homeassistant**, **photos**, **family** | les comptes : voir la section 4 |
+
+Il affiche **vos liens** en chemin. Gardez l'*adresse de démarrage de la tablette* privée : elle contient la clé de la tablette.
+
+Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs par défaut et les secrets sont conservés. Chaque étape peut aussi être refaite seule, ex. `./INSTALL.sh step access` pour changer de domaine (puis `step services` et `step proxy` pour l'appliquer). `./INSTALL.sh status` affiche ✔ ou ✘ pour chaque étape, avec la raison.
+
+> **Sans Python 3.9+** (`sudo apt install python3` sur Debian/Ubuntu/Raspberry Pi OS ; Windows pour l'instant), les questions tournent dans un petit conteneur et quelques étapes vous demandent d'agir à la main : elles sont signalées plus bas.
 
 > **Bientôt : la configuration dans le navigateur, sans SSH.** L'installateur posera bientôt ici seulement les premières questions (langue, mode de connexion, domaine), puis donnera un lien pour terminer tout le reste dans votre navigateur, depuis un ordinateur ou un téléphone :
 > - **mode domaine :** `https://<votre domaine>/setup/…`, via le HTTPS de NonnaHub ;
@@ -105,7 +113,7 @@ Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md
 |---|---|
 | `./INSTALL.sh status` | Liste des conteneurs, vérifications et liste des étapes d'installation (✔ / ✘ par étape, et pourquoi) |
 | `./INSTALL.sh step family` | Ajouter un membre de la famille (comptes, album, message à lui envoyer) |
-| `./INSTALL.sh step homeassistant` / `step photos` | Refaire une étape (sans risque : elle ne fait que ce qui manque) |
+| `./INSTALL.sh step NOM` | Refaire une étape (basics, access, features, services, proxy, homeassistant, photos, family) : sans risque |
 | `./INSTALL.sh links` | Réaffiche les liens |
 | `./INSTALL.sh update` | Applique une mise à jour de NonnaHub (après `git pull`) et redémarre |
 | `./INSTALL.sh logs [service]` | Journaux en direct (ex. `logs homeassistant`) |

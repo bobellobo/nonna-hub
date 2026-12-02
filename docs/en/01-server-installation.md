@@ -65,21 +65,20 @@ Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secr
 > - **domain mode:** `https://<your domain>/setup/…`, over NonnaHub's own HTTPS;
 > - **home Wi-Fi and Tailscale modes:** the server's address on your network.
 >
-> The link works only while setup runs. The Home Assistant step below will then be automatic (no SSH tunnel), and on Windows the installer will fetch a portable Python by itself. Until then, follow the steps below.
+> The link works only while setup runs. The Home Assistant account and token below will then be created for you (no SSH tunnel), and on Windows the installer will fetch a portable Python by itself. Until then, follow the steps below.
 
 ## 4. Finish the setup (5 minutes)
 
 **Home Assistant** (link "Family / caregivers"):
 
-Until step 3 below is done, the caregiver link answers **"400: Bad Request"**. That's expected: Home Assistant rejects requests from a reverse proxy until you allow it in its own settings, and since version 2026.8 that can only be done in its UI, over a *direct* connection.
+Until step 4 below is done, the caregiver link answers **"400: Bad Request"**. That's expected: Home Assistant rejects requests from a reverse proxy until it is allowed in its settings. The installer allows it for you once it has the token (Home Assistant restarts, about a minute); you only need a *direct* connection to create the account and the token.
 
 1. Open Home Assistant **directly**, without the proxy:
-   - on a VPS, from your computer: `ssh -L 8123:127.0.0.1:8123 you@your-server`, then browse to **http://localhost:8123** (keep the SSH window open until step 3 is **confirmed**: if it closes first, Home Assistant undoes the setting after 5 minutes and the caregiver link shows "400: Bad Request" again; just redo step 3);
+   - on a VPS, from your computer: `ssh -L 8123:127.0.0.1:8123 you@your-server`, then browse to **http://localhost:8123** (you can close the SSH window once the token is pasted);
    - on a home server with a screen: open **http://localhost:8123** on the server itself.
 2. Create the owner account and complete the welcome steps.
-3. **Settings > System > Network > HTTP server:** turn on **Use X-Forwarded-For**, add the trusted proxies `127.0.0.1`, `::1` and `172.16.0.0/12`, and save. Home Assistant restarts; reload the page and **confirm the new settings within 5 minutes**, or they are undone. The caregiver link now works.
-4. Click your name (bottom-left) > **Security** > **Long-lived access tokens** > **Create token**, then copy it.
-5. Paste it when the installer asks, or later with `./INSTALL.sh ha-token`.
+3. Click your name (bottom-left) > **Security** > **Long-lived access tokens** > **Create token**, then copy it.
+4. Paste it when the installer asks, or later with `./INSTALL.sh ha-token`. The installer then allows the reverse proxy, checks the caregiver link and confirms the setting (so Home Assistant doesn't undo it after 5 minutes). The caregiver link now works.
 
 **Immich** (link "Family photos"):
 1. Open it and create the admin account.
@@ -109,5 +108,5 @@ Everything important is in the `data/` folder (photos, Home Assistant) and in Do
 | Tablet says "not paired" | Open the full start URL (with `?key=…`) once on the tablet. |
 | Family note never updates | The Home Assistant token is missing or was deleted: `./INSTALL.sh ha-token`. |
 | Video call connects but no sound/picture | UDP 10000 is not reachable: check the firewall/router, and that the public IP in the wizard is right. |
-| Home Assistant shows "400: Bad Request" | Reverse-proxy access isn't allowed and confirmed yet: do step 3 of "Home Assistant" above over a direct connection. |
+| Home Assistant shows "400: Bad Request" | Reverse-proxy access isn't allowed yet: paste the token (step 4 of "Home Assistant" above), or run `./INSTALL.sh update`, which allows it again if needed. |
 | Slideshow shows "Forbidden" | Open it from the tablet's Photos button (the tablet key cookie is needed). |

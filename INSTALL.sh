@@ -132,23 +132,26 @@ ha_api() {
     python3 - "$@" < "$ROOT/installer/ha_api.py" || true
 }
 
+# Home Assistant's reverse-proxy setting (UI-only since HA 2026.8), done over its API: stored,
+# checked through the care link, then confirmed. A no-op when it is already in place.
+ha_proxy() { ha_api reverse-proxy "$(wizard url care | tr -d '\r')"; }
+
 paste_ha_token() {
   echo
   bold "Home Assistant token"
-  echo "  The caregiver link shows '400: Bad Request' until reverse-proxy access is allowed (one time)."
+  echo "  The caregiver link answers '400: Bad Request' until this is done: the installer then allows it."
   echo "  1. Open Home Assistant DIRECTLY, not through the link:"
   echo "       from your computer: ssh -L 8123:127.0.0.1:$(env_get HA_PORT) $(id -un)@<this-server>"
   echo "       then browse to http://localhost:8123 (or open that address on this machine if it has a screen)."
   echo "  2. Create the owner account."
-  echo "  3. Settings > System > Network > HTTP server: enable 'Use X-Forwarded-For', add trusted proxies"
-  echo "     127.0.0.1, ::1, 172.16.0.0/12, save, then CONFIRM the new settings within 5 minutes."
-  echo "  4. Click your name (bottom-left) > Security > Long-lived access tokens > Create token."
-  echo "  5. Paste it here (or press Enter to do it later with ./INSTALL.sh ha-token)."
+  echo "  3. Click your name (bottom-left) > Security > Long-lived access tokens > Create token."
+  echo "  4. Paste it here (or press Enter to do it later with ./INSTALL.sh ha-token)."
   read -r -p "  Token: " token || true
   if [[ -n "${token:-}" ]]; then
     wizard set HA_TOKEN "$token"
     compose up -d hub >/dev/null
     ok "Token saved, the tablet will now show the family note."
+    ha_proxy
     ha_api default-dashboard
   fi
 }
@@ -237,7 +240,7 @@ case "${1:-install}" in
   immich-key) paste_immich_key ;;
   status)     compose ps; health ;;
   update)     check_prereqs; wizard ha-bootstrap; start_stack; apply_repo_changes; health
-              ha_api default-dashboard
+              ha_proxy; ha_api default-dashboard
               [[ ",$(env_get COMPOSE_PROFILES)," == *",photos,"* ]] && tablet_album; true ;;
   links)      wizard summary ;;
   logs)       shift; compose logs -f --tail 100 "$@" ;;

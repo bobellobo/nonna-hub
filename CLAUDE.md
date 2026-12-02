@@ -47,6 +47,7 @@ Any new setting must be added to `.env.example` (which defines the `.env` layout
 **Hub = Caddy as a backend-for-frontend (`docker/hub/Caddyfile`).** It serves `client/` and `/config.json` (built from env vars; no secrets). It also proxies a fixed allow-list to Home Assistant:
 - `GET /api/note` → `input_text.nonna_latest_note`, with `HA_TOKEN` injected server-side.
 - `GET /api/incoming` → `input_boolean.nonnahub_incoming_call` (the family ringing the tablet; polled every 5 s), same token injection.
+- `GET /api/photos` → Immich `GET /api/timeline/buckets?albumId=<IMMICH_ALBUM_ID>` (`IMMICH_API_KEY` injected), which returns only `[{timeBucket, count}]` and counts every family member's photos (search statistics only count the key owner's own); the tablet shows "No photos yet" instead of opening an empty slideshow, and opens the slideshow on any error.
 - `POST /api/emergency` and `POST /api/call-started` → HA webhooks, whose random IDs come from `.env` and must match HA's `secrets.yaml`.
 
 All `/api/*` calls require the `nonna_key=<TABLET_KEY>` cookie. The tablet gets it by opening the start URL `?key=…` once; `client/app.js` sets the cookie, scoped to `COOKIE_DOMAIN` in public mode so `slideshow.` (also cookie-gated in the edge Caddyfile) receives it. **Never put an HA token or webhook ID in `client/`.**

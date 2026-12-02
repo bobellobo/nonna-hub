@@ -27,6 +27,8 @@ services:
       TABLET_MEET_URL: ${TABLET_MEET_URL:-}
       TABLET_PHOTOS_URL: ${TABLET_PHOTOS_URL:-}
       HA_TOKEN: ${HA_TOKEN:-}
+      IMMICH_API_KEY: ${IMMICH_API_KEY:-}
+      IMMICH_ALBUM_ID: ${IMMICH_ALBUM_ID:-}
       HA_EMERGENCY_WEBHOOK_ID: ${HA_EMERGENCY_WEBHOOK_ID:?run INSTALL to generate .env}
       HA_CALL_WEBHOOK_ID: ${HA_CALL_WEBHOOK_ID:?run INSTALL to generate .env}
     volumes:

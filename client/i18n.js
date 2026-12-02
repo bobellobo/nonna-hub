@@ -38,6 +38,8 @@ window.NONNA_I18N = {
     emergencyFailedBody: "The alert could not be sent.\nPlease use the telephone to call for help.",
     retry: "Try again",
     ok: "OK",
+    noPhotosTitle: "No photos yet",
+    noPhotosBody: "The family hasn't shared any photos yet.\nThey will appear here as soon as they add some.",
     unavailableTitle: "Not available",
     unavailableBody: "This service is not set up yet."
   },
@@ -78,6 +80,8 @@ window.NONNA_I18N = {
     emergencyFailedBody: "L'alerte n'a pas pu être envoyée.\nUtilisez le téléphone pour appeler à l'aide.",
     retry: "Réessayer",
     ok: "OK",
+    noPhotosTitle: "Pas encore de photos",
+    noPhotosBody: "La famille n'a pas encore partagé de photos.\nElles apparaîtront ici dès qu'elle en ajoutera.",
     unavailableTitle: "Indisponible",
     unavailableBody: "Ce service n'est pas encore configuré."
   }

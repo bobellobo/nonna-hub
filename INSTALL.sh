@@ -170,7 +170,7 @@ paste_immich_key() {
 # Create (or find) the "Tablet" album and point the slideshow at it. Safe to re-run.
 tablet_album() {
   wizard immich-album
-  compose up -d slideshow >/dev/null
+  compose up -d slideshow hub >/dev/null
 }
 
 # Existing Caddy on the host (PROXY_MODE=host): it runs as the `caddy` user, which usually

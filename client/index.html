@@ -44,6 +44,13 @@
     </button>
   </main>
 
+  <!-- Who to call: a tile per family member (photo + name) and "Everyone". -->
+  <div class="pick-screen" id="pick-screen" hidden role="dialog" aria-labelledby="pick-title">
+    <h2 id="pick-title" data-i18n="pickTitle"></h2>
+    <div class="pick-grid" id="pick-grid"></div>
+    <button class="pick-back" id="pick-back" type="button" data-i18n="back"></button>
+  </div>
+
   <div class="ring-screen" id="ring-screen" hidden role="alertdialog" aria-labelledby="ring-title">
     <h2 id="ring-title" data-i18n="ringTitle"></h2>
     <button class="ring-answer" id="ring-answer" type="button" data-i18n="ringAnswer"></button>

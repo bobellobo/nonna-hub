@@ -10,6 +10,7 @@
 # every phone logged in to the Home Assistant app automatically.
 # Scripts defined in a package are read-only in the UI, so don't move it here.
 # Some alerts pass `extra` (e.g. a "Ring again" button); the script forwards it to each phone.
+# A call to one person (picked on the tablet) uses script.nonnahub_alert_person below instead.
 
 # The family's dashboard: every NonnaHub feature on one page, for every user (admins or not).
 # The installer writes nonnahub_dashboard.yaml in the setup language and makes it everyone's
@@ -47,6 +48,56 @@ input_boolean:
     icon: mdi:phone-ring
     initial: false
 
+script:
+  # Alert one family member's phones: the Home Assistant app installs attached to their person
+  # (HA attaches them when the person logs in to the app). Nobody's phone known? Everyone is
+  # alerted instead, so the call never goes unnoticed. Defined here (read-only in the UI) so
+  # every install gets it on update; the family-wide script stays editable in scripts.yaml.
+  nonnahub_alert_person:
+    alias: NonnaHub – Alert one person
+    description: Called by the NonnaHub video-call automation when Nonna picks one person.
+    icon: mdi:account-voice
+    mode: queued
+    fields:
+      person:
+        description: The person entity (person.xxx)
+      title:
+        description: Notification title
+      message:
+        description: Notification body
+      extra:
+        description: Optional notification data, such as a link to open
+    sequence:
+      - variables:
+          targets: >-
+            {{ (state_attr(person, 'device_trackers') or [])
+               | select('in', integration_entities('mobile_app'))
+               | map('device_id') | reject('none') | unique
+               | map('device_attr', 'name') | map('slugify') | list }}
+      - if: "{{ targets | count == 0 }}"
+        then:
+          - action: script.nonnahub_alert_family
+            data:
+              title: "{{ title }}"
+              message: >-
+                ({{ state_attr(person, 'friendly_name') or person }} : pas de téléphone, tout le monde
+                est prévenu / no phone, everyone is told) {{ message }}
+              extra: "{{ extra | default({}) }}"
+          - stop: No phone for this person; the whole family was alerted.
+      - action: persistent_notification.create
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+      - repeat:
+          for_each: "{{ targets }}"
+          sequence:
+            - action: "notify.mobile_app_{{ repeat.item }}"
+              continue_on_error: true
+              data:
+                title: "{{ title }}"
+                message: "{{ message }}"
+                data: "{{ extra | default({}) | combine({'ttl': 0, 'priority': 'high'}) }}"
+
 automation:
   - id: nonnahub_emergency_alert
     alias: NonnaHub – Emergency button
@@ -70,9 +121,13 @@ automation:
 
   - id: nonnahub_call_started
     alias: NonnaHub – Video call started
-    description: The video call button was pressed on the tablet.
-    mode: single
-    max_exceeded: silent
+    description: >-
+      The video call button was pressed on the tablet, for everyone or for one person
+      (the tablet sends {"person": "person.xxx"} when Nonna picked someone).
+    # Parallel: calling one person then another right away must alert both. The tablet can't
+    # send a burst (it is on the call screen until the call ends).
+    mode: parallel
+    max: 5
     triggers:
       - trigger: webhook
         webhook_id: !secret nonnahub_call_webhook_id
@@ -82,20 +137,39 @@ automation:
       # Was the tablet answering a ring? Read it before clearing the flag.
       - variables:
           answered: "{{ is_state('input_boolean.nonnahub_incoming_call', 'on') }}"
+          meet: "{{ states('input_text.nonnahub_meet_url') }}"
+          # Only a person that exists here (anything else falls back to the whole family).
+          person: >-
+            {% set body = trigger.json | default({}, true) %}
+            {% set p = body.person if body is mapping and body.person is string else '' %}
+            {{ p if p in states.person | map(attribute='entity_id') | list else '' }}
       - action: input_boolean.turn_off
         target:
           entity_id: input_boolean.nonnahub_incoming_call
-      - action: script.nonnahub_alert_family
-        data:
-          title: >-
-            {{ '✅ La tablette a répondu / The tablet answered' if answered
-               else '📞 Appel vidéo / Video call' }} – NonnaHub
-          message: >
-            La tablette vous attend dans l'appel vidéo / The tablet is waiting in the video call:
-            {{ states('input_text.nonnahub_meet_url') }}
-      # Avoid a burst of notifications if the button is pressed repeatedly (short, so tests
-      # a minute apart still notify).
-      - delay: "00:00:30"
+      - if: "{{ person != '' and not answered }}"
+        then:
+          - action: script.nonnahub_alert_person
+            data:
+              person: "{{ person }}"
+              title: "📞 La tablette vous appelle / The tablet is calling you – NonnaHub"
+              message: >
+                Rejoignez l'appel vidéo / Join the video call: {{ meet }}
+              # Tapping the notification opens the call.
+              extra:
+                clickAction: "{{ meet }}"
+                url: "{{ meet }}"
+        else:
+          - action: script.nonnahub_alert_family
+            data:
+              title: >-
+                {{ '✅ La tablette a répondu / The tablet answered' if answered
+                   else '📞 Appel vidéo / Video call' }} – NonnaHub
+              message: >
+                La tablette vous attend dans l'appel vidéo / The tablet is waiting in the video call:
+                {{ meet }}
+              extra:
+                clickAction: "{{ meet }}"
+                url: "{{ meet }}"
 
   - id: nonnahub_ring_unanswered
     alias: NonnaHub – Ring not answered

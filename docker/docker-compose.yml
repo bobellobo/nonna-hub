@@ -1,6 +1,7 @@
 # NonnaHub stack.
 #
-# Always on : hub (Caddy serving the tablet page + small API gateway), homeassistant
+# Always on : hub (Caddy serving the tablet page + small API gateway), admin (dashboard at
+#             <hub>/admin/), homeassistant
 # Profiles  : photos (Immich + slideshow), meet (Jitsi), edge (bundled reverse proxy)
 # Profiles are selected with COMPOSE_PROFILES in .env (the installer writes it).
 #
@@ -36,6 +37,31 @@ services:
       - ./hub/Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
       - "127.0.0.1:${HUB_PORT:-8100}:80"
+
+  # Admin dashboard (admin/server.py, stdlib Python): status, family, photos of the people Nonna
+  # can call. Reached through the hub at /admin/; no published port, no Docker socket.
+  admin:
+    <<: *common
+    image: python:${ADMIN_PYTHON_VERSION:-3.12.16-alpine3.24}
+    container_name: nonna-admin
+    command: ["python", "-u", "/app/server.py"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: 1
+      NONNA_LANG: ${NONNA_LANG:-en}
+      NONNA_MODE: ${NONNA_MODE:-public}
+      SENIOR_NAME: ${SENIOR_NAME:-}
+      ENABLE_PHOTOS: ${ENABLE_PHOTOS:-0}
+      ENABLE_MEET: ${ENABLE_MEET:-0}
+      TABLET_KEY: ${TABLET_KEY:?run INSTALL to generate .env}
+      HA_TOKEN: ${HA_TOKEN:-}
+      IMMICH_API_KEY: ${IMMICH_API_KEY:-}
+      IMMICH_ALBUM_ID: ${IMMICH_ALBUM_ID:-}
+      HUB_URL: ${HUB_URL:-}
+      CARE_URL: ${CARE_URL:-}
+      PHOTOS_URL: ${PHOTOS_URL:-}
+    volumes:
+      - ../admin:/app:ro
+      - ${DATA_DIR:-../data}/admin:/data
 
   homeassistant:
     <<: *common

@@ -118,6 +118,12 @@ On a public domain, Immich's "create the first administrator" page is open to an
 
 Check everything with `./INSTALL.sh status`: each step shows ✔, or ✘ with the reason.
 
+### The admin dashboard
+Once installed, NonnaHub has an **admin dashboard** at `<tablet link>/admin/` (for example `https://example.com/admin/`; `./INSTALL.sh links` shows it). Log in with your Home Assistant **administrator** account (the one created during setup). It shows:
+- **Status:** whether each service answers, whether the tablet is online, how many phones receive the alerts, the family note.
+- **Family:** the people your relative can call, with their phones. **Add a photo** to each one: it appears on the tablet's call screen, so your relative can recognise who they are calling. Untick **On the tablet** to leave someone out. **Add a family member** creates their accounts (as the installer's family step does) and gives you the message to send them.
+- **Setup:** how to open the setup page, and a link to it while it runs.
+
 Then go on to [tablet setup](02-tablet-setup.md). The family guide is [here](03-caregiver-guide.md).
 
 ## Everyday commands

@@ -40,7 +40,7 @@ Un compte créé à la main dans Immich (**Administration > Utilisateurs**) reç
 La tablette n'affiche que les photos de cet album. Vous pouvez renommer l'album, le diaporama le suit. S'il est supprimé, `./INSTALL.sh update` en crée un nouveau.
 
 ## Appels vidéo
-- **Quand la tablette vous appelle :** vous recevez la notification 📞, ouvrez le lien.
+- **Quand la tablette vous appelle :** vous recevez la notification 📞 : touchez-la (ou ouvrez le lien) pour rejoindre l'appel. Quand votre proche appuie sur **Appel vidéo**, la tablette affiche les membres de la famille avec leur photo, et **Toute la famille**. Si elle vous choisit, seuls vos téléphones sont prévenus ; **Toute la famille** prévient tout le monde. Une personne dont le téléphone n'est pas encore configuré ne peut pas être appelée seule : un appel vers elle prévient tout le monde.
 - **Pour appeler la tablette (la faire sonner) :**
   1. Ouvrez le lien de la salle vidéo (`./INSTALL.sh links` l'affiche).
   2. Sur le tableau de bord **NonnaHub** de Home Assistant, activez **Faire sonner la tablette**. Le tableau de bord a aussi un lien **Rejoindre la salle vidéo**.

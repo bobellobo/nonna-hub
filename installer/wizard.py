@@ -105,6 +105,7 @@ TEXTS = {
         "links": "Your NonnaHub links",
         "tablet_link": "Tablet start URL (keep it private, it contains the tablet key)",
         "care_link": "Family / caregivers (Home Assistant)",
+        "admin_link": "Admin dashboard (status, family, photos; log in with your Home Assistant admin account)",
         "photos_link": "Family photos upload (Immich)",
         "meet_link": "Video room",
         "host_caddy": "Add this line to your existing /etc/caddy/Caddyfile (once), and remove any older blocks for the same names:",
@@ -151,6 +152,7 @@ TEXTS = {
         "links": "Vos liens NonnaHub",
         "tablet_link": "Adresse de démarrage de la tablette (à garder privée, elle contient la clé)",
         "care_link": "Famille / aidants (Home Assistant)",
+        "admin_link": "Tableau de bord d'administration (état, famille, photos ; connexion avec votre compte administrateur Home Assistant)",
         "photos_link": "Envoi des photos de famille (Immich)",
         "meet_link": "Salle d'appel vidéo",
         "host_caddy": "Ajoutez cette ligne à votre /etc/caddy/Caddyfile (une seule fois), et supprimez les anciens blocs pour les mêmes noms :",
@@ -542,6 +544,9 @@ def bootstrap_homeassistant(v, urls):
     ha = data_dir / "homeassistant"
     ha.mkdir(parents=True, exist_ok=True)
     (data_dir / "immich" / "library").mkdir(parents=True, exist_ok=True)
+    # The admin dashboard's few files (contacts.json; setup.json while the setup page runs). Made
+    # here so it belongs to the user, not to root (Docker creates missing bind mounts as root).
+    (data_dir / "admin").mkdir(parents=True, exist_ok=True)
     cfg = ha / "configuration.yaml"
     if not cfg.exists():
         cfg.write_text(HA_TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
@@ -679,6 +684,7 @@ def derive(v):
     if not access_complete(v):
         return
     urls = build_urls(v)
+    v["HUB_URL"], v["CARE_URL"], v["PHOTOS_URL"] = urls["hub"], urls["care"], urls.get("photos", "")
     v["COOKIE_DOMAIN"] = v["BASE_DOMAIN"] if v["NONNA_MODE"] == "public" else ""
     v["TABLET_PHOTOS_URL"] = urls.get("slideshow", "")
     v["TABLET_MEET_URL"] = urls["meet"] + "/" + v["JITSI_ROOM"] if "meet" in urls else ""
@@ -743,6 +749,7 @@ def summary(v=None):
     urls = build_urls(v)
     say(f"\n=== {T['links']} ===")
     say(f"  {T['tablet_link']}:\n    {urls['hub']}/?key={v['TABLET_KEY']}")
+    say(f"  {T['admin_link']}:\n    {urls['hub']}/admin/")
     say(f"  {T['care_link']}:\n    {urls['care']}")
     if "photos" in urls:
         say(f"  {T['photos_link']}:\n    {urls['photos']}")
@@ -846,9 +853,12 @@ def main(argv):
         bootstrap_homeassistant(v, build_urls(v))
     elif cmd == "upgrade-env":
         v = read_env(ENV_FILE)
+        before = dict(v)
         if upgrade_env(v):
-            write_env(v)
             print("  \u2714 Image versions: now the ones tested with this NonnaHub release (docker-compose.yml).")
+        derive(v)  # values added by newer releases (e.g. HUB_URL for the admin dashboard)
+        if v != before:
+            write_env(v)
         render_caddyfile(v, build_urls(v))
     elif cmd == "immich-album":
         immich_album()

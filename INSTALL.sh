@@ -125,7 +125,7 @@ start_stack() {
 # packages at start-up. So recreate the (stateless) hub and restart Home Assistant.
 apply_repo_changes() {
   bold "Applying the new NonnaHub files (hub page/API, Caddy config, Home Assistant package)"
-  compose up -d --force-recreate --no-deps hub >/dev/null
+  compose up -d --force-recreate --no-deps hub admin >/dev/null
   compose restart homeassistant >/dev/null
   # The edge Caddyfile was regenerated (wizard upgrade-env): give it to whichever Caddy serves it.
   if [[ ",$(env_get COMPOSE_PROFILES)," == *",edge,"* ]]; then

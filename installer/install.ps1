@@ -152,7 +152,7 @@ function Read-ImmichKey {
 # Create (or find) the "Tablet" album and point the slideshow at it. Safe to re-run.
 function Set-TabletAlbum {
     Invoke-Wizard immich-album
-    Invoke-Compose up -d slideshow | Out-Null
+    Invoke-Compose up -d slideshow hub | Out-Null
 }
 
 function Install-NonnaHub {

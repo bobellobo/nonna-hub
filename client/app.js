@@ -6,6 +6,7 @@
   const CALL_LOAD_TIMEOUT_MS = 20 * 1000;
   const CALL_MAX_MS = 2 * 60 * 60 * 1000;
   const RING_POLL_MS = 5 * 1000;
+  const PHOTOS_CHECK_TIMEOUT_MS = 4 * 1000;
 
   let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", cookieDomain: "" };
   let t = window.NONNA_I18N.en;
@@ -303,8 +304,31 @@
     c.timer = setTimeout(hangUp, CALL_MAX_MS);
   }
 
-  function openPhotos() {
+  // Ask the hub how many photos the tablet album holds, so an empty album shows a friendly
+  // message instead of the slideshow's "Error retrieving asset". Any doubt (error, timeout,
+  // album not set up yet) opens the slideshow as before: never block photos on this check.
+  async function albumIsEmpty() {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), PHOTOS_CHECK_TIMEOUT_MS);
+    try {
+      const res = await fetch("api/photos", { cache: "no-store", credentials: "same-origin", signal: ctrl.signal });
+      if (!res.ok) return false;
+      // Immich timeline buckets: [{ timeBucket, count }, ...]; an empty album gives [].
+      const buckets = await res.json();
+      return Array.isArray(buckets) && buckets.every((b) => !(b && b.count > 0));
+    } catch (e) {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function openPhotos() {
     if (!config.photosUrl) return notAvailable();
+    if (await albumIsEmpty()) {
+      openModal(t.noPhotosTitle, t.noPhotosBody, [{ label: t.ok, onClick: closeModal }]);
+      return;
+    }
     window.location.href = config.photosUrl;
   }
 

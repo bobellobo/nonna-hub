@@ -34,7 +34,7 @@ Open the start URL once: the tablet is now **paired** (the key is remembered and
 - **Emergency:** confirm, and the family phones should be notified (see the [caregiver guide](03-caregiver-guide.md)). Tell the family it is a test first!
 - **Video call:** opens the call full screen with the **front camera** and the microphone on, with no permission prompt (see above). The call screen has no camera-switch button, so the front camera can't be changed by accident. The large red **Hang up** button (or Jitsi's own) brings back the home screen.
 - **Ringing:** from Home Assistant, turn on "NonnaHub – Ring the tablet". The tablet rings within 5 seconds. In Fully Kiosk the ringtone always plays (with the JavaScript Interface on). In a normal browser it only plays if the screen was touched since the page loaded (a browser rule).
-- **Photos:** starts the slideshow. After the idle delay, Fully returns to the home screen.
+- **Photos:** starts the slideshow (or says "No photos yet" while the family album is empty). After the idle delay, Fully returns to the home screen.
 
 ## Without Fully Kiosk
 In Chrome, open the start URL, then **⋮ > Add to Home screen**, and use Android's **app pinning** (Settings > Security > App pinning) to lock the tablet to it. This is less robust: no automatic return to the home screen and no auto-start.

@@ -34,7 +34,7 @@ Ouvrez une fois l'adresse de démarrage : la tablette est maintenant **associée
 - **Urgence :** confirmez, et les téléphones de la famille doivent être prévenus (voir le [guide des aidants](03-guide-aidants.md)). Prévenez d'abord la famille que c'est un test !
 - **Appel vidéo :** ouvre l'appel en plein écran avec la **caméra avant** et le micro actifs, sans demande d'autorisation (voir plus haut). L'écran d'appel n'a pas de bouton pour changer de caméra : la caméra avant ne peut pas être changée par erreur. Le grand bouton rouge **Raccrocher** (ou celui de Jitsi) ramène à l'accueil.
 - **Sonnerie :** dans Home Assistant, activez « NonnaHub – Ring the tablet ». La tablette sonne en moins de 5 secondes. Dans Fully Kiosk la sonnerie est toujours audible (avec la JavaScript Interface activée). Dans un navigateur normal, elle ne l'est que si l'écran a été touché depuis le chargement de la page (règle des navigateurs).
-- **Photos :** lance le diaporama. Après le délai d'inactivité, Fully revient à l'accueil.
+- **Photos :** lance le diaporama (ou affiche « Pas encore de photos » tant que l'album de la famille est vide). Après le délai d'inactivité, Fully revient à l'accueil.
 
 ## Sans Fully Kiosk
 Dans Chrome, ouvrez l'adresse de démarrage puis **⋮ > Ajouter à l'écran d'accueil**, et utilisez l'**épinglage d'application** d'Android (Paramètres > Sécurité > Épingler l'application) pour verrouiller la tablette dessus. C'est moins robuste : pas de retour automatique à l'accueil ni de démarrage automatique.

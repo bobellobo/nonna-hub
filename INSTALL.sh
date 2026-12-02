@@ -49,7 +49,10 @@ wizard() {
   if command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null; then
     NONNA_HOST_OS="$(uname -s | tr '[:upper:]' '[:lower:]')" python3 "$ROOT/installer/wizard.py" "$@"
   else
-    docker run --rm -it \
+    # immich-album talks to the Immich API: join the Immich container's network to reach it.
+    local net=()
+    [[ "${1:-}" == immich-album ]] && net=(--network container:nonna-immich -e NONNA_IMMICH_URL=http://127.0.0.1:2283)
+    docker run --rm -it ${net[@]+"${net[@]}"} \
       --user "$(id -u):$(id -g)" \
       -e NONNA_HOST_OS="$(uname -s | tr '[:upper:]' '[:lower:]')" \
       -e NONNA_IN_CONTAINER=1 \
@@ -112,6 +115,23 @@ start_stack() {
   echo "$out" | tail -n 5
 }
 
+# After a git pull: the hub mounts its Caddyfile as a single file, which keeps pointing at the
+# old copy, and `up -d` doesn't recreate an unchanged container. Home Assistant only reads its
+# packages at start-up. So recreate the (stateless) hub and restart Home Assistant.
+apply_repo_changes() {
+  bold "Applying the new NonnaHub files (hub page/API and Home Assistant package)"
+  compose up -d --force-recreate --no-deps hub >/dev/null
+  compose restart homeassistant >/dev/null
+}
+
+# Admin calls to Home Assistant (installer/ha_api.py runs inside its container, with HA's own
+# aiohttp). The token is passed by name (-e HA_TOKEN), so it never shows on a command line.
+ha_api() {
+  [[ -n "$(env_get HA_TOKEN)" ]] || return 0
+  HA_TOKEN="$(env_get HA_TOKEN)" docker exec -i -e HA_TOKEN nonna-homeassistant \
+    python3 - "$@" < "$ROOT/installer/ha_api.py" || true
+}
+
 paste_ha_token() {
   echo
   bold "Home Assistant token"
@@ -129,21 +149,28 @@ paste_ha_token() {
     wizard set HA_TOKEN "$token"
     compose up -d hub >/dev/null
     ok "Token saved, the tablet will now show the family note."
+    ha_api default-dashboard
   fi
 }
 
 paste_immich_key() {
   echo
   bold "Immich API key (tablet slideshow)"
-  echo "  1. Open the photos link above and create the Immich admin account."
-  echo "  2. Account settings > API Keys > New API Key."
+  echo "  1. Open $(wizard url photos | tr -d '\r') and create the Immich admin account."
+  echo "  2. Account settings > API Keys > New API Key (keep all permissions selected)."
   echo "  3. Paste it here (or press Enter to do it later with ./INSTALL.sh immich-key)."
   read -r -p "  API key: " key || true
   if [[ -n "${key:-}" ]]; then
     wizard set IMMICH_API_KEY "$key"
-    compose up -d slideshow >/dev/null
-    ok "Key saved, the slideshow is ready."
+    ok "Key saved."
+    tablet_album
   fi
+}
+
+# Create (or find) the "Tablet" album and point the slideshow at it. Safe to re-run.
+tablet_album() {
+  wizard immich-album
+  compose up -d slideshow hub >/dev/null
 }
 
 # Existing Caddy on the host (PROXY_MODE=host): it runs as the `caddy` user, which usually
@@ -209,7 +236,9 @@ case "${1:-install}" in
   ha-token)   paste_ha_token ;;
   immich-key) paste_immich_key ;;
   status)     compose ps; health ;;
-  update)     check_prereqs; wizard ha-bootstrap; start_stack; health ;;
+  update)     check_prereqs; wizard ha-bootstrap; start_stack; apply_repo_changes; health
+              ha_api default-dashboard
+              [[ ",$(env_get COMPOSE_PROFILES)," == *",photos,"* ]] && tablet_album; true ;;
   links)      wizard summary ;;
   logs)       shift; compose logs -f --tail 100 "$@" ;;
   stop)       compose down ;;

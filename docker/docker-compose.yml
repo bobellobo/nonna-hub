@@ -27,6 +27,8 @@ services:
       TABLET_MEET_URL: ${TABLET_MEET_URL:-}
       TABLET_PHOTOS_URL: ${TABLET_PHOTOS_URL:-}
       HA_TOKEN: ${HA_TOKEN:-}
+      IMMICH_API_KEY: ${IMMICH_API_KEY:-}
+      IMMICH_ALBUM_ID: ${IMMICH_ALBUM_ID:-}
       HA_EMERGENCY_WEBHOOK_ID: ${HA_EMERGENCY_WEBHOOK_ID:?run INSTALL to generate .env}
       HA_CALL_WEBHOOK_ID: ${HA_CALL_WEBHOOK_ID:?run INSTALL to generate .env}
     volumes:
@@ -106,6 +108,8 @@ services:
       TZ: ${TZ:-UTC}
       KIOSK_IMMICH_URL: http://immich-server:2283
       KIOSK_IMMICH_API_KEY: ${IMMICH_API_KEY:-}
+      # Album ID set by the installer (wizard.py immich-album); "all" until then.
+      KIOSK_ALBUMS: ${IMMICH_ALBUM_ID:-all}
     depends_on: [immich-server]
     ports:
       - "127.0.0.1:${SLIDESHOW_PORT:-3010}:3000"
@@ -120,6 +124,11 @@ services:
       TZ: ${TZ:-UTC}
       PUBLIC_URL: ${JITSI_PUBLIC_URL:-}
       DISABLE_HTTPS: 1
+      # VP8 first on every device, for direct (2-person) calls too: Jitsi's default puts AV1
+      # first on computers, and a phone then got no video from the computer (2026-12-02).
+      # VP8 is also the lightest to encode on a modest tablet.
+      CODEC_ORDER_JVB: '["VP8", "VP9", "H264", "AV1"]'
+      CODEC_ORDER_JVB_MOBILE: '["VP8", "VP9", "H264", "AV1"]'
       ENABLE_HTTP_REDIRECT: 0
       ENABLE_LETSENCRYPT: 0
       ENABLE_AUTH: 0

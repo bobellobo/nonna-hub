@@ -44,6 +44,20 @@
     </button>
   </main>
 
+  <div class="ring-screen" id="ring-screen" hidden role="alertdialog" aria-labelledby="ring-title">
+    <h2 id="ring-title" data-i18n="ringTitle"></h2>
+    <button class="ring-answer" id="ring-answer" type="button" data-i18n="ringAnswer"></button>
+    <button class="ring-dismiss" id="ring-dismiss" type="button" data-i18n="ringDismiss"></button>
+  </div>
+
+  <div class="call-screen" id="call-screen" hidden>
+    <div class="call-stage">
+      <div class="call-frame" id="call-frame"></div>
+      <p class="call-connecting" id="call-connecting" data-i18n="callConnecting"></p>
+    </div>
+    <button class="call-hangup" id="call-hangup" type="button" data-i18n="hangUp"></button>
+  </div>
+
   <div class="modal-backdrop" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal">
       <h2 id="modal-title"></h2>

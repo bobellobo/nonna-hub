@@ -8,32 +8,39 @@ Au quotidien, la famille passe par deux applis gratuites :
 
 Les appels vidéo se font simplement avec un lien dans le navigateur (ou l'appli Jitsi Meet).
 
+Home Assistant s'ouvre sur le tableau de bord **NonnaHub** (aussi dans son menu latéral), pour tous les comptes. Tout y est : faire sonner la tablette, le lien de la salle vidéo, le message affiché sur la tablette et l'activité récente (urgences, appels, sonneries).
+
 ## Recevoir les alertes sur son téléphone (à faire en premier)
 1. Installez l'appli **Home Assistant** ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) et connectez-vous avec le lien aidants et le compte créé pour vous par l'administrateur.
-2. L'administrateur ouvre ensuite **Paramètres > Automatisations et scènes > Scripts > « NonnaHub – Alert family »** et ajoute une action *Notifications : envoyer une notification via mobile_app_…* par téléphone, avec `{{ title }}` comme titre et `{{ message }}` comme message. Gardez l'action « notification persistante » existante, pour que les alertes apparaissent aussi dans Home Assistant.
+2. Autorisez les notifications quand l'appli le demande. C'est tout : chaque téléphone connecté à l'appli reçoit les alertes automatiquement, livrées tout de suite même téléphone en veille. Elles apparaissent aussi dans le panneau **Notifications** de Home Assistant.
+   Pour exclure un téléphone, ou ajouter d'autres moyens d'alerte, l'administrateur modifie **Paramètres > Automatisations et scènes > Scripts > « NonnaHub – Alert family »**.
 3. Testez avec le bouton **Urgence** de la tablette. Prévenez tout le monde avant !
 
 Vous êtes prévenu quand :
 - 🚨 le bouton **Urgence** est confirmé : appelez tout de suite ;
-- 📞 le bouton **Appel vidéo** est pressé : la notification contient le lien de la salle, rejoignez-la.
+- 📞 le bouton **Appel vidéo** est pressé : la notification contient le lien de la salle, rejoignez-la ;
+- ✅ la tablette a répondu à votre sonnerie, ou 📵 elle a sonné 3 minutes sans réponse (avec un bouton **Rappeler**).
+
+Pour éviter une rafale d'alertes, une deuxième notification d'appel vidéo dans les 30 secondes est ignorée.
 
 Les alertes apparaissent aussi dans le panneau **Notifications** de Home Assistant.
 
 ## Écrire le message affiché sur la tablette
-Dans Home Assistant : **Paramètres > Appareils et services > Entrées > « NonnaHub – Family note »**, saisissez le texte (255 caractères max) et validez. La tablette l'affiche en moins d'une minute.
-
-Astuce : ajoutez le message à votre tableau de bord Home Assistant (Modifier le tableau de bord > Ajouter une carte > Entités > `input_text.nonna_latest_note`) pour le changer en deux gestes.
+Sur le tableau de bord **NonnaHub**, tapez le texte dans **Message affiché sur la tablette** (255 caractères max) puis appuyez sur Entrée. La tablette l'affiche en moins d'une minute.
 
 ## Envoyer des photos
-1. Installez l'appli **Immich** et connectez-vous avec le lien photos (l'administrateur crée votre compte dans **Administration > Utilisateurs**).
-2. L'administrateur crée un album (ex. « Tablette ») et le partage avec chaque membre de la famille.
+1. Installez l'appli **Immich** et connectez-vous avec le lien photos (l'administrateur crée votre compte dans **Administration > Utilisateurs**). À la première connexion, Immich demande un nouveau mot de passe : il faut **au moins 8 caractères**, sinon il affiche seulement une erreur.
+2. L'administrateur partage l'album de la tablette (ex. **Photos pour Nonna**, créé par l'installateur dans son compte) avec chaque membre de la famille : ouvrez l'album > **Partager** > ajoutez la personne.
 3. Ajoutez des photos à cet album depuis votre téléphone.
 
-Le diaporama utilise le compte Immich dont la clé API a été donnée à l'installateur. Pour n'afficher qu'un album, réglez l'album dans la configuration du diaporama (voir les réglages d'[immich-kiosk](https://github.com/damongolding/immich-kiosk) ; l'automatisation est prévue dans la [feuille de route](../ROADMAP.md)).
+La tablette n'affiche que les photos de cet album. Vous pouvez renommer l'album, le diaporama le suit. S'il est supprimé, `./INSTALL.sh update` en crée un nouveau.
 
 ## Appels vidéo
 - **Quand la tablette vous appelle :** vous recevez la notification 📞, ouvrez le lien.
-- **Pour appeler la tablette :** ouvrez le lien de la salle vidéo (`./INSTALL.sh links` l'affiche), puis demandez à votre proche d'appuyer sur **Appel vidéo**. Il n'y a pas encore de « sonnerie » sur la tablette ; c'est prévu.
+- **Pour appeler la tablette (la faire sonner) :**
+  1. Ouvrez le lien de la salle vidéo (`./INSTALL.sh links` l'affiche).
+  2. Sur le tableau de bord **NonnaHub** de Home Assistant, activez **Faire sonner la tablette**. Le tableau de bord a aussi un lien **Rejoindre la salle vidéo**.
+  3. La tablette sonne et affiche un grand bouton **Répondre**. Quand votre proche répond, vous recevez une notification ✅ et il vous rejoint. Sans réponse au bout de 3 minutes, la sonnerie s'arrête et vous recevez une notification 📵.
 - Sur ordinateur, tout navigateur récent fonctionne. Sur téléphone, utilisez le navigateur ou l'appli Jitsi Meet avec l'adresse du serveur.
 
 ## Quand l'alerte d'urgence arrive

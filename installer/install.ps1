@@ -98,6 +98,25 @@ function Start-Stack {
     }
 }
 
+# After a git pull: the hub mounts its Caddyfile as a single file, which keeps pointing at the
+# old copy, and "up -d" doesn't recreate an unchanged container. Home Assistant only reads its
+# packages at start-up. So recreate the (stateless) hub and restart Home Assistant.
+function Update-RepoChanges {
+    Write-Bold "Applying the new NonnaHub files (hub page/API and Home Assistant package)"
+    Invoke-Compose up -d --force-recreate --no-deps hub | Out-Null
+    Invoke-Compose restart homeassistant | Out-Null
+}
+
+# Admin calls to Home Assistant (installer\ha_api.py runs inside its container, with HA's own
+# aiohttp). The token is passed by name (-e HA_TOKEN), so it never shows on a command line.
+function Invoke-HaApi {
+    $token = Get-EnvValue "HA_TOKEN"
+    if (-not $token) { return }
+    $env:HA_TOKEN = $token
+    Get-Content -Raw (Join-Path $Root "installer\ha_api.py") | docker exec -i -e HA_TOKEN nonna-homeassistant python3 - @args
+    Remove-Item Env:HA_TOKEN
+}
+
 function Read-HaToken {
     Write-Bold "`nHome Assistant token"
     Write-Host "  The caregiver link shows '400: Bad Request' until reverse-proxy access is allowed (one time)."
@@ -112,20 +131,28 @@ function Read-HaToken {
         Invoke-Wizard set HA_TOKEN $token
         Invoke-Compose up -d hub | Out-Null
         Write-Ok "Token saved, the tablet will now show the family note."
+        Invoke-HaApi default-dashboard
     }
 }
 
 function Read-ImmichKey {
     Write-Bold "`nImmich API key (tablet slideshow)"
-    Write-Host "  1. Open the photos link above and create the Immich admin account."
-    Write-Host "  2. Account settings > API Keys > New API Key."
+    $photosUrl = (Invoke-Wizard url photos | Out-String).Trim()
+    Write-Host "  1. Open $photosUrl and create the Immich admin account."
+    Write-Host "  2. Account settings > API Keys > New API Key (keep all permissions selected)."
     Write-Host "  3. Paste it here (or press Enter to do it later with: INSTALL.bat immich-key)."
     $key = Read-Host "  API key"
     if ($key) {
         Invoke-Wizard set IMMICH_API_KEY $key
-        Invoke-Compose up -d slideshow | Out-Null
-        Write-Ok "Key saved, the slideshow is ready."
+        Write-Ok "Key saved."
+        Set-TabletAlbum
     }
+}
+
+# Create (or find) the "Tablet" album and point the slideshow at it. Safe to re-run.
+function Set-TabletAlbum {
+    Invoke-Wizard immich-album
+    Invoke-Compose up -d slideshow hub | Out-Null
 }
 
 function Install-NonnaHub {
@@ -154,7 +181,11 @@ switch ($Command) {
     "ha-token"   { Read-HaToken }
     "immich-key" { Read-ImmichKey }
     "status"     { Invoke-Compose ps; Test-Health }
-    "update"     { Test-Prereqs; Invoke-Wizard ha-bootstrap; Start-Stack; Test-Health }
+    "update"     {
+        Test-Prereqs; Invoke-Wizard ha-bootstrap; Start-Stack; Update-RepoChanges; Test-Health
+        Invoke-HaApi default-dashboard
+        if (",$(Get-EnvValue 'COMPOSE_PROFILES')," -like "*,photos,*") { Set-TabletAlbum }
+    }
     "links"      { Invoke-Wizard summary }
     "logs"       { Invoke-Compose logs -f --tail 100 @Rest }
     "stop"       { Invoke-Compose down }

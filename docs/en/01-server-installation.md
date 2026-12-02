@@ -71,19 +71,30 @@ Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secr
 >
 > **Without Python 3.9+** (`sudo apt install python3` on Debian/Ubuntu/Raspberry Pi OS), the questions run in a small container and a few steps ask you to do things by hand: they are mentioned below.
 
-> **Coming soon: setup in the browser, without SSH.** The installer will soon ask only the first questions here (language, connection mode, domain), then give you a link to finish everything else in your browser, from a computer or a phone:
-> - **domain mode:** `https://<your domain>/setup/…`, over NonnaHub's own HTTPS;
-> - **home Wi-Fi and Tailscale modes:** the server's address on your network.
->
-> The link works only while setup runs. Until then, finish in the terminal as below.
+### Finish in your browser (recommended)
 
-## 4. Accounts (5 minutes, in the terminal)
+After the questions, the installer asks **"Continue in your browser?"**. Answer yes (the default) and it prints a link to the **setup page**, which you can open from a computer or a phone:
+
+| Mode | Link | Notes |
+|---|---|---|
+| Domain | `https://<your domain>/setup/<key>/` | Over NonnaHub's own HTTPS. With your own Caddy, the installer first gives it the new config (it asks for your password through `sudo` here, in the terminal). |
+| Home Wi-Fi | `http://<server IP>:8199/setup/<key>/` | The phone or computer must be on the same Wi-Fi. On Windows, allow Python when the firewall asks (private networks). |
+| Tailscale | `http://<server's Tailscale IP>:8199/setup/<key>/` | From any device on your tailnet. |
+
+The page looks like a small app: the **steps on the left** (on a phone: along the top), each marked ✔ when done or ! when something is missing, and the **selected step on the right** with all its questions at once. Choices are buttons or drop-down lists, and each answer is **checked as you type**: a green ✔ when it is fine, an orange ! with an explanation (e.g. a domain that doesn't point to this server yet), or a red ✕ to fix. The button at the bottom (**Save**, **Download and start**, **Create the account**…) applies the step; what the installer does shows underneath, and **Next step** takes you on. Do them from top to bottom: Services (downloads everything, a few minutes the first time), Links, then the accounts below. Messages for family members come with a **Copy** button.
+
+- **The link is private:** its random key is the only protection, and it changes each time the page starts. Don't share it.
+- **It only works while setup runs.** It stops when you press **Finish and close this page** (which shows your links), after 30 minutes without a visit, or with Ctrl-C in the terminal. Open it again any time with `./INSTALL.sh gui` (Windows: `INSTALL.bat gui`).
+- **The link doesn't open?** The installer tries the link itself in domain mode and says so if it fails (usually: Caddy doesn't have the new config yet: run `./INSTALL.sh step proxy`). In every mode, `./INSTALL.sh gui --local` listens on the server only; open it through an SSH tunnel (`ssh -L 8199:127.0.0.1:8199 you@your-server`, then the printed `http://127.0.0.1:8199/…` link).
+- Prefer the terminal? Answer **n** and the installer goes on there, as described below.
+
+## 4. Accounts (5 minutes, on the page or in the terminal)
 
 **Home Assistant** (link "Family / caregivers"):
 
-The installer does this part in the terminal, **without opening Home Assistant and without an SSH tunnel**:
+The installer does this part on the setup page (step **Home Assistant**) or in the terminal, **without opening Home Assistant and without an SSH tunnel**:
 - **First install:** it asks for **your** name, a username and a password (at least 8 characters, typed twice and not shown). That creates the Home Assistant **owner account**, which you will use to manage NonnaHub (family members get their own accounts later). It also completes Home Assistant's welcome screens (time zone and language from the wizard).
-- **Home Assistant already has an owner** (e.g. re-installing, or a token that was deleted): it asks you to log in with that administrator account, including a two-factor code if you turned that on. Press Enter with no username to paste a long-lived token instead (in Home Assistant: your name > **Security** > **Long-lived access tokens**).
+- **Home Assistant already has an owner** (e.g. re-installing, or a token that was deleted): it asks you to log in with that administrator account, including a two-factor code if you turned that on (leave it empty otherwise). Or choose **Paste a long-lived token** instead (in Home Assistant: your name > **Security** > **Long-lived access tokens**).
 
 It then creates its own token, allows Home Assistant behind NonnaHub's proxy (Home Assistant restarts, about a minute), checks the caregiver link and confirms the setting, and makes the **NonnaHub** dashboard everyone's home page. Until that is done, the caregiver link answers "400: Bad Request". Your password is not stored anywhere, only the token, in `docker/.env`.
 
@@ -93,7 +104,7 @@ Redo it any time with `./INSTALL.sh step homeassistant`; it only does what is mi
 
 **Immich** (link "Family photos"), the same way, **without opening Immich**:
 - **First install:** it asks for your name, an email (only used to log in; Immich sends no email) and a password (at least 8 characters, typed twice). That creates the Immich **administrator** and skips Immich's welcome screens: every setting stays under **Administration** in Immich.
-- **Immich already has an administrator:** it asks you to log in with it. Press Enter with no email to paste an API key instead (in Immich: **Account settings > API Keys > New API Key**, all permissions).
+- **Immich already has an administrator:** it asks you to log in with it, or choose **Paste an API key** instead (in Immich: **Account settings > API Keys > New API Key**, all permissions).
 
 It then creates its own API key and an album named after the tablet's name (e.g. **Photos for Nonna**): the slideshow shows only the photos in that album. Redo it with `./INSTALL.sh step photos`.
 
@@ -116,6 +127,7 @@ Then go on to [tablet setup](02-tablet-setup.md). The family guide is [here](03-
 | `./INSTALL.sh status` | Container list, health checks and the setup checklist (✔ / ✘ per step, and why) |
 | `./INSTALL.sh step family` | Add a family member (accounts, album, message to send them) |
 | `./INSTALL.sh step NAME` | Redo one setup step (basics, access, features, services, proxy, homeassistant, photos, family): safe to repeat |
+| `./INSTALL.sh gui` (`--local`) | Open the setup page (the same steps in a browser), until you press Finish |
 | `./INSTALL.sh links` | Print the links again |
 | `./INSTALL.sh update` | Apply a NonnaHub update (after `git pull`) and restart |
 | `./INSTALL.sh logs [service]` | Live logs (e.g. `logs homeassistant`) |

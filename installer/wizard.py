@@ -22,6 +22,7 @@ Commands:
                        Python, since steps talk to Docker (see installer/steps.py).
   status [--json]      Checklist of the setup steps (done / to do, and why).
   install              The whole installation: the questions, then every step in order.
+  gui [--local]        The setup page: the same steps in a browser (installer/setup_web.py).
   immich-album         Find or create the "Photos for <SENIOR_NAME>" album with IMMICH_API_KEY and save its
                        ID as IMMICH_ALBUM_ID (the only album the slideshow shows). Never
                        fails the install: problems are printed as warnings.
@@ -110,6 +111,7 @@ TEXTS = {
         "host_caddy_perm": "INSTALL.sh copies the generated file there (Caddy cannot read your home folder) and reloads Caddy.",
         "firewall": "Open these ports in your firewall / router: {ports}",
         "invalid": "Invalid value, please try again.",
+        "required": "Required.",
         "miss_lang": "no language chosen",
         "miss_tz": "no valid time zone",
         "miss_access": "the connection mode is not set up",
@@ -155,6 +157,7 @@ TEXTS = {
         "host_caddy_perm": "INSTALL.sh y copie le fichier généré (Caddy ne peut pas lire votre dossier personnel) et recharge Caddy.",
         "firewall": "Ouvrez ces ports dans votre pare-feu / box : {ports}",
         "invalid": "Valeur invalide, réessayez.",
+        "required": "Requis.",
         "miss_lang": "aucune langue choisie",
         "miss_tz": "pas de fuseau horaire valide",
         "miss_access": "le mode de connexion n'est pas configuré",
@@ -221,9 +224,32 @@ def upgrade_env(v):
 
 
 # --------------------------------------------------------------------------- prompts
+# Everything the setup says or asks goes through say() and ask*(). In the terminal they print and
+# read stdin; the web setup page (installer/setup_web.py) sets UI to send them to the browser.
+UI = None
+
+
+def say(text=""):
+    if UI:
+        UI.say(text)
+    else:
+        print(text, flush=True)
 
 
 def ask(label, default="", validate=None):
+    return UI.ask(label, default, validate) if UI else term_ask(label, default, validate)
+
+
+def ask_yes(label, default=True):
+    return UI.ask_yes(label, default) if UI else term_ask_yes(label, default)
+
+
+def ask_choice(title, options, default):
+    """1-based number of the chosen option."""
+    return UI.choose(title, options, default) if UI else term_choice(title, options, default)
+
+
+def term_ask(label, default="", validate=None):
     while True:
         suffix = f" [{default}]" if default else ""
         try:
@@ -236,18 +262,18 @@ def ask(label, default="", validate=None):
         print("  " + T["invalid"])
 
 
-def ask_yes(label, default=True):
+def term_ask_yes(label, default=True):
     yes = T["yes"]
     default_txt = yes if default else "n"
-    value = ask(label, default_txt, lambda v: v.lower()[:1] in ("y", "o", "n"))
+    value = term_ask(label, default_txt, lambda v: v.lower()[:1] in ("y", "o", "n"))
     return value.lower()[:1] in ("y", "o")
 
 
-def ask_choice(title, options, default):
+def term_choice(title, options, default):
     print(f"\n{title}")
     for i, text in enumerate(options, 1):
         print(f"  {i}) {text}")
-    value = ask(T["choice"], str(default), lambda v: v.isdigit() and 1 <= int(v) <= len(options))
+    value = term_ask(T["choice"], str(default), lambda v: v.isdigit() and 1 <= int(v) <= len(options))
     return int(value)
 
 
@@ -280,19 +306,17 @@ def resolve(host):
         return ""
 
 
-def check_domain(domain):
-    """Look the domain up so typos show at once. Returns False when it should be typed again."""
+def dns_state(domain):
+    """("ok" | "none" | "other", the address found). "other": it points to an address that isn't
+    this server's (checked only where the server knows its public address)."""
     ip = resolve(domain)
     if not ip:
-        print("  ! " + T["dns_none"].format(d=domain))
-        return ask_yes(T["dns_keep"], False)
+        return "none", ""
     # In a container, or behind a home router, the local address says nothing about the public one.
     here = "" if IN_CONTAINER else local_ip()
     if here and ip != here and not ipaddress.ip_address(here).is_private:
-        print("  ! " + T["dns_other"].format(d=domain, ip=ip, here=here))
-        return ask_yes(T["dns_keep"], False)
-    print("  ✔ " + T["dns_ok"].format(d=domain, ip=ip))
-    return True
+        return "other", ip
+    return "ok", ip
 
 
 def local_ip():
@@ -413,7 +437,25 @@ def render_caddyfile(v, urls):
                 "\t@adminsignup path_regexp (?i)^/+api/+auth/+admin-sign-up",
                 '\trespond @adminsignup "Forbidden" 403',
             ]
-        out.append(f"\treverse_proxy {ups[name]}")
+        if name == "hub" and v["NONNA_MODE"] == "public":
+            # The setup page (installer/setup_web.py), only while setup runs. Its URL holds a
+            # one-time key; when it isn't running, Caddy can't connect and answers 404.
+            setup = (f"127.0.0.1:{v.get('SETUP_PORT') or 8199}" if v["PROXY_MODE"] == "host"
+                     else f"host.docker.internal:{v.get('SETUP_PORT') or 8199}")
+            out += [
+                "\thandle /setup/* {",
+                f"\t\treverse_proxy {setup}",
+                "\t}",
+                "\thandle_errors 502 {",
+                "\t\t@setup path /setup/*",
+                '\t\trespond @setup "Not found" 404',
+                "\t}",
+                "\thandle {",
+                f"\t\treverse_proxy {ups[name]}",
+                "\t}",
+            ]
+        else:
+            out.append(f"\treverse_proxy {ups[name]}")
         out += ["}", ""]
     EDGE_CADDYFILE.parent.mkdir(parents=True, exist_ok=True)
     EDGE_CADDYFILE.write_text("\n".join(out), encoding="utf-8")
@@ -558,63 +600,6 @@ def use_language(v):
 MODES = ["public", "tailscale", "lan"]
 
 
-# The questions, in three groups (installer/steps.py: basics, access, features). -------------
-def ask_basics(v):
-    lang = ask("Language / Langue (fr/en)", v.get("NONNA_LANG") or "fr", lambda x: x in TEXTS)
-    v["NONNA_LANG"] = lang
-    use_language(v)
-    print("\n" + T["welcome"] + "\n")
-    v["SENIOR_NAME"] = ask(T["name"], v.get("SENIOR_NAME", ""), is_safe_text)
-    v["TZ"] = ask(T["tz"], v.get("TZ") or default_timezone(), is_timezone)
-
-
-def ask_access(v):
-    tailscale_label = T["mode_tailscale"] + ("" if HOST_OS == "linux" else " " + T["mode_tailscale_linux"])
-    current = MODES.index(v["NONNA_MODE"]) + 1 if v.get("NONNA_MODE") in MODES else 1
-    while True:
-        choice = ask_choice(T["mode_title"], [T["mode_public"], tailscale_label, T["mode_lan"]], current)
-        if choice == 2 and HOST_OS != "linux":
-            print("  " + T["mode_tailscale_linux"])
-            continue
-        break
-    mode = MODES[choice - 1]
-    v["NONNA_MODE"] = mode
-
-    if mode == "public":
-        domain = v.get("BASE_DOMAIN", "")
-        while True:
-            domain = ask(T["domain"], domain, is_domain).lower()
-            if check_domain(domain):
-                break
-            domain = ""  # don't offer the rejected value as the default
-        v["BASE_DOMAIN"] = domain
-        v["PROXY_MODE"] = "host" if ask_yes(T["proxy"], v.get("PROXY_MODE") == "host") else "bundled"
-        here = "" if IN_CONTAINER else local_ip()
-        if here and ipaddress.ip_address(here).is_private:
-            here = ""
-        guess = v.get("JVB_ADVERTISE_IPS") or here or resolve(v["BASE_DOMAIN"])
-        v["JVB_ADVERTISE_IPS"] = ask(T["public_ip"], guess, is_ip)
-    elif mode == "tailscale":
-        v["PROXY_MODE"] = "bundled"
-        v["TAILSCALE_HOST"] = ask(T["ts_host"], v.get("TAILSCALE_HOST", ""), is_ts_host).lower()
-        guess = v.get("JVB_ADVERTISE_IPS") or resolve(v["TAILSCALE_HOST"])
-        v["JVB_ADVERTISE_IPS"] = ask(T["ts_ip"], guess, is_ip)
-    else:
-        v["PROXY_MODE"] = "bundled"
-        v["LAN_IP"] = ask(T["lan_ip"], v.get("LAN_IP") or local_ip(), is_ip)
-        v["JVB_ADVERTISE_IPS"] = v["LAN_IP"]
-
-
-def ask_features(v):
-    v["ENABLE_PHOTOS"] = "1" if ask_yes(T["photos"], v.get("ENABLE_PHOTOS", "1") == "1") else "0"
-    if v.get("NONNA_MODE") == "lan":
-        print("  " + T["lan_no_meet"])
-        v["ENABLE_MEET"] = "0"
-    else:
-        v["ENABLE_MEET"] = "1" if ask_yes(T["meet"], v.get("ENABLE_MEET", "1") == "1") else "0"
-    v["DATA_DIR"] = ask(T["data_dir"], v.get("DATA_DIR") or "../data")
-
-
 # What is missing in each group (read only, for the steps' check()). ---------------------------
 def is_timezone(x):
     return bool(re.match(r"^[A-Za-z_+\-/0-9]+$", x))
@@ -714,9 +699,9 @@ def save(v):
 
 
 def port_checks(v):
-    print()
+    say()
     if IN_CONTAINER:
-        print("  " + T["port_skip"])
+        say("  " + T["port_skip"])
         return
     profiles = v.get("COMPOSE_PROFILES", "").split(",")
     checks = [("HUB_PORT", "hub"), ("HA_PORT", "Home Assistant")]
@@ -729,21 +714,25 @@ def port_checks(v):
     for key, what in checks:
         port = v[key] if key else what
         if port_in_use(port):
-            print("  ! " + T["port_busy"].format(port=port, what=what, key=key or "PROXY_MODE"))
+            say("  ! " + T["port_busy"].format(port=port, what=what, key=key or "PROXY_MODE"))
 
 
 def configure():
-    """All the questions (the basics, access and features steps), then the files."""
+    """All the questions (the forms of the basics, access and features steps), then the files."""
+    import forms
+    import steps
     v = load_values()
-    ask_basics(v)
-    ask_access(v)
-    ask_features(v)
+    ui = steps.TerminalUI()
+    for name in ("basics", "access", "features"):
+        step = steps.BY_NAME[name]
+        step.store(v, forms.fill_terminal(step, v, ui))
+        use_language(v)
     derive(v)
     port_checks(v)
     written = save(v)
-    print("\n" + T["written"])
+    say("\n" + T["written"])
     for p in written:
-        print("  - " + str(p.relative_to(ROOT) if p.is_relative_to(ROOT) else p))
+        say("  - " + str(p.relative_to(ROOT) if p.is_relative_to(ROOT) else p))
     summary(v)
 
 
@@ -752,25 +741,25 @@ def summary(v=None):
     v = v or read_env(ENV_FILE)
     T = TEXTS.get(v.get("NONNA_LANG", "en"), TEXTS["en"])
     urls = build_urls(v)
-    print(f"\n=== {T['links']} ===")
-    print(f"  {T['tablet_link']}:\n    {urls['hub']}/?key={v['TABLET_KEY']}")
-    print(f"  {T['care_link']}:\n    {urls['care']}")
+    say(f"\n=== {T['links']} ===")
+    say(f"  {T['tablet_link']}:\n    {urls['hub']}/?key={v['TABLET_KEY']}")
+    say(f"  {T['care_link']}:\n    {urls['care']}")
     if "photos" in urls:
-        print(f"  {T['photos_link']}:\n    {urls['photos']}")
+        say(f"  {T['photos_link']}:\n    {urls['photos']}")
     if "meet" in urls:
-        print(f"  {T['meet_link']}:\n    {urls['meet']}/{v['JITSI_ROOM']}")
+        say(f"  {T['meet_link']}:\n    {urls['meet']}/{v['JITSI_ROOM']}")
 
     if v["NONNA_MODE"] == "public":
         names = [u.replace("https://", "") for u in urls.values()]
-        print("\n" + T["dns_needed"].format(base=v["BASE_DOMAIN"]))
+        say("\n" + T["dns_needed"].format(base=v["BASE_DOMAIN"]))
         for n in names:
             ip, want = resolve(n), v.get("JVB_ADVERTISE_IPS", "")
             mark = "✘ " + T["dns_missing"] if not ip else ("✔ " if ip == want or not want else "! ") + ip
-            print(f"    {n}  ({mark})")
+            say(f"    {n}  ({mark})")
     if v["PROXY_MODE"] == "host":
-        print("\n" + T["host_caddy"])
-        print(f"    import {HOST_CADDY_COPY}")
-        print("  " + T["host_caddy_perm"])
+        say("\n" + T["host_caddy"])
+        say(f"    import {HOST_CADDY_COPY}")
+        say("  " + T["host_caddy_perm"])
 
     ports = []
     if v["NONNA_MODE"] == "public":
@@ -778,8 +767,8 @@ def summary(v=None):
     if v.get("ENABLE_MEET") == "1" and v["NONNA_MODE"] != "tailscale":
         ports.append(f"{v.get('JVB_PORT') or 10000}/udp")
     if ports:
-        print("\n" + T["firewall"].format(ports=", ".join(ports)))
-    print()
+        say("\n" + T["firewall"].format(ports=", ".join(ports)))
+    say()
 
 
 def cmd_set(key, value=None):
@@ -832,17 +821,17 @@ def immich_album():
     except urllib.error.HTTPError as e:
         hint = " Check the API key and that it has the album.read and album.create permissions." \
             if e.code in (401, 403) else ""
-        print(f"  ! Immich answered {e.code} while setting up the '{name}' album.{hint}"
+        say(f"  ! Immich answered {e.code} while setting up the '{name}' album.{hint}"
               " The slideshow shows the whole library until this works"
               " (retry with: INSTALL immich-key).")
         return
     except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
-        print(f"  ! Could not reach Immich at {base} ({e}). The slideshow shows the whole library"
+        say(f"  ! Could not reach Immich at {base} ({e}). The slideshow shows the whole library"
               " until this works (retry with: INSTALL immich-key).")
         return
     v["IMMICH_ALBUM_ID"] = album_id
     write_env(v)
-    print(f"  ✔ {verb} the Immich album '{name}': the slideshow shows only its photos."
+    say(f"  ✔ {verb} the Immich album '{name}': the slideshow shows only its photos."
           " The family step shares it with each family member.")
 
 
@@ -872,6 +861,9 @@ def main(argv):
     elif cmd == "install":
         import steps
         return steps.cmd_install()
+    elif cmd == "gui":
+        import setup_web
+        return setup_web.main(argv[2:])
     elif cmd == "set" and len(argv) in (3, 4):
         cmd_set(argv[2], argv[3] if len(argv) == 4 else None)
     elif cmd == "url" and len(argv) == 3:

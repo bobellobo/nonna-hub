@@ -71,19 +71,30 @@ Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs p
 >
 > **Sans Python 3.9+** (`sudo apt install python3` sur Debian/Ubuntu/Raspberry Pi OS), les questions tournent dans un petit conteneur et quelques étapes vous demandent d'agir à la main : elles sont signalées plus bas.
 
-> **Bientôt : la configuration dans le navigateur, sans SSH.** L'installateur posera bientôt ici seulement les premières questions (langue, mode de connexion, domaine), puis donnera un lien pour terminer tout le reste dans votre navigateur, depuis un ordinateur ou un téléphone :
-> - **mode domaine :** `https://<votre domaine>/setup/…`, via le HTTPS de NonnaHub ;
-> - **modes Wi-Fi maison et Tailscale :** l'adresse du serveur sur votre réseau.
->
-> Le lien ne fonctionne que pendant la configuration. En attendant, terminez dans le terminal comme ci-dessous.
+### Terminer dans le navigateur (conseillé)
 
-## 4. Les comptes (5 minutes, dans le terminal)
+Après les questions, l'installateur demande **« Continuer dans votre navigateur ? »**. Répondez oui (le choix par défaut) : il affiche un lien vers la **page d'installation**, à ouvrir depuis un ordinateur ou un téléphone :
+
+| Mode | Lien | Remarques |
+|---|---|---|
+| Domaine | `https://<votre domaine>/setup/<clé>/` | Via le HTTPS de NonnaHub. Avec votre propre Caddy, l'installateur lui donne d'abord la nouvelle config (il demande votre mot de passe via `sudo` ici, dans le terminal). |
+| Wi-Fi maison | `http://<IP du serveur>:8199/setup/<clé>/` | Le téléphone ou l'ordinateur doit être sur le même Wi-Fi. Sous Windows, autorisez Python quand le pare-feu le demande (réseaux privés). |
+| Tailscale | `http://<IP Tailscale du serveur>:8199/setup/<clé>/` | Depuis n'importe quel appareil de votre tailnet. |
+
+La page ressemble à une petite application : les **étapes à gauche** (sur un téléphone : en haut), chacune marquée ✔ une fois faite ou ! s'il manque quelque chose, et l'**étape choisie à droite**, avec toutes ses questions à la fois. Les choix sont des boutons ou des listes déroulantes, et chaque réponse est **vérifiée pendant la saisie** : un ✔ vert si elle convient, un ! orange avec une explication (ex. un domaine qui ne pointe pas encore vers ce serveur), ou un ✕ rouge à corriger. Le bouton en bas (**Enregistrer**, **Télécharger et démarrer**, **Créer le compte**…) applique l'étape ; ce que fait l'installateur s'affiche en dessous, et **Étape suivante** vous emmène plus loin. Faites-les de haut en bas : Services (télécharge tout, quelques minutes la première fois), Liens, puis les comptes ci-dessous. Les messages pour la famille ont un bouton **Copier**.
+
+- **Le lien est privé :** sa clé aléatoire est la seule protection, et elle change à chaque lancement de la page. Ne le partagez pas.
+- **Il ne fonctionne que pendant l'installation.** La page s'arrête quand vous appuyez sur **Terminer et fermer cette page** (qui affiche vos liens), après 30 minutes sans visite, ou avec Ctrl-C dans le terminal. Rouvrez-la quand vous voulez avec `./INSTALL.sh gui` (Windows : `INSTALL.bat gui`).
+- **Le lien ne s'ouvre pas ?** En mode domaine, l'installateur essaie lui-même le lien et le signale en cas d'échec (le plus souvent : Caddy n'a pas encore la nouvelle config : lancez `./INSTALL.sh step proxy`). Dans tous les modes, `./INSTALL.sh gui --local` n'écoute que sur le serveur ; ouvrez-la par un tunnel SSH (`ssh -L 8199:127.0.0.1:8199 vous@votre-serveur`, puis le lien `http://127.0.0.1:8199/…` affiché).
+- Vous préférez le terminal ? Répondez **n** et l'installateur continue là, comme décrit ci-dessous.
+
+## 4. Les comptes (5 minutes, sur la page ou dans le terminal)
 
 **Home Assistant** (lien « Famille / aidants ») :
 
-L'installateur fait cette partie dans le terminal, **sans ouvrir Home Assistant et sans tunnel SSH** :
+L'installateur fait cette partie sur la page d'installation (étape **Home Assistant**) ou dans le terminal, **sans ouvrir Home Assistant et sans tunnel SSH** :
 - **Première installation :** il demande **votre** nom, un nom d'utilisateur et un mot de passe (8 caractères minimum, saisi deux fois et non affiché). Cela crée le **compte propriétaire** Home Assistant, avec lequel vous gérerez NonnaHub (les membres de la famille auront leur propre compte ensuite). Il termine aussi les écrans d'accueil de Home Assistant (fuseau horaire et langue repris de l'assistant).
-- **Home Assistant a déjà un propriétaire** (réinstallation, ou jeton supprimé) : il vous demande de vous connecter avec ce compte administrateur, avec le code à deux facteurs si vous l'avez activé. Appuyez sur Entrée sans nom d'utilisateur pour coller plutôt un jeton longue durée (dans Home Assistant : votre nom > **Sécurité** > **Jetons d'accès longue durée**).
+- **Home Assistant a déjà un propriétaire** (réinstallation, ou jeton supprimé) : il vous demande de vous connecter avec ce compte administrateur, avec le code à deux facteurs si vous l'avez activé (sinon, laissez-le vide). Ou choisissez **Coller un jeton longue durée** (dans Home Assistant : votre nom > **Sécurité** > **Jetons d'accès longue durée**).
 
 Il crée ensuite son propre jeton, autorise Home Assistant derrière le proxy de NonnaHub (Home Assistant redémarre, environ une minute), vérifie le lien aidants et confirme le réglage, puis fait du tableau de bord **NonnaHub** la page d'accueil de tous. Tant que ce n'est pas fait, le lien aidants répond « 400: Bad Request ». Votre mot de passe n'est enregistré nulle part, seulement le jeton, dans `docker/.env`.
 
@@ -93,7 +104,7 @@ Refaites-la quand vous voulez avec `./INSTALL.sh step homeassistant` ; elle ne f
 
 **Immich** (lien « Photos de famille »), de la même façon, **sans ouvrir Immich** :
 - **Première installation :** il demande votre nom, un e-mail (seulement pour se connecter ; Immich n'envoie aucun e-mail) et un mot de passe (8 caractères minimum, saisi deux fois). Cela crée l'**administrateur** Immich et passe les écrans d'accueil d'Immich : tous les réglages restent dans **Administration** dans Immich.
-- **Immich a déjà un administrateur :** il vous demande de vous connecter avec. Appuyez sur Entrée sans e-mail pour coller plutôt une clé API (dans Immich : **Paramètres du compte > Clés API > Nouvelle clé API**, toutes les permissions).
+- **Immich a déjà un administrateur :** il vous demande de vous connecter avec, ou choisissez **Coller une clé API** (dans Immich : **Paramètres du compte > Clés API > Nouvelle clé API**, toutes les permissions).
 
 Il crée ensuite sa propre clé API et un album au nom de la personne (ex. **Photos pour Nonna**) : le diaporama n'affiche que les photos de cet album. Refaites-la avec `./INSTALL.sh step photos`.
 
@@ -116,6 +127,7 @@ Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md
 | `./INSTALL.sh status` | Liste des conteneurs, vérifications et liste des étapes d'installation (✔ / ✘ par étape, et pourquoi) |
 | `./INSTALL.sh step family` | Ajouter un membre de la famille (comptes, album, message à lui envoyer) |
 | `./INSTALL.sh step NOM` | Refaire une étape (basics, access, features, services, proxy, homeassistant, photos, family) : sans risque |
+| `./INSTALL.sh gui` (`--local`) | Ouvrir la page d'installation (les mêmes étapes dans un navigateur), jusqu'à « Terminer » |
 | `./INSTALL.sh links` | Réaffiche les liens |
 | `./INSTALL.sh update` | Applique une mise à jour de NonnaHub (après `git pull`) et redémarre |
 | `./INSTALL.sh logs [service]` | Journaux en direct (ex. `logs homeassistant`) |

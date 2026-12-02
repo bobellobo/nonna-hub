@@ -25,7 +25,7 @@ cd nonna-hub
 ./INSTALL.sh          # Windows: double-click INSTALL.bat
 ```
 
-The wizard asks a few plain questions and does the rest. It also offers three ways to connect:
+The wizard asks a few plain questions, then lets you finish on a **setup page** in your browser (from a phone or a computer) or in the terminal. It offers three ways to connect:
 
 | Mode | For whom | Video calls |
 |---|---|---|

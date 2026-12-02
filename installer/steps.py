@@ -9,6 +9,7 @@ planned web page can drive the same steps.
 """
 
 import getpass
+import ipaddress
 import json
 import os
 import re
@@ -18,11 +19,14 @@ import sys
 import socket
 import ssl
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from http.client import HTTPConnection, HTTPSConnection
 
+import forms
 import wizard
+from forms import Field, Form
 
 TEXTS = {
     "en": {
@@ -44,8 +48,8 @@ TEXTS = {
         "ha_login_password": "Password (not shown)",
         "ha_password_short": "At least 8 characters, please.",
         "ha_password_mismatch": "The two passwords differ, try again.",
-        "ha_login_intro": "Log in with your Home Assistant administrator account: the installer creates its\n"
-                          "  token itself. Press Enter with no username to paste a token instead.",
+        "ha_login_intro": "Home Assistant already has an owner. Log in with an administrator account (the installer\n"
+                          "  then creates its own token), or paste a long-lived token.",
         "ha_login_bad": "Wrong username or password.",
         "ha_mfa": "Two-factor code from your authenticator app",
         "ha_not_admin_login": "This account is not an administrator. Log in with the owner account.",
@@ -68,8 +72,8 @@ TEXTS = {
                           "  family members, who get their own accounts later.",
         "ph_email": "Email (used to log in to Immich; no email is sent)",
         "ph_email_login": "Immich administrator email",
-        "ph_login_intro": "Log in with your Immich administrator account: the installer creates its API key\n"
-                          "  itself. Press Enter with no email to paste an API key instead.",
+        "ph_login_intro": "Immich already has an administrator. Log in with it (the installer then creates its own\n"
+                          "  API key), or paste an API key.",
         "ph_login_bad": "Wrong email or password.",
         "ph_paste_intro": "In Immich: Account settings > API Keys > New API Key (all permissions). Paste it\n"
                           "  here (Enter to skip).",
@@ -119,6 +123,10 @@ TEXTS = {
         "px_title": "Links (Caddy serves them over HTTPS)",
         "apply_hint": "Saved. Apply it with: ./INSTALL.sh step services",
         "apply_hint_access": "Saved. Apply it with: ./INSTALL.sh step services, then ./INSTALL.sh step proxy",
+        "apply_hint_web": "Saved. Apply it: do the Services step below.",
+        "gui_offer": "Continue in your browser? (recommended: from a phone or a computer, with buttons for each step; 'n' continues here)",
+        "apply_hint_access_web": "Saved. Apply it: do the Services step, then the Links step, below.",
+        "px_sudo_web": "Giving the new config to your Caddy needs the server's password, which this page can't ask for. In the server's terminal, run: ./INSTALL.sh step proxy. Then press 'Check again' here.",
         "sv_pull": "Downloading images (the first time can take several minutes)",
         "sv_up": "Starting NonnaHub",
         "sv_port": "A port is already used by another program. Change the matching *_PORT in docker/.env, or stop the other program, then retry.",
@@ -146,6 +154,52 @@ TEXTS = {
         "later": "Run ./INSTALL.sh again when ready.",
         "all_done": "Done. Next: set up the tablet (docs/*/02-*). Add family members later with: ./INSTALL.sh step family",
         "step_done": "Step done.",
+        # forms (terminal and setup page)
+        "run": "Run",
+        "run_again": "Run again",
+        "save": "Save",
+        "saved": "Saved.",
+        "form_changed": "The situation changed meanwhile: check the questions again.",
+        "tz_unknown": "Unknown time zone: check the spelling (e.g. Europe/Paris).",
+        "ba_intro": "The tablet's language, the name it greets, and the time zone used for the clock and alerts.",
+        "ba_name_help": "Shown on the tablet's home screen. Leave empty for no name.",
+        "ac_intro": "How the family's phones and the tablet reach this server.",
+        "ac_domain_help": "Create DNS records for it and for its care., photos., slideshow. and meet. sub-domains (or one wildcard), pointing to this server.",
+        "ac_proxy_help": "Yes if this server already runs Caddy for other websites: NonnaHub then adds its sites to it.",
+        "ac_lan_help": "Give this server a fixed address in your router, so the links keep working.",
+        "fe_intro": "What the tablet offers, and where NonnaHub keeps its data.",
+        "fe_photos_help": "The family adds photos with the Immich app; the tablet shows them as a slideshow.",
+        "fe_meet_help": "Jitsi video calls between the family and the tablet.",
+        "fe_data_help": "Photos, Home Assistant settings and history. Back this folder up.",
+        "sv_intro": "Downloads NonnaHub's programs (a few minutes the first time), starts them, and checks that each one answers.",
+        "sv_run": "Download and start",
+        "px_intro": "Starts the bundled Caddy, which serves every link (over HTTPS with a domain or Tailscale), then checks each link.",
+        "px_intro_host": "Gives NonnaHub's config to the Caddy already running on this server and reloads it, then checks each link.",
+        "px_run": "Set up the links",
+        "px_import_web": "Then run this step again.",
+        "ha_down_form": "Home Assistant is not answering yet. Do the Services step first; the button below waits up to 2 minutes for it.",
+        "ha_create": "Create the account",
+        "ha_method": "How to connect the installer to Home Assistant",
+        "ha_method_login": "Log in with the administrator account",
+        "ha_method_token": "Paste a long-lived token",
+        "ha_username_login": "Administrator username",
+        "ha_mfa_optional": "Two-factor code (only if you turned it on)",
+        "ha_mfa_needed": "This account uses two-factor authentication: type the code from your app.",
+        "ha_mfa_bad": "Wrong two-factor code.",
+        "ha_paste_help": "In Home Assistant: your name (bottom-left) > Security > Long-lived access tokens > Create token.",
+        "ha_login_submit": "Connect",
+        "ha_all_set": "The owner account and the installer's token are in place. Run again to re-apply the proxy setting and the NonnaHub dashboard.",
+        "ph_down_form": "Immich is not answering yet (it can take a few minutes after the Services step). The button below waits up to 4 minutes for it.",
+        "ph_create": "Create the administrator",
+        "ph_method": "How to connect the installer to Immich",
+        "ph_method_login": "Log in with the administrator account",
+        "ph_method_key": "Paste an API key",
+        "ph_paste_help": "In Immich: Account settings > API Keys > New API Key (all permissions).",
+        "ph_login_submit": "Connect",
+        "ph_all_set": "The administrator and the installer's API key are in place. Run again to check the tablet album.",
+        "fa_password_web": "Initial password (at least 8 characters)",
+        "fa_password_help": "Easy to read aloud. They can change it in each app.",
+        "fa_add_submit": "Add this person",
         "done": "done",
         "todo": "to do",
         "status_title": "NonnaHub setup",
@@ -170,8 +224,8 @@ TEXTS = {
         "ha_login_password": "Mot de passe (non affiché)",
         "ha_password_short": "8 caractères minimum, s'il vous plaît.",
         "ha_password_mismatch": "Les deux mots de passe diffèrent, réessayez.",
-        "ha_login_intro": "Connectez-vous avec votre compte administrateur Home Assistant : l'installateur crée\n"
-                          "  son jeton lui-même. Entrée sans nom d'utilisateur pour coller un jeton à la place.",
+        "ha_login_intro": "Home Assistant a déjà un propriétaire. Connectez-vous avec un compte administrateur\n"
+                          "  (l'installateur crée alors son propre jeton), ou collez un jeton longue durée.",
         "ha_login_bad": "Nom d'utilisateur ou mot de passe incorrect.",
         "ha_mfa": "Code à deux facteurs de votre application d'authentification",
         "ha_not_admin_login": "Ce compte n'est pas administrateur. Connectez-vous avec le compte propriétaire.",
@@ -194,8 +248,8 @@ TEXTS = {
                           "  famille, dont chaque membre aura son propre compte ensuite.",
         "ph_email": "E-mail (pour se connecter à Immich ; aucun e-mail n'est envoyé)",
         "ph_email_login": "E-mail de l'administrateur Immich",
-        "ph_login_intro": "Connectez-vous avec votre compte administrateur Immich : l'installateur crée sa clé\n"
-                          "  API lui-même. Entrée sans e-mail pour coller une clé API à la place.",
+        "ph_login_intro": "Immich a déjà un administrateur. Connectez-vous avec lui (l'installateur crée alors sa\n"
+                          "  propre clé API), ou collez une clé API.",
         "ph_login_bad": "E-mail ou mot de passe incorrect.",
         "ph_paste_intro": "Dans Immich : Paramètres du compte > Clés API > Nouvelle clé API (toutes les\n"
                           "  permissions). Collez-la ici (Entrée pour passer).",
@@ -245,6 +299,10 @@ TEXTS = {
         "px_title": "Liens (Caddy les sert en HTTPS)",
         "apply_hint": "Enregistré. Appliquez avec : ./INSTALL.sh step services",
         "apply_hint_access": "Enregistré. Appliquez avec : ./INSTALL.sh step services, puis ./INSTALL.sh step proxy",
+        "apply_hint_web": "Enregistré. Appliquez : faites l'étape Services ci-dessous.",
+        "gui_offer": "Continuer dans votre navigateur ? (conseillé : depuis un téléphone ou un ordinateur, avec un bouton par étape ; « n » continue ici)",
+        "apply_hint_access_web": "Enregistré. Appliquez : faites l'étape Services, puis l'étape Liens, ci-dessous.",
+        "px_sudo_web": "Donner la nouvelle config à votre Caddy demande le mot de passe du serveur, que cette page ne peut pas demander. Dans le terminal du serveur, lancez : ./INSTALL.sh step proxy. Puis appuyez ici sur « Vérifier à nouveau ».",
         "sv_pull": "Téléchargement des images (la première fois peut prendre plusieurs minutes)",
         "sv_up": "Démarrage de NonnaHub",
         "sv_port": "Un port est déjà utilisé par un autre programme. Changez le *_PORT correspondant dans docker/.env, ou arrêtez l'autre programme, puis réessayez.",
@@ -272,6 +330,51 @@ TEXTS = {
         "later": "Relancez ./INSTALL.sh quand vous serez prêt.",
         "all_done": "Terminé. Ensuite : installez la tablette (docs/*/02-*). Ajoutez la famille plus tard avec : ./INSTALL.sh step family",
         "step_done": "Étape terminée.",
+        "run": "Lancer",
+        "run_again": "Relancer",
+        "save": "Enregistrer",
+        "saved": "Enregistré.",
+        "form_changed": "La situation a changé entre-temps : vérifiez à nouveau les questions.",
+        "tz_unknown": "Fuseau horaire inconnu : vérifiez l'orthographe (ex. Europe/Paris).",
+        "ba_intro": "La langue de la tablette, le prénom qu'elle accueille, et le fuseau horaire de l'horloge et des alertes.",
+        "ba_name_help": "Affiché sur l'écran d'accueil de la tablette. Laissez vide pour ne pas afficher de prénom.",
+        "ac_intro": "Comment les téléphones de la famille et la tablette joignent ce serveur.",
+        "ac_domain_help": "Créez des enregistrements DNS pour ce domaine et ses sous-domaines care., photos., slideshow. et meet. (ou un joker), vers ce serveur.",
+        "ac_proxy_help": "Oui si ce serveur fait déjà tourner Caddy pour d'autres sites : NonnaHub y ajoute alors les siens.",
+        "ac_lan_help": "Donnez à ce serveur une adresse fixe dans votre box, pour que les liens continuent de fonctionner.",
+        "fe_intro": "Ce que propose la tablette, et où NonnaHub range ses données.",
+        "fe_photos_help": "La famille ajoute des photos avec l'appli Immich ; la tablette les montre en diaporama.",
+        "fe_meet_help": "Appels vidéo Jitsi entre la famille et la tablette.",
+        "fe_data_help": "Photos, réglages et historique de Home Assistant. Sauvegardez ce dossier.",
+        "sv_intro": "Télécharge les programmes de NonnaHub (quelques minutes la première fois), les démarre, et vérifie que chacun répond.",
+        "sv_run": "Télécharger et démarrer",
+        "px_intro": "Démarre le Caddy fourni, qui sert tous les liens (en HTTPS avec un domaine ou Tailscale), puis vérifie chaque lien.",
+        "px_intro_host": "Donne la config de NonnaHub au Caddy qui tourne déjà sur ce serveur et le recharge, puis vérifie chaque lien.",
+        "px_run": "Mettre en place les liens",
+        "px_import_web": "Puis relancez cette étape.",
+        "ha_down_form": "Home Assistant ne répond pas encore. Faites d'abord l'étape Services ; le bouton ci-dessous l'attend jusqu'à 2 minutes.",
+        "ha_create": "Créer le compte",
+        "ha_method": "Comment relier l'installateur à Home Assistant",
+        "ha_method_login": "Me connecter avec le compte administrateur",
+        "ha_method_token": "Coller un jeton longue durée",
+        "ha_username_login": "Nom d'utilisateur administrateur",
+        "ha_mfa_optional": "Code à deux facteurs (seulement si vous l'avez activé)",
+        "ha_mfa_needed": "Ce compte utilise la double authentification : tapez le code de votre appli.",
+        "ha_mfa_bad": "Code à deux facteurs incorrect.",
+        "ha_paste_help": "Dans Home Assistant : votre nom (en bas à gauche) > Sécurité > Jetons d'accès longue durée > Créer un jeton.",
+        "ha_login_submit": "Se connecter",
+        "ha_all_set": "Le compte propriétaire et le jeton de l'installateur sont en place. Relancez pour réappliquer le réglage du proxy et le tableau de bord NonnaHub.",
+        "ph_down_form": "Immich ne répond pas encore (cela peut prendre quelques minutes après l'étape Services). Le bouton ci-dessous l'attend jusqu'à 4 minutes.",
+        "ph_create": "Créer l'administrateur",
+        "ph_method": "Comment relier l'installateur à Immich",
+        "ph_method_login": "Me connecter avec le compte administrateur",
+        "ph_method_key": "Coller une clé API",
+        "ph_paste_help": "Dans Immich : Paramètres du compte > Clés API > Nouvelle clé API (toutes les permissions).",
+        "ph_login_submit": "Se connecter",
+        "ph_all_set": "L'administrateur et la clé API de l'installateur sont en place. Relancez pour vérifier l'album de la tablette.",
+        "fa_password_web": "Mot de passe initial (au moins 8 caractères)",
+        "fa_password_help": "Facile à lire à voix haute. Ils peuvent le changer dans chaque appli.",
+        "fa_add_submit": "Ajouter cette personne",
         "done": "fait",
         "todo": "à faire",
         "status_title": "Installation NonnaHub",
@@ -286,6 +389,23 @@ def texts(v):
 
 # --------------------------------------------------------------------------- terminal UI
 class TerminalUI:
+    web = False  # the setup page's WebUI (installer/setup_web.py) has web = True
+
+    def __init__(self):
+        self.errors = {}  # field -> message, from the last apply()
+
+    def field_error(self, name, text):
+        """An answer was refused while applying (e.g. a wrong password): the step asks again.
+        name "" = not about one field (nothing to ask again); "*" = the form changed."""
+        self.errors[name] = text
+        if text:
+            self.warn(text)
+
+    def message(self, title, text):
+        """A text to pass on (e.g. to a family member)."""
+        self.say("\n  " + title)
+        self.say("\n".join("  | " + line for line in text.splitlines()) + "\n")
+
     def say(self, text):
         print(text, flush=True)
 
@@ -296,16 +416,33 @@ class TerminalUI:
         print(f"  ! {text}", flush=True)
 
     def ask(self, label, default="", validate=None):
-        return wizard.ask(label, default, validate)
+        return wizard.term_ask(label, default, validate)
 
     def ask_yes(self, label, default=True):
-        return wizard.ask_yes(label, default)
+        return wizard.term_ask_yes(label, default)
+
+    def choose(self, title, options, default):
+        return wizard.term_choice(title, options, default)
 
     def secret(self, label):
         try:
             return getpass.getpass(f"? {label}: ").strip()
         except EOFError:
             return ""
+
+    def run(self, cmd, cwd=None):
+        """A long command whose output the user should see (e.g. image downloads)."""
+        return subprocess.run(cmd, cwd=cwd).returncode
+
+    def wait(self, label, ready, timeout):
+        """Calls ready() every 3 s until it is true or timeout seconds pass; returns the last result."""
+        end = time.time() + timeout
+        print(f"  \u2026 {label} ", end="", flush=True)
+        while not ready() and time.time() < end:
+            print(".", end="", flush=True)
+            time.sleep(3)
+        print("\r", end="")
+        return ready()
 
 
 # --------------------------------------------------------------------------- docker helpers
@@ -331,17 +468,19 @@ def ha_api(cmd, *args, env=None, capture=False):
     env = {k: val for k, val in (env or {}).items() if val is not None}
     names = [a for k in env for a in ("-e", k)]
     full_env = {**os.environ, **env}
-    p = subprocess.run(["docker", "exec", "-i", *names, HA_CONTAINER, "python3", "-", cmd, *args],
-                       input=HA_API.read_bytes(), env=full_env,
-                       stdout=subprocess.PIPE if capture else None)
+    # Its output is shown as it comes (some commands wait for Home Assistant to restart).
+    p = subprocess.Popen(["docker", "exec", "-i", *names, HA_CONTAINER, "python3", "-", cmd, *args],
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=full_env)
+    p.stdin.write(HA_API.read_bytes())
+    p.stdin.close()
     res = None
-    if capture:
-        for line in p.stdout.decode("utf-8", "replace").splitlines():
-            if line.startswith("@@result "):
-                res = json.loads(line[len("@@result "):])
-            else:
-                print(line)
-    return p.returncode, res
+    for raw in p.stdout:
+        line = raw.decode("utf-8", "replace").rstrip("\r\n")
+        if line.startswith("@@result "):
+            res = json.loads(line[len("@@result "):])
+        else:
+            wizard.say(line)
+    return p.wait(), (res if capture else None)
 
 
 # --------------------------------------------------------------------------- steps
@@ -359,26 +498,92 @@ class Step:
         """(done, [reasons it is not done])"""
         raise NotImplementedError
 
-    def run(self, v, ui):
-        """Do whatever is missing; return True when the step is done."""
+    def form(self, v, values=None):
+        """The questions (installer/forms.py). No fields: the step is a single button."""
+        return Form(submit=texts(v)["run"])
+
+    def validate(self, v, values, name):
+        """Check one answer beyond its format: None, or (ok|warn|bad, message[, {field: value}])."""
+        return None
+
+    def apply(self, v, values, ui):
+        """Do whatever is missing with these answers; return True when the step is done.
+        Refused answers are reported with ui.field_error(name, message)."""
         raise NotImplementedError
+
+    def run(self, v, ui):
+        """Terminal: ask the visible fields one by one, then apply. Asked again (up to 3 times)
+        when an answer is refused while applying, e.g. a wrong password."""
+        values = {}
+        for _ in range(3):
+            form = self.form(v, values)
+            if form.fields:
+                if form.intro:
+                    ui.say("\n  " + form.intro)
+                values = forms.fill_terminal(self, v, ui, values)
+            ui.errors = {}
+            if self.apply(v, values, ui):
+                return True
+            if not any(ui.errors):  # a failure that asking again wouldn't fix
+                return False
+        return False
 
 
 # --------------------------------------------------------------------------- configuration steps
-# The questions themselves live in wizard.py (ask_basics / ask_access / ask_features), so
-# `wizard.py configure` still asks them all in one go, even in the container fallback.
+# `wizard.py configure` asks these three forms in a row (also in the container fallback).
+def slug(name):
+    """A username suggested from a name: "Élise Martin" -> "elise.martin"."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9._-]", "", plain.casefold().strip().replace(" ", "."))
+
+
+def is_username(x):
+    return bool(re.fullmatch(r"[a-z0-9._@-]+", x))
+
+
+def is_name(x):
+    return bool(x.strip()) and wizard.is_safe_text(x)
+
+
+def is_email(x):
+    return bool(EMAIL_RE.match(x.strip()))
+
+
+def lower(x):
+    return x.strip().lower()
+
+
+def casefold(x):
+    return x.strip().casefold()
+
+
+def timezones():
+    """Time zone names for the page's suggestions; empty where Python has no time zone data."""
+    try:
+        import zoneinfo
+        names = zoneinfo.available_timezones()
+    except Exception:
+        return []
+    skip = ("Etc/", "SystemV/", "posix/", "right/", "US/", "Canada/", "Mexico/", "Brazil/", "Chile/")
+    return sorted(n for n in names if "/" in n and not n.startswith(skip))
+
+
 class ConfigStep(Step):
-    ask = missing = None
+    missing = None
     hint = "apply_hint"
 
     def check(self, v):
         reasons = type(self).missing(v)
         return not reasons, reasons
 
-    def run(self, v, ui):
+    def store(self, v, values):
+        raise NotImplementedError
+
+    def apply(self, v, values, ui):
         v = wizard.load_values()
         wizard.use_language(v)
-        type(self).ask(v)
+        self.store(v, forms.normalized(self.form(v, values), values))
+        wizard.use_language(v)
         if self.name == "features":
             wizard.derive(v)
             wizard.port_checks(v)
@@ -387,36 +592,155 @@ class ConfigStep(Step):
         for r in reasons:
             ui.warn(r)
         if not reasons and container_running(HA_CONTAINER):
-            ui.say("  " + texts(v)[self.hint])
+            ui.say("  " + texts(v)[self.hint + ("_web" if ui.web else "")])
+        elif not reasons:
+            ui.ok(texts(v)["saved"])
         return not reasons
 
 
 class BasicsStep(ConfigStep):
     name = "basics"
-    ask = staticmethod(wizard.ask_basics)
     missing = staticmethod(wizard.basics_missing)
 
     def title(self, v):
         return texts(v)["ba_title"]
 
+    def form(self, v, values=None):
+        values = values or {}
+        lang = values.get("NONNA_LANG") or v.get("NONNA_LANG") or "fr"
+        wizard.use_language({"NONNA_LANG": lang})
+        T, t = wizard.T, texts({"NONNA_LANG": lang})
+        return Form([
+            Field("NONNA_LANG", "Language / Langue", "select", default=v.get("NONNA_LANG") or "fr",
+                  options=[("fr", "Français"), ("en", "English")], reload=True,
+                  term_label="Language / Langue (fr/en)", terminal="text"),
+            Field("welcome", "", "info", term_text="\n" + T["welcome"] + "\n", terminal="only"),
+            Field("SENIOR_NAME", T["name"], default=v.get("SENIOR_NAME", ""), valid=wizard.is_safe_text,
+                  optional=True, help=t["ba_name_help"]),
+            Field("TZ", T["tz"], default=v.get("TZ") or wizard.default_timezone(), valid=wizard.is_timezone,
+                  suggestions=timezones(), live=True),
+        ], intro=t["ba_intro"], submit=t["save"])
+
+    def validate(self, v, values, name):
+        if name == "TZ":
+            known = timezones()
+            if known and values["TZ"] not in known:
+                return "warn", texts(values)["tz_unknown"]
+            return "ok", ""
+        return None
+
+    def store(self, v, values):
+        v["NONNA_LANG"] = values["NONNA_LANG"]
+        v["SENIOR_NAME"] = values.get("SENIOR_NAME", "")
+        v["TZ"] = values["TZ"]
+
 
 class AccessStep(ConfigStep):
     name = "access"
-    ask = staticmethod(wizard.ask_access)
     missing = staticmethod(wizard.access_missing)
     hint = "apply_hint_access"
 
     def title(self, v):
         return texts(v)["ac_title"]
 
+    def form(self, v, values=None):
+        wizard.use_language(v)
+        T, t = wizard.T, texts(v)
+        linux = wizard.HOST_OS == "linux"
+        here = "" if wizard.IN_CONTAINER else wizard.local_ip()
+
+        def public_ip(vals):
+            guess = "" if here and ipaddress.ip_address(here).is_private else here
+            saved = v.get("JVB_ADVERTISE_IPS") if v.get("NONNA_MODE") == "public" else ""  # not a LAN address
+            return saved or guess or wizard.resolve(vals.get("BASE_DOMAIN", ""))
+
+        public, ts, lan = {"NONNA_MODE": ["public"]}, {"NONNA_MODE": ["tailscale"]}, {"NONNA_MODE": ["lan"]}
+        return Form([
+            Field("NONNA_MODE", T["mode_title"], "choice",
+                  default=v["NONNA_MODE"] if v.get("NONNA_MODE") in wizard.MODES else "public",
+                  options=[("public", T["mode_public"]),
+                           ("tailscale", T["mode_tailscale"] + ("" if linux else " " + T["mode_tailscale_linux"]),
+                            "" if linux else T["mode_tailscale_linux"]),
+                           ("lan", T["mode_lan"])]),
+            Field("BASE_DOMAIN", T["domain"], default=v.get("BASE_DOMAIN", ""), show_if=public,
+                  valid=wizard.is_domain, normalize=lower, live=True, term_check=True,
+                  confirm=T["dns_keep"], retry_default="", help=t["ac_domain_help"]),
+            Field("PROXY", T["proxy"], "yesno", default="1" if v.get("PROXY_MODE") == "host" else "0",
+                  show_if=public, help=t["ac_proxy_help"]),
+            Field("PUBLIC_IP", T["public_ip"], default=public_ip, show_if=public, valid=wizard.is_ip, live=True),
+            Field("TAILSCALE_HOST", T["ts_host"], default=v.get("TAILSCALE_HOST", ""), show_if=ts,
+                  valid=wizard.is_ts_host, normalize=lower, live=True),
+            Field("TS_IP", T["ts_ip"], default=lambda vals: (v.get("JVB_ADVERTISE_IPS") if v.get("NONNA_MODE") == "tailscale"
+                  else "") or wizard.resolve(vals.get("TAILSCALE_HOST", "")), show_if=ts, valid=wizard.is_ip),
+            Field("LAN_IP", T["lan_ip"], default=v.get("LAN_IP") or wizard.local_ip(), show_if=lan,
+                  valid=wizard.is_ip, help=t["ac_lan_help"]),
+        ], intro=t["ac_intro"], submit=t["save"])
+
+    def validate(self, v, values, name):
+        T = wizard.T
+        if name == "BASE_DOMAIN":
+            state, ip = wizard.dns_state(values["BASE_DOMAIN"])
+            d = values["BASE_DOMAIN"]
+            if state == "none":
+                return "warn", T["dns_none"].format(d=d)
+            if state == "other":
+                here = wizard.local_ip()
+                return "warn", T["dns_other"].format(d=d, ip=ip, here=here), {"PUBLIC_IP": ip}
+            return "ok", T["dns_ok"].format(d=d, ip=ip), {"PUBLIC_IP": ip}
+        if name == "TAILSCALE_HOST":
+            ip = wizard.resolve(values["TAILSCALE_HOST"])
+            if not ip:
+                return "warn", T["dns_none"].format(d=values["TAILSCALE_HOST"])
+            return "ok", T["dns_ok"].format(d=values["TAILSCALE_HOST"], ip=ip), {"TS_IP": ip}
+        if name == "PUBLIC_IP" and values.get("BASE_DOMAIN"):
+            ip = wizard.resolve(values["BASE_DOMAIN"])
+            if ip and ip != values["PUBLIC_IP"]:
+                return "warn", T["dns_other"].format(d=values["BASE_DOMAIN"], ip=ip, here=values["PUBLIC_IP"])
+            return "ok", ""
+        return None
+
+    def store(self, v, values):
+        mode = values["NONNA_MODE"]
+        v["NONNA_MODE"] = mode
+        if mode == "public":
+            v["BASE_DOMAIN"] = values["BASE_DOMAIN"]
+            v["PROXY_MODE"] = "host" if values.get("PROXY") == "1" else "bundled"
+            v["JVB_ADVERTISE_IPS"] = values["PUBLIC_IP"]
+        elif mode == "tailscale":
+            v["PROXY_MODE"] = "bundled"
+            v["TAILSCALE_HOST"] = values["TAILSCALE_HOST"]
+            v["JVB_ADVERTISE_IPS"] = values["TS_IP"]
+        else:
+            v["PROXY_MODE"] = "bundled"
+            v["LAN_IP"] = values["LAN_IP"]
+            v["JVB_ADVERTISE_IPS"] = values["LAN_IP"]
+
 
 class FeaturesStep(ConfigStep):
     name = "features"
-    ask = staticmethod(wizard.ask_features)
     missing = staticmethod(wizard.features_missing)
 
     def title(self, v):
         return texts(v)["fe_title"]
+
+    def form(self, v, values=None):
+        wizard.use_language(v)
+        T, t = wizard.T, texts(v)
+        fields = [Field("ENABLE_PHOTOS", T["photos"], "yesno", default=v.get("ENABLE_PHOTOS", "1"),
+                        help=t["fe_photos_help"])]
+        if v.get("NONNA_MODE") == "lan":
+            fields.append(Field("no_meet", T["lan_no_meet"], "info", term_text="  " + T["lan_no_meet"]))
+        else:
+            fields.append(Field("ENABLE_MEET", T["meet"], "yesno", default=v.get("ENABLE_MEET", "1"),
+                                help=t["fe_meet_help"]))
+        fields.append(Field("DATA_DIR", T["data_dir"], default=v.get("DATA_DIR") or "../data",
+                            help=t["fe_data_help"]))
+        return Form(fields, intro=t["fe_intro"], submit=t["save"])
+
+    def store(self, v, values):
+        v["ENABLE_PHOTOS"] = values["ENABLE_PHOTOS"]
+        v["ENABLE_MEET"] = "0" if v.get("NONNA_MODE") == "lan" else values.get("ENABLE_MEET", "1")
+        v["DATA_DIR"] = values.get("DATA_DIR") or "../data"
 
 
 # --------------------------------------------------------------------------- services
@@ -462,10 +786,14 @@ class ServicesStep(Step):
             reasons.append(t["sv_edge"])
         return not reasons, reasons
 
-    def run(self, v, ui):
+    def form(self, v, values=None):
+        t = texts(v)
+        return Form(intro=t["sv_intro"], submit=t["sv_run"])
+
+    def apply(self, v, values, ui):
         t = texts(v)
         ui.say("  " + t["sv_pull"])
-        subprocess.run(["docker", "compose", "pull"], cwd=wizard.DOCKER_DIR)
+        ui.run(["docker", "compose", "pull"], cwd=wizard.DOCKER_DIR)
         ui.say("  " + t["sv_up"])
         p = subprocess.run(["docker", "compose", "up", "-d", "--remove-orphans"], cwd=wizard.DOCKER_DIR,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -476,13 +804,7 @@ class ServicesStep(Step):
             return False
         ui.say("\n".join(p.stdout.strip().splitlines()[-5:]))
         for what, url, timeout in self.targets(v):
-            end = time.time() + timeout
-            print(f"  \u2026 {what} ", end="", flush=True)
-            while not self.answers(url) and time.time() < end:
-                print(".", end="", flush=True)
-                time.sleep(3)
-            print("\r", end="")
-            if self.answers(url):
+            if ui.wait(what, lambda: self.answers(url), timeout):
                 ui.ok(t["sv_ok"].format(what=what, url=url))
             else:
                 ui.warn(t["sv_down"].format(what=what, url=url))
@@ -558,15 +880,16 @@ class ProxyStep(Step):
         reasons, _ = self.problems(v)
         return not reasons, reasons
 
-    def run(self, v, ui):
+    def form(self, v, values=None):
+        t = texts(v)
+        return Form(intro=t["px_intro_host" if v.get("PROXY_MODE") == "host" else "px_intro"], submit=t["px_run"])
+
+    def apply(self, v, values, ui):
         t = texts(v)
         if not wizard.access_complete(v):
             ui.warn(t["fa_needs"].format("access"))
             return False
-        if v.get("PROXY_MODE") == "host":
-            self.host_caddy(v, ui)
-        else:
-            compose("up", "-d", "edge")
+        self.give_config(v, ui)
         # A first certificate can take a minute or two.
         ui.say(f"  \u2026 {t['px_waiting']}")
         end = time.time() + 150
@@ -580,6 +903,13 @@ class ProxyStep(Step):
         for r in reasons:
             ui.warn(r)
         return not reasons
+
+    def give_config(self, v, ui):
+        """Give the generated config to Caddy: the host's (copy + reload) or the bundled edge."""
+        if v.get("PROXY_MODE") == "host":
+            self.host_caddy(v, ui)
+        else:
+            compose("up", "-d", "edge")
 
     def host_caddy(self, v, ui):
         """A Caddy already installed on the host: it runs as the `caddy` user, which usually can't
@@ -602,8 +932,12 @@ class ProxyStep(Step):
         same = os.path.exists(dest) and open(dest, "rb").read() == src.read_bytes()
         if same and imported():
             return  # nothing to change: the links check follows
+        # The page can't type a sudo password; it goes on only if sudo needs none right now.
+        if ui.web and subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode != 0:
+            ui.warn(t["px_sudo_web"])
+            return
         if not same:
-            if not ui.ask_yes(t["px_copy"].format(dest=dest), True):
+            if not ui.web and not ui.ask_yes(t["px_copy"].format(dest=dest), True):
                 return
             if subprocess.run(["sudo", "install", "-m", "644", str(src), dest]).returncode != 0:
                 return
@@ -611,6 +945,9 @@ class ProxyStep(Step):
         while not imported():
             ui.warn(t["px_import"].format(main=main))
             ui.say(f"    import {dest}")
+            if ui.web:  # the page can't wait for an edit made elsewhere: run the step again after it
+                ui.say("  " + t["px_import_web"])
+                return
             if ui.ask(t["px_import_wait"]).strip() == "skip":
                 return
         validate = ["caddy", "validate", "--config", main, "--adapter", "caddyfile"]
@@ -666,7 +1003,35 @@ class HomeAssistantStep(Step):
                 reasons.append(t["ha_dashboard"])
         return not reasons, reasons
 
-    def run(self, v, ui):
+    def form(self, v, values=None):
+        t = texts(v)
+        st = self.status(v)
+        if st is None:
+            return Form(intro=t["ha_down_form"], submit=t["run"])
+        if st["onboarding"] == "no_owner":
+            return Form([
+                Field("name", t["ha_owner_name"], valid=is_name),
+                Field("username", t["ha_username"], default=lambda vals: slug(vals.get("name", "")),
+                      derive="name", valid=is_username, normalize=casefold),
+                Field("password", t["ha_password"], "password", min_length=8, invalid=t["ha_password_short"]),
+                Field("password2", t["ha_password2"], "password", match="password",
+                      invalid=t["ha_password_mismatch"]),
+            ], intro=t["ha_owner_intro"], submit=t["ha_create"])
+        if st["token"] != "ok" or not st["admin"]:
+            login = {"method": ["login"]}
+            return Form([
+                Field("method", t["ha_method"], "choice", default="login",
+                      options=[("login", t["ha_method_login"]), ("token", t["ha_method_token"])]),
+                Field("username", t["ha_username_login"], show_if=login, normalize=casefold),
+                Field("password", t["ha_login_password"], "password", show_if=login),
+                Field("mfa", t["ha_mfa_optional"], show_if=login, optional=True,
+                      valid=lambda x: x.strip().isdigit()),
+                Field("token", t["ha_token"], "password", show_if={"method": ["token"]}, help=t["ha_paste_help"],
+                      valid=lambda x: bool(re.fullmatch(r"[A-Za-z0-9._\-]+", x.strip()))),
+            ], intro=t["ha_login_intro"], submit=t["ha_login_submit"])
+        return Form(intro=t["ha_all_set"], submit=t["run_again"])
+
+    def apply(self, v, values, ui):
         t = texts(v)
         ui.say(f"  \u2026 {t['ha_waiting']}")  # ha_api waits up to 2 minutes for HA to start
         st = self.status(v)
@@ -674,9 +1039,8 @@ class HomeAssistantStep(Step):
             ui.warn(t["ha_down"])
             return False
         if st["token"] != "ok" or not st["admin"]:
-            token = self.new_token(v, ui, st)
+            token = self.get_token(v, values, ui, st)
             if not token:
-                ui.warn(t["ha_gave_up"])
                 return False
             wizard.cmd_set("HA_TOKEN", token)
             v["HA_TOKEN"] = token
@@ -705,73 +1069,50 @@ class HomeAssistantStep(Step):
         _, res = ha_api("token", env=env, capture=True)
         return res or {"ok": False, "error": "no_answer"}
 
-    def new_token(self, v, ui, st):
+    def get_token(self, v, values, ui, st):
+        """A token from the answers: new owner, administrator login, or a pasted token."""
         t = texts(v)
         if st["onboarding"] == "no_owner":
-            return self.create_owner(v, ui)
-        ui.say("\n  " + t["ha_login_intro"])
-        for _ in range(3):
-            username = ui.ask(t["ha_username"]).strip().casefold()
-            if not username:
-                return self.paste_token(v, ui)
-            res = self.token_call(v, username=username, password=ui.secret(t["ha_login_password"]))
-            if res.get("error") == "mfa_required":
-                # A fresh login with the code (HA's flow is ended after each call).
-                code = ui.ask(t["ha_mfa"])
-                res = self.token_call(v, username=username, password=ui.secret(t["ha_login_password"]),
-                                      mfa=code)
-            if res.get("ok"):
-                return res["token"]
-            if res.get("error") in ("invalid_auth", "invalid_code"):
-                ui.warn(t["ha_login_bad"])
-            elif res.get("error") == "not_admin":
-                ui.warn(t["ha_not_admin_login"])
-            else:
-                ui.warn(f"{t['ha_failed']}: {res.get('message') or res.get('error')}")
-                return self.paste_token(v, ui)
-        return None
-
-    def create_owner(self, v, ui):
-        t = texts(v)
-        ui.say("\n  " + t["ha_owner_intro"])
-        name = ui.ask(t["ha_owner_name"], "", wizard.is_safe_text)
-        default_user = re.sub(r"[^a-z0-9._-]", "", name.casefold().replace(" ", "."))
-        while True:
-            username = ui.ask(t["ha_username"], default_user,
-                              lambda x: bool(re.fullmatch(r"[a-z0-9._@-]+", x.strip().casefold()))).strip().casefold()
-            while True:
-                password = ui.secret(t["ha_password"])
-                if len(password) < 8:
-                    ui.warn(t["ha_password_short"])
-                elif password != ui.secret(t["ha_password2"]):
-                    ui.warn(t["ha_password_mismatch"])
-                else:
-                    break
-            res = self.token_call(v, name=name, username=username, password=password)
+            if not values.get("password"):
+                ui.field_error("*", t["form_changed"])
+                return None
+            res = self.token_call(v, name=values["name"].strip(), username=casefold(values["username"]),
+                                  password=values["password"])
             if res.get("ok"):
                 ui.ok(t["ha_owner_ok"])
                 return res["token"]
-            ui.warn(f"{t['ha_failed']}: {res.get('message') or res.get('error')}")
-            if res.get("error") != "invalid_username":
+            ui.field_error("username" if res.get("error") == "invalid_username" else "",
+                           f"{t['ha_failed']}: {res.get('message') or res.get('error')}")
+            return None
+        if values.get("method") == "token":
+            token = (values.get("token") or "").strip()
+            st2 = (ha_api("status", env={"HA_TOKEN": token}, capture=True)[1] or {}) if token else {}
+            if st2.get("token") != "ok":
+                ui.field_error("token", t["ha_token_refused"])
                 return None
-
-    def paste_token(self, v, ui):
-        t = texts(v)
-        ui.say("  " + t["ha_paste_intro"])
-        token = ui.secret(t["ha_token"])
-        if not token:
+            if not st2.get("admin"):
+                ui.field_error("token", t["ha_not_admin"])
+                return None
+            return token
+        if not values.get("password"):
+            ui.field_error("*", t["form_changed"])
             return None
-        if not re.fullmatch(r"[A-Za-z0-9._\-]+", token):
-            ui.warn(t["ha_token_refused"])
-            return None
-        st = ha_api("status", env={"HA_TOKEN": token}, capture=True)[1] or {}
-        if st.get("token") != "ok":
-            ui.warn(t["ha_token_refused"])
-            return None
-        if not st.get("admin"):
-            ui.warn(t["ha_not_admin"])
-            return None
-        return token
+        res = self.token_call(v, username=casefold(values.get("username", "")), password=values["password"],
+                              mfa=(values.get("mfa") or "").strip() or None)
+        if res.get("ok"):
+            return res["token"]
+        err = res.get("error")
+        if err == "mfa_required":
+            ui.field_error("mfa", t["ha_mfa_needed"])
+        elif err == "invalid_code":
+            ui.field_error("mfa", t["ha_mfa_bad"])
+        elif err == "invalid_auth":
+            ui.field_error("password", t["ha_login_bad"])
+        elif err == "not_admin":
+            ui.field_error("username", t["ha_not_admin_login"])
+        else:
+            ui.field_error("", f"{t['ha_failed']}: {res.get('message') or err}")
+        return None
 
 
 # --------------------------------------------------------------------------- photos (Immich)
@@ -854,15 +1195,39 @@ class PhotosStep(Step):
             time.sleep(3)
         return False
 
-    def run(self, v, ui):
+    def form(self, v, values=None):
+        t = texts(v)
+        st = self.state(v)
+        if st is None:
+            return Form(intro=t["ph_down_form"], submit=t["run"])
+        if not st["initialized"]:
+            return Form([
+                Field("name", t["ha_owner_name"], valid=is_name),
+                Field("email", t["ph_email"], "email", valid=is_email, normalize=lower),
+                Field("password", t["ha_password"], "password", min_length=8, invalid=t["ha_password_short"]),
+                Field("password2", t["ha_password2"], "password", match="password",
+                      invalid=t["ha_password_mismatch"]),
+            ], intro=t["ph_admin_intro"], submit=t["ph_create"])
+        if st["key"] != "ok" or not st["admin"]:
+            login = {"method": ["login"]}
+            return Form([
+                Field("method", t["ph_method"], "choice", default="login",
+                      options=[("login", t["ph_method_login"]), ("key", t["ph_method_key"])]),
+                Field("email", t["ph_email_login"], "email", show_if=login, valid=is_email, normalize=lower),
+                Field("password", t["ha_login_password"], "password", show_if=login),
+                Field("key", t["ph_key"], "password", show_if={"method": ["key"]}, help=t["ph_paste_help"],
+                      valid=lambda x: bool(re.fullmatch(r"[A-Za-z0-9._\-]+", x.strip()))),
+            ], intro=t["ph_login_intro"], submit=t["ph_login_submit"])
+        return Form(intro=t["ph_all_set"], submit=t["run_again"])
+
+    def apply(self, v, values, ui):
         t = texts(v)
         if not self.wait_until_up(v, ui) or (st := self.state(v)) is None:
             ui.warn(t["ph_down"])
             return False
         if st["key"] != "ok" or not st["admin"]:
-            key = self.new_key(v, ui, st)
+            key = self.get_key(v, values, ui, st)
             if not key:
-                ui.warn(t["ph_gave_up"])
                 return False
             wizard.cmd_set("IMMICH_API_KEY", key)
             v["IMMICH_API_KEY"] = key
@@ -873,6 +1238,55 @@ class PhotosStep(Step):
         for r in reasons:
             ui.warn(r)
         return done
+
+    def get_key(self, v, values, ui, st):
+        """An API key from the answers: new administrator, administrator login, or a pasted key."""
+        t = texts(v)
+        if not st["initialized"]:
+            if not values.get("password"):
+                ui.field_error("*", t["form_changed"])
+                return None
+            email, password = lower(values["email"]), values["password"]
+            code, res = self.call(v, "POST", "/auth/admin-sign-up",
+                                  {"email": email, "password": password, "name": values["name"].strip()})
+            if code not in (200, 201):
+                message = (res or {}).get("message") if isinstance(res, dict) else None
+                # 400 = Immich refused an answer; otherwise (e.g. an admin was created meanwhile) give up
+                retry = code == 400 and "not available" not in str(message)
+                ui.field_error("email" if retry else "", f"{t['ph_failed']}: {message or code}")
+                return None
+            res = self.login(v, email, password)
+            key = self.key_from_session(v, res["accessToken"], first_admin=True) if res else None
+            if key:
+                ui.ok(t["ph_admin_ok"])
+            else:
+                ui.field_error("", t["ph_failed"])
+            return key
+        if values.get("method") == "key":
+            key = (values.get("key") or "").strip()
+            st2 = (self.state(v, key) or {}) if key else {}
+            if st2.get("key") != "ok":
+                ui.field_error("key", t["ph_key_refused"])
+                return None
+            if not st2.get("admin"):
+                ui.field_error("key", t["ph_not_admin"])
+                return None
+            return key
+        if not values.get("password"):
+            ui.field_error("*", t["form_changed"])
+            return None
+        res = self.login(v, lower(values.get("email", "")), values["password"])
+        if not res:
+            ui.field_error("password", t["ph_login_bad"])
+            return None
+        if not res.get("isAdmin"):
+            self.call(v, "POST", "/auth/logout", {}, bearer=res["accessToken"])
+            ui.field_error("email", t["ph_not_admin"])
+            return None
+        key = self.key_from_session(v, res["accessToken"])
+        if not key:
+            ui.field_error("", t["ph_failed"])
+        return key
 
     # -- key --------------------------------------------------------------
     def key_from_session(self, v, token, first_admin=False):
@@ -892,76 +1306,6 @@ class PhotosStep(Step):
         if code in (200, 201) and res and res.get("accessToken"):
             return res
         return None
-
-    def new_key(self, v, ui, st):
-        t = texts(v)
-        if not st["initialized"]:
-            return self.create_admin(v, ui)
-        ui.say("\n  " + t["ph_login_intro"])
-        for _ in range(3):
-            email = ui.ask(t["ph_email_login"]).strip().lower()
-            if not email:
-                return self.paste_key(v, ui)
-            res = self.login(v, email, ui.secret(t["ha_login_password"]))
-            if not res:
-                ui.warn(t["ph_login_bad"])
-                continue
-            if not res.get("isAdmin"):
-                self.call(v, "POST", "/auth/logout", {}, bearer=res["accessToken"])
-                ui.warn(t["ph_not_admin"])
-                continue
-            key = self.key_from_session(v, res["accessToken"])
-            if key:
-                return key
-            ui.warn(t["ph_failed"])
-            return self.paste_key(v, ui)
-        return None
-
-    def create_admin(self, v, ui):
-        t = texts(v)
-        ui.say("\n  " + t["ph_admin_intro"])
-        name = ui.ask(t["ha_owner_name"], "", wizard.is_safe_text)
-        while True:
-            email = ui.ask(t["ph_email"], "", lambda x: bool(EMAIL_RE.match(x.strip()))).strip().lower()
-            while True:  # Immich itself asks for at least 8 characters when a password changes
-                password = ui.secret(t["ha_password"])
-                if len(password) < 8:
-                    ui.warn(t["ha_password_short"])
-                elif password != ui.secret(t["ha_password2"]):
-                    ui.warn(t["ha_password_mismatch"])
-                else:
-                    break
-            code, res = self.call(v, "POST", "/auth/admin-sign-up",
-                                  {"email": email, "password": password, "name": name})
-            if code in (200, 201):
-                break
-            message = (res or {}).get("message") if isinstance(res, dict) else None
-            ui.warn(f"{t['ph_failed']}: {message or code}")
-            if code != 400 or "not available" in str(message):  # e.g. an admin was created meanwhile
-                return None
-        res = self.login(v, email, password)
-        key = self.key_from_session(v, res["accessToken"], first_admin=True) if res else None
-        if key:
-            ui.ok(t["ph_admin_ok"])
-        return key
-
-    def paste_key(self, v, ui):
-        t = texts(v)
-        ui.say("  " + t["ph_paste_intro"])
-        key = ui.secret(t["ph_key"])
-        if not key:
-            return None
-        if not re.fullmatch(r"[A-Za-z0-9._\-]+", key):
-            ui.warn(t["ph_key_refused"])
-            return None
-        st = self.state(v, key) or {}
-        if st.get("key") != "ok":
-            ui.warn(t["ph_key_refused"])
-            return None
-        if not st.get("admin"):
-            ui.warn(t["ph_not_admin"])
-            return None
-        return key
 
 
 # --------------------------------------------------------------------------- family
@@ -1029,37 +1373,108 @@ class FamilyStep(Step):
             reasons.append(t["fa_none"])
         return not reasons, reasons
 
-    def run(self, v, ui):
+    def taken(self, v):
+        """(Home Assistant usernames, Immich emails) already used; cached a few seconds for the
+        page's live checks."""
+        now = time.time()
+        if getattr(self, "_taken", None) and now - self._taken[0] < 10:
+            return self._taken[1]
+        ha = self.ha_family(v) or {}
+        users = set(ha.get("usernames", []))
+        emails = set()
+        if self.photos_used(v):
+            emails = {u["email"].lower() for u in PhotosStep.call(
+                v, "GET", "/admin/users", key=v.get("IMMICH_API_KEY"))[1] or []}
+        self._taken = (now, (users, emails))
+        return users, emails
+
+    def form(self, v, values=None):
         t = texts(v)
         missing = self.prerequisites(v)
         if missing:
-            ui.warn(t["fa_needs"].format(", ".join(missing)))
-            return False
+            return Form(intro=t["fa_needs"].format(", ".join(missing)))
+        photos = self.photos_used(v)
+        ha = self.ha_family(v) or {"family": []}
+        users = (self.immich_family(v) or ([], set()))[0] if photos else []
+        names = sorted({p["name"] for p in ha["family"]} | {u["name"] for u in users}, key=str.casefold)
+        typed = {"name": "*"}
+        fields = [
+            Field("current", t["fa_current"] + " " + (", ".join(names) if names else t["fa_nobody"].strip()),
+                  "info"),
+            Field("name", t["fa_name"], valid=is_name),
+            Field("username", t["fa_username"], default=lambda vals: slug(vals.get("name", "")), derive="name",
+                  valid=is_username, normalize=casefold, show_if=typed, live=True, term_check=True),
+        ]
+        if photos:
+            fields.append(Field("email", t["fa_email"], "email", valid=is_email, normalize=lower, show_if=typed,
+                                live=True, term_check=True))
+        fields.append(Field("password", t["fa_password_web"], default=lambda vals: readable_password(),
+                            valid=lambda x: len(x) >= 8 and " " not in x, show_if=typed,
+                            term_label=t["fa_password"], help=t["fa_password_help"]))
+        return Form(fields, intro=t["fa_intro" if photos else "fa_intro_ha"], submit=t["fa_add_submit"])
+
+    def validate(self, v, values, name):
+        t = texts(v)
+        users, emails = self.taken(v)
+        if name == "username":
+            return ("bad", t["fa_username_taken"]) if values["username"] in users else ("ok", "")
+        if name == "email":
+            return ("bad", t["fa_email_taken"]) if values["email"] in emails else ("ok", "")
+        return None
+
+    def share_outsiders(self, v, ui):
+        """Everyone with an Immich account should see the tablet album (added by hand, too).
+        Returns (Home Assistant family, Immich users), or None when an app can't be reached."""
+        t = texts(v)
         photos = self.photos_used(v)
         ha = self.ha_family(v)
         im = self.immich_family(v) if photos else ([], set())
         if ha is None or im is None:
             ui.warn(t["ha_down"] if ha is None else t["ph_down"])
-            return False
+            return None
         users, members = im
-
-        # Everyone with an Immich account should see the tablet album (added by hand before, too).
         outside = [u for u in users if u["id"] not in members]
         if outside and self.share_album(v, [u["id"] for u in outside]):
             ui.ok(t["fa_shared"].format(", ".join(u["name"] for u in outside)))
+        return ha, users
 
+    def apply(self, v, values, ui):
+        """The page: share the album with anyone missing, then add the person typed in (if any)."""
+        t = texts(v)
+        missing = self.prerequisites(v)
+        if missing:
+            ui.warn(t["fa_needs"].format(", ".join(missing)))
+            return False
+        if self.share_outsiders(v, ui) is None:
+            return False
+        if (values.get("name") or "").strip() and not self.add_person(v, values, ui):
+            return False
+        done, reasons = self.check(v)
+        for r in reasons:
+            ui.warn(r)
+        return done
+
+    def run(self, v, ui):
+        """The terminal: the people already there, then "add someone?" until the answer is no."""
+        t = texts(v)
+        missing = self.prerequisites(v)
+        if missing:
+            ui.warn(t["fa_needs"].format(", ".join(missing)))
+            return False
+        found = self.share_outsiders(v, ui)
+        if found is None:
+            return False
+        ha, users = found
+        photos = self.photos_used(v)
         ui.say("\n  " + t["fa_current"])
         names = sorted({p["name"] for p in ha["family"]} | {u["name"] for u in users}, key=str.casefold)
         ui.say("\n".join(f"    - {n}" for n in names) if names else t["fa_nobody"])
-
-        taken_users = set(ha["usernames"])
-        taken_emails = {u["email"].lower() for u in PhotosStep.call(
-            v, "GET", "/admin/users", key=v.get("IMMICH_API_KEY"))[1] or []} if photos else set()
         first = True
         while ui.ask_yes(t["fa_add"] if first and not names else t["fa_add_more"], default=not names and first):
             first = False
             ui.say("  " + t["fa_intro" if photos else "fa_intro_ha"])
-            self.add_person(v, ui, photos, taken_users, taken_emails)
+            self._taken = None
+            self.add_person(v, forms.fill_terminal(self, v, ui), ui)
         done, reasons = self.check(v)
         for r in reasons:
             ui.warn(r)
@@ -1071,41 +1486,38 @@ class FamilyStep(Step):
                                   key=v.get("IMMICH_API_KEY"))
         return code == 200
 
-    def add_person(self, v, ui, photos, taken_users, taken_emails):
+    def add_person(self, v, values, ui):
         t = texts(v)
-        name = ui.ask(t["fa_name"], "", lambda x: bool(x.strip()) and wizard.is_safe_text(x)).strip()
-        default_user = re.sub(r"[^a-z0-9._-]", "", name.casefold().replace(" ", "."))
-        while True:
-            username = ui.ask(t["fa_username"], default_user,
-                              lambda x: bool(re.fullmatch(r"[a-z0-9._@-]+", x.strip().casefold()))).strip().casefold()
-            if username not in taken_users:
-                break
-            ui.warn(t["fa_username_taken"])
-        email = ""
-        while photos:
-            email = ui.ask(t["fa_email"], "", lambda x: bool(EMAIL_RE.match(x.strip()))).strip().lower()
-            if email not in taken_emails:
-                break
-            ui.warn(t["fa_email_taken"])
-        password = ui.ask(t["fa_password"], readable_password(), lambda x: len(x) >= 8 and " " not in x)
+        photos = self.photos_used(v)
+        name = values["name"].strip()
+        username = casefold(values.get("username", ""))
+        email = lower(values.get("email", "")) if photos else ""
+        password = values.get("password", "")
+        self._taken = None
+        users, emails = self.taken(v)
+        if username in users:
+            ui.field_error("username", t["fa_username_taken"])
+            return False
+        if photos and email in emails:
+            ui.field_error("email", t["fa_email_taken"])
+            return False
 
         _, res = ha_api("family-add", env={"HA_TOKEN": v["HA_TOKEN"], "FAM_NAME": name,
                                            "FAM_USERNAME": username, "FAM_PASSWORD": password}, capture=True)
         if not (res and res.get("ok")):
-            ui.warn(f"{t['fa_failed']}: {(res or {}).get('message') or (res or {}).get('error')}")
-            return
-        taken_users.add(username)
+            ui.field_error("", f"{t['fa_failed']}: {(res or {}).get('message') or (res or {}).get('error')}")
+            return False
+        self._taken = None
         ui.ok(t["fa_ha_ok"].format(name))
 
         photos_part = ""
         if photos:
             # No forced password change: the same password works in both apps, and the message
-            # tells them how to change it. Immich's minimum (8) is checked above.
+            # tells them how to change it. Immich's minimum (8) is checked by the form.
             code, user = PhotosStep.call(v, "POST", "/admin/users", {
                 "email": email, "password": password, "name": name, "shouldChangePassword": False,
             }, key=v["IMMICH_API_KEY"])
             if code in (200, 201) and user and self.share_album(v, [user["id"]]):
-                taken_emails.add(email)
                 ui.ok(t["fa_im_ok"].format(name))
                 code, info = PhotosStep.call(v, "GET", f"/albums/{v['IMMICH_ALBUM_ID']}?withoutAssets=true",
                                              key=v["IMMICH_API_KEY"])
@@ -1119,8 +1531,8 @@ class FamilyStep(Step):
         message = t["fa_message"].format(
             name=name.split()[0], senior=v.get("SENIOR_NAME") or "Nonna", care=wizard.build_urls(v).get("care", ""),
             username=username, password=password, photos=photos_part)
-        ui.say("\n  " + t["fa_send"].format(name))
-        ui.say("\n".join("  | " + line for line in message.splitlines()) + "\n")
+        ui.message(t["fa_send"].format(name), message)
+        return True
 
 
 STEPS = [BasicsStep(), AccessStep(), FeaturesStep(), ServicesStep(), ProxyStep(),
@@ -1161,6 +1573,13 @@ def cmd_install():
     if not ui.ask_yes(t["start_now"], True):
         ui.say(t["later"])
         return 0
+    if ui.ask_yes(t["gui_offer"], True):
+        # The rest happens on the setup page. In domain mode it is reached through Caddy, so
+        # Caddy gets the config first (the sudo prompt, if any, stays here in the terminal).
+        if v.get("NONNA_MODE") == "public":
+            BY_NAME["proxy"].give_config(v, ui)
+        import setup_web
+        return setup_web.main([])
 
     def run(step):
         v = wizard.read_env(wizard.ENV_FILE)  # earlier steps may have saved new values

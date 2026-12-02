@@ -193,6 +193,10 @@ services:
       - ./caddy/generated/edge.Caddyfile:/etc/caddy/Caddyfile:ro
       - edge-data:/data
       - edge-config:/config
+    # Domain mode: the setup page (installer/setup_web.py) runs on the host only while setup is
+    # in progress; Caddy reaches it as host.docker.internal.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "80:80"
       - "443:443"

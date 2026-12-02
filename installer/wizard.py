@@ -10,6 +10,7 @@ Commands:
                        previous answers become defaults and secrets are kept.
   set KEY [VALUE]      Set one value in docker/.env (prompts if VALUE is omitted).
   get KEY              Print one value from docker/.env.
+  url NAME             Print one access link (hub, care, photos, slideshow, meet).
   summary              Print the access links again.
   ha-bootstrap         Recreate missing Home Assistant starter files from docker/.env
                        (run by INSTALL update; never overwrites existing edits).
@@ -75,6 +76,11 @@ TEXTS = {
         "choice": "Your choice",
         "domain": "Main domain for the tablet (e.g. nonna.example.com)",
         "dns_needed": "Point these DNS names to this server's public IP (an A record each, or one wildcard *.{base}):",
+        "dns_ok": "{d} points to {ip}.",
+        "dns_none": "{d} does not point to any address: a typo, or its DNS record does not exist yet.",
+        "dns_other": "{d} points to {ip}, but this server's address is {here}: a typo, or a DNS record pointing elsewhere.",
+        "dns_keep": "Keep this domain anyway? (y = keep it, n = type it again)",
+        "dns_missing": "not found yet",
         "proxy": "Is a reverse proxy (Caddy) ALREADY running on this server for other sites? (y/n)",
         "public_ip": "Public IP address of this server (used by video calls)",
         "ts_host": "This server's Tailscale name (e.g. nuc.tail1234.ts.net)",
@@ -111,6 +117,11 @@ TEXTS = {
         "choice": "Votre choix",
         "domain": "Domaine principal de la tablette (ex. nonna.exemple.fr)",
         "dns_needed": "Faites pointer ces noms DNS vers l'IP publique du serveur (un enregistrement A chacun, ou un joker *.{base}) :",
+        "dns_ok": "{d} pointe vers {ip}.",
+        "dns_none": "{d} ne pointe vers aucune adresse : faute de frappe, ou enregistrement DNS pas encore créé.",
+        "dns_other": "{d} pointe vers {ip}, mais l'adresse de ce serveur est {here} : faute de frappe, ou enregistrement DNS qui pointe ailleurs.",
+        "dns_keep": "Garder ce domaine quand même ? (o = le garder, n = le retaper)",
+        "dns_missing": "introuvable pour l'instant",
         "proxy": "Un reverse proxy (Caddy) tourne-t-il DÉJÀ sur ce serveur pour d'autres sites ? (o/n)",
         "public_ip": "Adresse IP publique du serveur (utilisée par les appels vidéo)",
         "ts_host": "Nom Tailscale du serveur (ex. nuc.tail1234.ts.net)",
@@ -233,6 +244,21 @@ def resolve(host):
         return socket.gethostbyname(host)
     except OSError:
         return ""
+
+
+def check_domain(domain):
+    """Look the domain up so typos show at once. Returns False when it should be typed again."""
+    ip = resolve(domain)
+    if not ip:
+        print("  ! " + T["dns_none"].format(d=domain))
+        return ask_yes(T["dns_keep"], False)
+    # In a container, or behind a home router, the local address says nothing about the public one.
+    here = "" if IN_CONTAINER else local_ip()
+    if here and ip != here and not ipaddress.ip_address(here).is_private:
+        print("  ! " + T["dns_other"].format(d=domain, ip=ip, here=here))
+        return ask_yes(T["dns_keep"], False)
+    print("  ✔ " + T["dns_ok"].format(d=domain, ip=ip))
+    return True
 
 
 def local_ip():
@@ -424,9 +450,18 @@ def configure():
     v["NONNA_MODE"] = mode
 
     if mode == "public":
-        v["BASE_DOMAIN"] = ask(T["domain"], v.get("BASE_DOMAIN", ""), is_domain).lower()
+        domain = v.get("BASE_DOMAIN", "")
+        while True:
+            domain = ask(T["domain"], domain, is_domain).lower()
+            if check_domain(domain):
+                break
+            domain = ""  # don't offer the rejected value as the default
+        v["BASE_DOMAIN"] = domain
         v["PROXY_MODE"] = "host" if ask_yes(T["proxy"], v.get("PROXY_MODE") == "host") else "bundled"
-        guess = v.get("JVB_ADVERTISE_IPS") or resolve(v["BASE_DOMAIN"])
+        here = "" if IN_CONTAINER else local_ip()
+        if here and ipaddress.ip_address(here).is_private:
+            here = ""
+        guess = v.get("JVB_ADVERTISE_IPS") or here or resolve(v["BASE_DOMAIN"])
         v["JVB_ADVERTISE_IPS"] = ask(T["public_ip"], guess, is_ip)
     elif mode == "tailscale":
         v["PROXY_MODE"] = "bundled"
@@ -513,7 +548,9 @@ def summary(v=None):
         names = [u.replace("https://", "") for u in urls.values()]
         print("\n" + T["dns_needed"].format(base=v["BASE_DOMAIN"]))
         for n in names:
-            print("    " + n)
+            ip, want = resolve(n), v.get("JVB_ADVERTISE_IPS", "")
+            mark = "✘ " + T["dns_missing"] if not ip else ("✔ " if ip == want or not want else "! ") + ip
+            print(f"    {n}  ({mark})")
     if v["PROXY_MODE"] == "host":
         print("\n" + T["host_caddy"])
         print(f"    import {HOST_CADDY_COPY}")
@@ -606,6 +643,9 @@ def main(argv):
         immich_album()
     elif cmd == "set" and len(argv) in (3, 4):
         cmd_set(argv[2], argv[3] if len(argv) == 4 else None)
+    elif cmd == "url" and len(argv) == 3:
+        v = read_env(ENV_FILE)
+        print(build_urls(v).get(argv[2], ""))
     elif cmd == "get" and len(argv) == 3:
         print(read_env(ENV_FILE).get(argv[2], ""))
     else:

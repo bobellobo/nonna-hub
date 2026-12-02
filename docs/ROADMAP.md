@@ -15,7 +15,8 @@ Not yet done on the maintainer's deployment (manual, not code): add the family m
 
 ## Fresh-install friction log
 Filled in by the maintainer during the fresh-install test. Each entry: the step, what went wrong or felt hard, and what would have made it work out of the box.
-- *(empty: to fill after the test)*
+- **Access / domain (2026-12-02):** a typo in the domain went unnoticed until the links failed. *Fixed:* the wizard looks the domain up, warns when it does not resolve or points to another server, and asks again; the DNS list in the summary marks each name ✔ / ! / ✘.
+- **Immich API key (2026-12-02):** the prompt said "open the photos link above", which had scrolled far out of view. *Fixed:* the prompt prints the photos link again (`wizard.py url photos`).
 
 ## Installer redesign: steps + web GUI (main priority)
 Goal: work out of the box for non-technical users, from the command line **or** a web page, with every step doable or redoable on its own (e.g. re-sync the family phones).

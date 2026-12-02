@@ -126,7 +126,8 @@ function Read-HaToken {
 
 function Read-ImmichKey {
     Write-Bold "`nImmich API key (tablet slideshow)"
-    Write-Host "  1. Open the photos link above and create the Immich admin account."
+    $photosUrl = (Invoke-Wizard url photos | Out-String).Trim()
+    Write-Host "  1. Open $photosUrl and create the Immich admin account."
     Write-Host "  2. Account settings > API Keys > New API Key (keep all permissions selected)."
     Write-Host "  3. Paste it here (or press Enter to do it later with: INSTALL.bat immich-key)."
     $key = Read-Host "  API key"

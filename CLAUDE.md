@@ -19,7 +19,7 @@ There is no build, lint or test suite. Python is stdlib-only.
 ```sh
 ./INSTALL.sh                    # wizard + pull + up + health checks (Windows: INSTALL.bat → installer/install.ps1)
 ./INSTALL.sh status|update|links|logs [svc]|stop|ha-token|immich-key
-python installer/wizard.py configure|summary|get KEY|set KEY VALUE|ha-bootstrap|immich-album
+python installer/wizard.py configure|summary|get KEY|set KEY VALUE|url NAME|ha-bootstrap|immich-album
 # `update` also force-recreates `hub` (its Caddyfile is a single-file bind mount, which keeps the
 # old inode after a git pull) and restarts Home Assistant (packages are read at start-up only).
 cd docker && docker compose config   # validate compose after edits

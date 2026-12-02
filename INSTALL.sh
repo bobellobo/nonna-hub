@@ -147,7 +147,7 @@ paste_ha_token() {
 paste_immich_key() {
   echo
   bold "Immich API key (tablet slideshow)"
-  echo "  1. Open the photos link above and create the Immich admin account."
+  echo "  1. Open $(wizard url photos | tr -d '\r') and create the Immich admin account."
   echo "  2. Account settings > API Keys > New API Key (keep all permissions selected)."
   echo "  3. Paste it here (or press Enter to do it later with ./INSTALL.sh immich-key)."
   read -r -p "  API key: " key || true

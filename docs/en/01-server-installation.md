@@ -67,7 +67,7 @@ Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secr
 >
 > The link works only while setup runs. On Windows the installer will also fetch a portable Python by itself. Until then, finish in the terminal as below.
 
-## 4. Accounts for you (5 minutes, in the terminal)
+## 4. Accounts (5 minutes, in the terminal)
 
 **Home Assistant** (link "Family / caregivers"):
 
@@ -91,15 +91,20 @@ On a public domain, Immich's "create the first administrator" page is open to an
 
 > **Windows, or Linux without Python 3.9+**: open the photos link, create the administrator, create an API key (**Account settings > API Keys > New API Key**, all permissions) and paste it when the installer asks.
 
+**Family** (redo any time with `./INSTALL.sh step family`): for each person, the installer asks their name, a Home Assistant username, an email for Immich and an initial password (Enter keeps a generated, easy-to-type one). It creates both accounts (not administrators), shares the tablet album with them so they can add photos, and prints a message to send them with the links and their login. It also gives album access to any Immich account you created by hand.
+
+> **Windows, or Linux without Python 3.9+**: create the family's accounts by hand (Home Assistant: **Settings > People > Add person**; Immich: **Administration > Users**) and share the album with them (open the album > **Share**).
+
 Check everything with `./INSTALL.sh status`: each step shows ✔, or ✘ with the reason.
 
-Then go on to [tablet setup](02-tablet-setup.md).
+Then go on to [tablet setup](02-tablet-setup.md). The family guide is [here](03-caregiver-guide.md).
 
 ## Everyday commands
 
 | Command | What it does |
 |---|---|
 | `./INSTALL.sh status` | Container list, health checks and the setup checklist (✔ / ✘ per step, and why) |
+| `./INSTALL.sh step family` | Add a family member (accounts, album, message to send them) |
 | `./INSTALL.sh step homeassistant` / `step photos` | Redo one setup step (safe to repeat: it only does what is missing) |
 | `./INSTALL.sh links` | Print the links again |
 | `./INSTALL.sh update` | Apply a NonnaHub update (after `git pull`) and restart |

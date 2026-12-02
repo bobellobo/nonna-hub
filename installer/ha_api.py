@@ -27,7 +27,13 @@ Commands:
                                          HA's normal login flow (an admin account is required)
                       The short-lived login session is revoked afterwards.
 
-"status" and "token" end with one line "@@result <JSON>" for installer/steps.py.
+  family-list         The family's accounts: active users that are not the owner, not admins and
+                      not system users.
+  family-add          Create a non-admin user who logs in with a username and password, and the
+                      matching person (so the HA app on their phone can be tracked and alerted):
+                      FAM_NAME, FAM_USERNAME, FAM_PASSWORD (environment). Undone if a part fails.
+
+"status", "token" and "family-*" end with one line "@@result <JSON>" for installer/steps.py.
 Never breaks the install: problems are printed as warnings (exit code 1, which the launchers
 ignore). Keep this file ASCII-only (Windows pipes it through PowerShell).
 """
@@ -418,6 +424,54 @@ async def get_token(session, args):
     return 0
 
 
+# ---------------------------------------------------------------- family
+ADMIN_GROUP, USER_GROUP = "system-admin", "system-users"
+
+
+def is_family(user):
+    return (user.get("is_active") and not user.get("system_generated") and not user.get("is_owner")
+            and ADMIN_GROUP not in (user.get("group_ids") or []))
+
+
+async def family_list(session, args):
+    api = await connect(session)
+    try:
+        users = await api.call("config/auth/list")
+    finally:
+        await api.ws.close()
+    result(ok=True, family=[{"name": u["name"], "username": u.get("username")} for u in users if is_family(u)],
+           usernames=[u["username"] for u in users if u.get("username")])
+    return 0
+
+
+async def family_add(session, args):
+    name, username, password = (os.environ.get(k, "") for k in ("FAM_NAME", "FAM_USERNAME", "FAM_PASSWORD"))
+    if not (name and username and password):
+        result(ok=False, error="missing", message="FAM_NAME, FAM_USERNAME and FAM_PASSWORD are required")
+        return 1
+    api = await connect(session)
+    try:
+        if any(u.get("username") == username for u in await api.call("config/auth/list")):
+            result(ok=False, error="username_taken", message=f"the username '{username}' is already used")
+            return 1
+        user = (await api.call("config/auth/create", name=name, group_ids=[USER_GROUP], local_only=False))["user"]
+        try:
+            await api.call("config/auth_provider/homeassistant/create",
+                           user_id=user["id"], username=username, password=password)
+        except HaError as e:
+            await api.call("config/auth/delete", user_id=user["id"])  # leave nothing half-made
+            result(ok=False, error="credentials", message=str(e))
+            return 1
+        try:
+            await api.call("person/create", name=name, user_id=user["id"])
+        except HaError as e:  # the account works without it; say so
+            print(f"  ! Home Assistant person for {name} not created ({e}).")
+    finally:
+        await api.ws.close()
+    result(ok=True, user_id=user["id"])
+    return 0
+
+
 # ---------------------------------------------------------------- main
 async def run_on_connection(command, session):
     api = await connect(session)
@@ -440,6 +494,10 @@ async def main(cmd, args):
             return await status(session, args)
         if cmd == "token":
             return await get_token(session, args)
+        if cmd == "family-list":
+            return await family_list(session, args)
+        if cmd == "family-add":
+            return await family_add(session, args)
     print(__doc__)
     return 2
 

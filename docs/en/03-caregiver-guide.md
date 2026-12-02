@@ -8,10 +8,13 @@ Everything the family does day to day goes through two free phone apps:
 
 Video calls just use a browser link (or the Jitsi Meet app).
 
+## Your accounts
+The administrator adds each family member with `./INSTALL.sh step family` (it can be redone any time to add someone). It creates your Home Assistant account and your Immich account with the same initial password, gives you access to the tablet album, and prints a short message to send you: the two links, your username, email and password. You can change your password in each app (your profile).
+
 Home Assistant opens on the **NonnaHub** dashboard (also in its side menu), for every account. It has everything in one place: ring the tablet, the video room link, the note shown on the tablet, and recent activity (emergencies, calls, rings).
 
 ## Receive alerts on your phone (do this first)
-1. Install the **Home Assistant** app ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) and log in with the caregiver link and the account the administrator created for you.
+1. Install the **Home Assistant** app ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) and log in with the caregiver link, the username and the password from the administrator's message.
 2. Allow notifications when the app asks. That's all: every phone logged in to the app gets the alerts automatically, delivered at once even when the phone is asleep. They also show up in Home Assistant's **Notifications** panel.
    To leave a phone out, or add other ways to be alerted, the administrator edits **Settings > Automations & scenes > Scripts > "NonnaHub – Alert family"**.
 3. Test it with the tablet's **Emergency** button. Warn everyone first!
@@ -29,9 +32,10 @@ Alerts also appear in Home Assistant's **Notifications** panel.
 On the **NonnaHub** dashboard, type the text in **Note shown on the tablet** (255 characters max) and press Enter. The tablet shows it within one minute.
 
 ## Send photos
-1. Install the **Immich** app and log in with the photos link (the administrator creates your account under **Administration > Users**). On first login Immich asks you to choose a new password: it needs **at least 8 characters**, otherwise it only says there was an error.
-2. The administrator shares the tablet album (e.g. **Photos for Nonna**, created by the installer in their account) with each family member: open the album > **Share** > add the person.
-3. Add photos to that album from your phone.
+1. Install the **Immich** app and log in with the photos link, the email and the password from the administrator's message. If you change your password, Immich needs **at least 8 characters** (otherwise it only says there was an error).
+2. The tablet album (e.g. **Photos for Nonna**) is already shared with you: add photos to it from your phone.
+
+An account created by hand in Immich (**Administration > Users**) gets access to the album the next time the administrator runs `./INSTALL.sh step family`.
 
 The tablet shows only the photos in that album. You can rename the album; the slideshow follows it. If it is deleted, `./INSTALL.sh update` creates a new one.
 

@@ -3,7 +3,7 @@
 #
 #   ./INSTALL.sh             first install, or re-configure + restart
 #   ./INSTALL.sh caddy       (existing Caddy) copy NonnaHub's config to /etc/caddy and reload
-#   ./INSTALL.sh step NAME   do or redo one setup step (homeassistant, photos)
+#   ./INSTALL.sh step NAME   do or redo one setup step (homeassistant, photos, family)
 #   ./INSTALL.sh ha-token    same as: step homeassistant
 #   ./INSTALL.sh immich-key  same as: step photos
 #   ./INSTALL.sh status      show containers, health and the setup checklist
@@ -189,6 +189,16 @@ photos_step() {
   fi
 }
 
+# The family step (installer/steps.py): a Home Assistant and an Immich account per person, the
+# tablet album shared with them, and a message to send them. Redo it to add people later.
+family_step() {
+  if host_python; then
+    wizard step family || true
+  else
+    warn "Add the family's accounts by hand in Home Assistant and Immich (docs/*/03-*)."
+  fi
+}
+
 need_host_python() {
   host_python || die "This needs Python 3.9 or newer on this machine: sudo apt install python3"
 }
@@ -262,8 +272,9 @@ install() {
   [[ "$(env_get PROXY_MODE)" == "host" ]] && host_caddy
   ha_step
   photos_step
+  family_step
   echo
-  bold "Done. Next: set up the tablet (docs/*/02-*) and the family (docs/*/03-*)."
+  bold "Done. Next: set up the tablet (docs/*/02-*). Add family members later with: ./INSTALL.sh step family"
 }
 
 [[ -f "$ENV_FILE" || "${1:-install}" == "install" ]] || die "Not configured yet. Run ./INSTALL.sh first."

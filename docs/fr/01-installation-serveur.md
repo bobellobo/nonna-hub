@@ -67,7 +67,7 @@ Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs p
 >
 > Le lien ne fonctionne que pendant la configuration. Sous Windows, l'installateur récupérera aussi seul un Python portable. En attendant, terminez dans le terminal comme ci-dessous.
 
-## 4. Vos comptes (5 minutes, dans le terminal)
+## 4. Les comptes (5 minutes, dans le terminal)
 
 **Home Assistant** (lien « Famille / aidants ») :
 
@@ -91,15 +91,20 @@ Sur un domaine public, la page « créer le premier administrateur » d'Immich e
 
 > **Windows, ou Linux sans Python 3.9+** : ouvrez le lien photos, créez l'administrateur, créez une clé API (**Paramètres du compte > Clés API > Nouvelle clé API**, toutes les permissions) et collez-la quand l'installateur la demande.
 
+**Famille** (à refaire quand vous voulez avec `./INSTALL.sh step family`) : pour chaque personne, l'installateur demande son prénom, un nom d'utilisateur Home Assistant, un e-mail pour Immich et un mot de passe initial (Entrée garde celui proposé, facile à taper). Il crée les deux comptes (pas administrateurs), partage l'album de la tablette avec elle pour qu'elle puisse ajouter des photos, et affiche un message à lui envoyer avec les liens et ses identifiants. Il donne aussi accès à l'album aux comptes Immich créés à la main.
+
+> **Windows, ou Linux sans Python 3.9+** : créez les comptes de la famille à la main (Home Assistant : **Paramètres > Personnes > Ajouter une personne** ; Immich : **Administration > Utilisateurs**) et partagez l'album avec eux (ouvrez l'album > **Partager**).
+
 Vérifiez le tout avec `./INSTALL.sh status` : chaque étape affiche ✔, ou ✘ avec la raison.
 
-Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md).
+Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md). Le guide de la famille est [ici](03-guide-aidants.md).
 
 ## Commandes du quotidien
 
 | Commande | Effet |
 |---|---|
 | `./INSTALL.sh status` | Liste des conteneurs, vérifications et liste des étapes d'installation (✔ / ✘ par étape, et pourquoi) |
+| `./INSTALL.sh step family` | Ajouter un membre de la famille (comptes, album, message à lui envoyer) |
 | `./INSTALL.sh step homeassistant` / `step photos` | Refaire une étape (sans risque : elle ne fait que ce qui manque) |
 | `./INSTALL.sh links` | Réaffiche les liens |
 | `./INSTALL.sh update` | Applique une mise à jour de NonnaHub (après `git pull`) et redémarre |

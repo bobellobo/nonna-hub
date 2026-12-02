@@ -122,6 +122,11 @@ services:
       TZ: ${TZ:-UTC}
       PUBLIC_URL: ${JITSI_PUBLIC_URL:-}
       DISABLE_HTTPS: 1
+      # VP8 first on every device, for direct (2-person) calls too: Jitsi's default puts AV1
+      # first on computers, and a phone then got no video from the computer (2026-12-02).
+      # VP8 is also the lightest to encode on a modest tablet.
+      CODEC_ORDER_JVB: '["VP8", "VP9", "H264", "AV1"]'
+      CODEC_ORDER_JVB_MOBILE: '["VP8", "VP9", "H264", "AV1"]'
       ENABLE_HTTP_REDIRECT: 0
       ENABLE_LETSENCRYPT: 0
       ENABLE_AUTH: 0

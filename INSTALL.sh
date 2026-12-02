@@ -3,9 +3,9 @@
 #
 #   ./INSTALL.sh             first install, or re-configure + restart
 #   ./INSTALL.sh caddy       (existing Caddy) copy NonnaHub's config to /etc/caddy and reload
-#   ./INSTALL.sh step NAME   do or redo one setup step (homeassistant)
+#   ./INSTALL.sh step NAME   do or redo one setup step (homeassistant, photos)
 #   ./INSTALL.sh ha-token    same as: step homeassistant
-#   ./INSTALL.sh immich-key  paste the Immich API key (enables the tablet slideshow)
+#   ./INSTALL.sh immich-key  same as: step photos
 #   ./INSTALL.sh status      show containers, health and the setup checklist
 #   ./INSTALL.sh update      pull new images and restart
 #   ./INSTALL.sh links       print the access links again
@@ -122,9 +122,15 @@ start_stack() {
 # old copy, and `up -d` doesn't recreate an unchanged container. Home Assistant only reads its
 # packages at start-up. So recreate the (stateless) hub and restart Home Assistant.
 apply_repo_changes() {
-  bold "Applying the new NonnaHub files (hub page/API and Home Assistant package)"
+  bold "Applying the new NonnaHub files (hub page/API, Caddy config, Home Assistant package)"
   compose up -d --force-recreate --no-deps hub >/dev/null
   compose restart homeassistant >/dev/null
+  # The edge Caddyfile was regenerated (wizard upgrade-env): give it to whichever Caddy serves it.
+  if [[ ",$(env_get COMPOSE_PROFILES)," == *",edge,"* ]]; then
+    compose up -d --force-recreate --no-deps edge >/dev/null
+  elif [[ "$(env_get PROXY_MODE)" == "host" ]] && ! cmp -s "$DOCKER_DIR/caddy/generated/edge.Caddyfile" "$HOST_CADDY_COPY"; then
+    host_caddy
+  fi
 }
 
 # Admin calls to Home Assistant (installer/ha_api.py runs inside its container, with HA's own
@@ -167,6 +173,19 @@ ha_step() {
   else
     [[ -z "$(env_get HA_TOKEN)" ]] && paste_ha_token
     ha_proxy; ha_api default-dashboard
+  fi
+}
+
+# The photos step (installer/steps.py): creates the Immich admin account, or logs in to it, to
+# get the API key; then the tablet album. Without the host's Python, paste the key by hand.
+photos_step() {
+  [[ ",$(env_get COMPOSE_PROFILES)," == *",photos,"* ]] || return 0
+  if host_python; then
+    wizard step photos || true
+  elif [[ -z "$(env_get IMMICH_API_KEY)" ]]; then
+    paste_immich_key
+  else
+    tablet_album
   fi
 }
 
@@ -242,9 +261,7 @@ install() {
   # The links above only work once the host's Caddy serves the generated file.
   [[ "$(env_get PROXY_MODE)" == "host" ]] && host_caddy
   ha_step
-  if [[ ",$(env_get COMPOSE_PROFILES)," == *",photos,"* && -z "$(env_get IMMICH_API_KEY)" ]]; then
-    paste_immich_key
-  fi
+  photos_step
   echo
   bold "Done. Next: set up the tablet (docs/*/02-*) and the family (docs/*/03-*)."
 }
@@ -256,11 +273,10 @@ case "${1:-install}" in
   caddy)      host_caddy ;;
   step)       need_host_python; shift; wizard step "$@" ;;
   ha-token)   ha_step ;;
-  immich-key) paste_immich_key ;;
+  immich-key) photos_step ;;
   status)     compose ps; health; if host_python; then wizard status || true; fi ;;
-  update)     check_prereqs; wizard ha-bootstrap; start_stack; apply_repo_changes; health
-              ha_step
-              [[ ",$(env_get COMPOSE_PROFILES)," == *",photos,"* ]] && tablet_album; true ;;
+  update)     check_prereqs; wizard upgrade-env; wizard ha-bootstrap; start_stack; apply_repo_changes; health
+              ha_step; photos_step ;;
   links)      wizard summary ;;
   logs)       shift; compose logs -f --tail 100 "$@" ;;
   stop)       compose down ;;

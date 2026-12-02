@@ -17,7 +17,7 @@ services:
   # ---------------------------------------------------------------- core
   hub:
     <<: *common
-    image: caddy:${CADDY_VERSION:-2-alpine}
+    image: caddy:${CADDY_VERSION:-2.11.9-alpine}
     container_name: nonna-hub
     environment:
       NONNA_LANG: ${NONNA_LANG:-en}
@@ -39,7 +39,7 @@ services:
 
   homeassistant:
     <<: *common
-    image: ghcr.io/home-assistant/home-assistant:${HOMEASSISTANT_VERSION:-stable}
+    image: ghcr.io/home-assistant/home-assistant:${HOMEASSISTANT_VERSION:-2026.11.3}
     container_name: nonna-homeassistant
     environment:
       TZ: ${TZ:-UTC}
@@ -53,7 +53,7 @@ services:
   immich-server:
     <<: *common
     profiles: [photos]
-    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-v3.4.2}
     container_name: nonna-immich
     environment: &immich-env
       TZ: ${TZ:-UTC}
@@ -72,7 +72,7 @@ services:
   immich-machine-learning:
     <<: *common
     profiles: [photos]
-    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-release}
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-v3.4.2}
     container_name: nonna-immich-ml
     environment: *immich-env
     volumes:
@@ -81,7 +81,7 @@ services:
   immich-redis:
     <<: *common
     profiles: [photos]
-    image: docker.io/valkey/valkey:8-bookworm
+    image: docker.io/valkey/valkey:8.1.3-bookworm
     container_name: nonna-immich-redis
 
   immich-db:
@@ -102,7 +102,7 @@ services:
   slideshow:
     <<: *common
     profiles: [photos]
-    image: ghcr.io/damongolding/immich-kiosk:${KIOSK_VERSION:-latest}
+    image: ghcr.io/damongolding/immich-kiosk:${KIOSK_VERSION:-0.48.1}
     container_name: nonna-slideshow
     environment:
       TZ: ${TZ:-UTC}
@@ -118,7 +118,7 @@ services:
   jitsi-web:
     <<: *common
     profiles: [meet]
-    image: jitsi/web:${JITSI_VERSION:-stable}
+    image: jitsi/web:${JITSI_VERSION:-stable-11031}
     container_name: nonna-jitsi-web
     environment: &jitsi-env
       TZ: ${TZ:-UTC}
@@ -151,7 +151,7 @@ services:
   jitsi-prosody:
     <<: *common
     profiles: [meet]
-    image: jitsi/prosody:${JITSI_VERSION:-stable}
+    image: jitsi/prosody:${JITSI_VERSION:-stable-11031}
     container_name: nonna-jitsi-prosody
     environment: *jitsi-env
     volumes:
@@ -163,7 +163,7 @@ services:
   jitsi-jicofo:
     <<: *common
     profiles: [meet]
-    image: jitsi/jicofo:${JITSI_VERSION:-stable}
+    image: jitsi/jicofo:${JITSI_VERSION:-stable-11031}
     container_name: nonna-jitsi-jicofo
     environment: *jitsi-env
     volumes:
@@ -173,7 +173,7 @@ services:
   jitsi-jvb:
     <<: *common
     profiles: [meet]
-    image: jitsi/jvb:${JITSI_VERSION:-stable}
+    image: jitsi/jvb:${JITSI_VERSION:-stable-11031}
     container_name: nonna-jitsi-jvb
     environment: *jitsi-env
     volumes:
@@ -187,7 +187,7 @@ services:
   edge:
     <<: *common
     profiles: [edge]
-    image: caddy:${CADDY_VERSION:-2-alpine}
+    image: caddy:${CADDY_VERSION:-2.11.9-alpine}
     container_name: nonna-edge
     volumes:
       - ./caddy/generated/edge.Caddyfile:/etc/caddy/Caddyfile:ro

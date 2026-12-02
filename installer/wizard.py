@@ -12,6 +12,10 @@ Commands:
   get KEY              Print one value from docker/.env.
   url NAME             Print one access link (hub, care, photos, slideshow, meet).
   summary              Print the access links again.
+  upgrade-env          Bring an install up to date after `git pull` (run by INSTALL update):
+                       clear the floating image tags that earlier releases wrote to .env, so
+                       the tested versions pinned in docker-compose.yml apply, and regenerate
+                       the edge Caddyfile from .env.
   ha-bootstrap         Recreate missing Home Assistant starter files from docker/.env
                        (run by INSTALL update; never overwrites existing edits).
   step NAME            Do (or redo) one setup step; each is safe to re-run. Needs the host's
@@ -187,6 +191,24 @@ def write_env(values):
         os.chmod(ENV_FILE, 0o600)
     except OSError:
         pass
+
+
+# Image tags that earlier releases wrote into .env. Left there, they would override the versions
+# pinned in docker-compose.yml forever; any other value is a deliberate choice and is kept.
+OLD_FLOATING_TAGS = {
+    "CADDY_VERSION": "2-alpine", "HOMEASSISTANT_VERSION": "stable", "IMMICH_VERSION": "release",
+    "KIOSK_VERSION": "latest", "JITSI_VERSION": "stable",
+}
+
+
+def upgrade_env(v):
+    """Update values written by earlier releases, in place. Returns True if anything changed."""
+    changed = False
+    for key, old in OLD_FLOATING_TAGS.items():
+        if v.get(key) == old:
+            v[key] = ""
+            changed = True
+    return changed
 
 
 # --------------------------------------------------------------------------- prompts
@@ -373,6 +395,15 @@ def render_caddyfile(v, urls):
                 "\t}",
                 '\trespond @unpaired "Forbidden" 403',
             ]
+        if name == "photos":
+            # Immich's first-admin sign-up needs no login until an admin exists, and this link is
+            # public from the moment the stack starts. The installer creates the admin through
+            # the loopback port instead, so nobody can claim it from outside. (Immich matches
+            # routes regardless of case and repeated slashes, hence the regexp.)
+            out += [
+                "\t@adminsignup path_regexp (?i)^/+api/+auth/+admin-sign-up",
+                '\trespond @adminsignup "Forbidden" 403',
+            ]
         out.append(f"\treverse_proxy {ups[name]}")
         out += ["}", ""]
     EDGE_CADDYFILE.parent.mkdir(parents=True, exist_ok=True)
@@ -504,6 +535,7 @@ def configure():
     old = read_env(ENV_FILE)
     defaults = read_env(ENV_EXAMPLE)
     v = {**defaults, **old}
+    upgrade_env(v)
 
     # Migrate pre-wizard .env files (HUB_DOMAIN=nonna.example.com).
     if not v.get("BASE_DOMAIN") and is_domain(old.get("HUB_DOMAIN", "")):
@@ -719,6 +751,12 @@ def main(argv):
     elif cmd == "ha-bootstrap":
         v = read_env(ENV_FILE)
         bootstrap_homeassistant(v, build_urls(v))
+    elif cmd == "upgrade-env":
+        v = read_env(ENV_FILE)
+        if upgrade_env(v):
+            write_env(v)
+            print("  \u2714 Image versions: now the ones tested with this NonnaHub release (docker-compose.yml).")
+        render_caddyfile(v, build_urls(v))
     elif cmd == "immich-album":
         immich_album()
     elif cmd == "step" and len(argv) == 3:

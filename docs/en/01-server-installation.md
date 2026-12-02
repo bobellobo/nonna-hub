@@ -67,7 +67,7 @@ Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secr
 >
 > The link works only while setup runs. On Windows the installer will also fetch a portable Python by itself. Until then, finish in the terminal as below.
 
-## 4. Finish the setup (5 minutes)
+## 4. Accounts for you (5 minutes, in the terminal)
 
 **Home Assistant** (link "Family / caregivers"):
 
@@ -81,10 +81,17 @@ Redo it any time with `./INSTALL.sh step homeassistant`; it only does what is mi
 
 > **Windows, or Linux without Python 3.9+**: the installer still asks you to open Home Assistant directly (**http://localhost:8123** on the server, or `ssh -L 8123:127.0.0.1:8123 you@your-server` from your computer), create the owner account, then create a long-lived token (your name > **Security** > **Long-lived access tokens**) and paste it. It then sets up the proxy and the dashboard itself.
 
-**Immich** (link "Family photos"):
-1. Open it and create the admin account.
-2. **Account settings > API Keys > New API Key** (keep all permissions selected), then copy it.
-3. Paste it when the installer asks, or later with `./INSTALL.sh immich-key`. The installer then creates an album named after the tablet's name (e.g. **Photos for Nonna**) in this account: the slideshow shows only the photos in that album.
+**Immich** (link "Family photos"), the same way, **without opening Immich**:
+- **First install:** it asks for your name, an email (only used to log in; Immich sends no email) and a password (at least 8 characters, typed twice). That creates the Immich **administrator** and skips Immich's welcome screens: every setting stays under **Administration** in Immich.
+- **Immich already has an administrator:** it asks you to log in with it. Press Enter with no email to paste an API key instead (in Immich: **Account settings > API Keys > New API Key**, all permissions).
+
+It then creates its own API key and an album named after the tablet's name (e.g. **Photos for Nonna**): the slideshow shows only the photos in that album. Redo it with `./INSTALL.sh step photos`.
+
+On a public domain, Immich's "create the first administrator" page is open to anyone until an administrator exists, so NonnaHub's proxy refuses it from outside: the installer creates the administrator through the server itself.
+
+> **Windows, or Linux without Python 3.9+**: open the photos link, create the administrator, create an API key (**Account settings > API Keys > New API Key**, all permissions) and paste it when the installer asks.
+
+Check everything with `./INSTALL.sh status`: each step shows ✔, or ✘ with the reason.
 
 Then go on to [tablet setup](02-tablet-setup.md).
 
@@ -93,11 +100,22 @@ Then go on to [tablet setup](02-tablet-setup.md).
 | Command | What it does |
 |---|---|
 | `./INSTALL.sh status` | Container list, health checks and the setup checklist (✔ / ✘ per step, and why) |
-| `./INSTALL.sh step homeassistant` | Redo the Home Assistant step (safe to repeat: it only does what is missing) |
+| `./INSTALL.sh step homeassistant` / `step photos` | Redo one setup step (safe to repeat: it only does what is missing) |
 | `./INSTALL.sh links` | Print the links again |
-| `./INSTALL.sh update` | Download new versions and restart |
+| `./INSTALL.sh update` | Apply a NonnaHub update (after `git pull`) and restart |
 | `./INSTALL.sh logs [service]` | Live logs (e.g. `logs homeassistant`) |
 | `./INSTALL.sh stop` | Stop everything (data is kept) |
+
+## Versions and updates
+Each NonnaHub release uses exact versions of Home Assistant, Immich, Jitsi and the rest, tested together. Updating never pulls an untested version on its own.
+
+To update: back up first (see below), then
+```sh
+git pull
+./INSTALL.sh update
+```
+
+To try a newer version of a single service, set it in `docker/.env` (e.g. `IMMICH_VERSION=v3.5.0` or `HOMEASSISTANT_VERSION=2026.12.0`) and run `./INSTALL.sh update`. Clear the value to go back to the tested version. Immich and Home Assistant upgrade their databases when they start, so **going back to an older version needs your backup**.
 
 ## Backups
 Everything important is in the `data/` folder (photos, Home Assistant) and in Docker volumes (Immich database). Until `INSTALL.sh backup` exists (see the [roadmap](../ROADMAP.md)), back up `data/` and `docker/.env` regularly.

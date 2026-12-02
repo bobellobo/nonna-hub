@@ -12,6 +12,7 @@ import getpass
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 import time
@@ -75,6 +76,39 @@ TEXTS = {
         "ph_gave_up": "Photos step not finished. Redo it with: ./INSTALL.sh step photos",
         "ph_failed": "Immich refused",
         "not_used": "not used (photos are turned off)",
+        "fa_title": "Family (Home Assistant and Immich accounts, tablet album)",
+        "fa_none": "no family member yet",
+        "fa_not_in_album": "no access to the tablet album yet: {}",
+        "fa_needs": "do the {} step first",
+        "fa_current": "Family now:",
+        "fa_nobody": "  (nobody yet)",
+        "fa_shared": "Tablet album shared with {}.",
+        "fa_add": "Add a family member?",
+        "fa_add_more": "Add another family member?",
+        "fa_intro": "Each person gets a Home Assistant account (alerts, the note, ringing the tablet)\n"
+                    "  and an Immich account (photos for the tablet), with the same initial password.",
+        "fa_intro_ha": "Each person gets a Home Assistant account (alerts, the note, ringing the tablet).",
+        "fa_name": "Their name, as the family calls them (e.g. Julie)",
+        "fa_username": "Home Assistant username (lowercase, no spaces)",
+        "fa_username_taken": "That username is already used.",
+        "fa_email": "Email for Immich (only to log in; no email is sent)",
+        "fa_email_taken": "That email already has an Immich account.",
+        "fa_password": "Initial password (at least 8 characters; Enter keeps the one shown)",
+        "fa_ha_ok": "Home Assistant account created for {}.",
+        "fa_im_ok": "Immich account created for {}, with access to the tablet album.",
+        "fa_failed": "Not created",
+        "fa_send": "Send this to {} (by message, or read it to them):",
+        "fa_message": (
+            "Hello {name}! Here is how to help {senior} with NonnaHub.\n"
+            "1. Install the \"Home Assistant\" app. Server: {care}\n"
+            "   Username: {username}   Password: {password}\n"
+            "   Allow notifications: that is how you get {senior}'s alerts and calls.\n"
+            "{photos}"
+            "You can change your password in each app (your profile)."),
+        "fa_message_photos": (
+            "2. Install the \"Immich\" app. Server: {photos}\n"
+            "   Email: {email}   Password: {password}\n"
+            "   Add photos to the album \"{album}\": they appear on {senior}'s tablet.\n"),
         "step_done": "Step done.",
         "done": "done",
         "todo": "to do",
@@ -135,6 +169,39 @@ TEXTS = {
         "ph_gave_up": "Étape Photos non terminée. Refaites-la avec : ./INSTALL.sh step photos",
         "ph_failed": "Immich a refusé",
         "not_used": "non utilisée (photos désactivées)",
+        "fa_title": "Famille (comptes Home Assistant et Immich, album de la tablette)",
+        "fa_none": "pas encore de membre de la famille",
+        "fa_not_in_album": "pas encore accès à l'album de la tablette : {}",
+        "fa_needs": "faites d'abord l'étape {}",
+        "fa_current": "La famille aujourd'hui :",
+        "fa_nobody": "  (personne pour l'instant)",
+        "fa_shared": "Album de la tablette partagé avec {}.",
+        "fa_add": "Ajouter un membre de la famille ?",
+        "fa_add_more": "Ajouter un autre membre de la famille ?",
+        "fa_intro": "Chaque personne reçoit un compte Home Assistant (alertes, mot du jour, faire sonner la\n"
+                    "  tablette) et un compte Immich (photos de la tablette), avec le même mot de passe initial.",
+        "fa_intro_ha": "Chaque personne reçoit un compte Home Assistant (alertes, mot du jour, faire sonner la tablette).",
+        "fa_name": "Son prénom, comme la famille l'appelle (ex. Julie)",
+        "fa_username": "Nom d'utilisateur Home Assistant (minuscules, sans espaces)",
+        "fa_username_taken": "Ce nom d'utilisateur est déjà pris.",
+        "fa_email": "E-mail pour Immich (seulement pour se connecter ; aucun e-mail n'est envoyé)",
+        "fa_email_taken": "Cet e-mail a déjà un compte Immich.",
+        "fa_password": "Mot de passe initial (8 caractères minimum ; Entrée garde celui affiché)",
+        "fa_ha_ok": "Compte Home Assistant créé pour {}.",
+        "fa_im_ok": "Compte Immich créé pour {}, avec accès à l'album de la tablette.",
+        "fa_failed": "Non créé",
+        "fa_send": "Envoyez ceci à {} (par message, ou lisez-le-lui) :",
+        "fa_message": (
+            "Bonjour {name} ! Voici comment aider {senior} avec NonnaHub.\n"
+            "1. Installez l'application « Home Assistant ». Serveur : {care}\n"
+            "   Nom d'utilisateur : {username}   Mot de passe : {password}\n"
+            "   Autorisez les notifications : c'est ainsi que vous recevez les alertes et appels de {senior}.\n"
+            "{photos}"
+            "Vous pouvez changer votre mot de passe dans chaque application (votre profil)."),
+        "fa_message_photos": (
+            "2. Installez l'application « Immich ». Serveur : {photos}\n"
+            "   E-mail : {email}   Mot de passe : {password}\n"
+            "   Ajoutez des photos à l'album « {album} » : elles s'affichent sur la tablette de {senior}.\n"),
         "step_done": "Étape terminée.",
         "done": "fait",
         "todo": "à faire",
@@ -161,6 +228,9 @@ class TerminalUI:
 
     def ask(self, label, default="", validate=None):
         return wizard.ask(label, default, validate)
+
+    def ask_yes(self, label, default=True):
+        return wizard.ask_yes(label, default)
 
     def secret(self, label):
         try:
@@ -556,7 +626,166 @@ class PhotosStep(Step):
         return key
 
 
-STEPS = [HomeAssistantStep(), PhotosStep()]
+# --------------------------------------------------------------------------- family
+def readable_password():
+    """Easy to read aloud or type on a phone: 3 groups of 4, no look-alike characters."""
+    alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+    return "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(3))
+
+
+class FamilyStep(Step):
+    """Accounts for each family member: Home Assistant (non-admin) and Immich, plus the tablet album.
+    Redoable to add people later. The apps are the list: nothing about the family is stored here."""
+
+    name = "family"
+
+    def title(self, v):
+        return texts(v)["fa_title"]
+
+    @staticmethod
+    def photos_used(v):
+        return PhotosStep().used(v)
+
+    def ha_family(self, v):
+        _, res = ha_api("family-list", env={"HA_TOKEN": v.get("HA_TOKEN", "")}, capture=True)
+        return res if res and res.get("ok") else None
+
+    def immich_family(self, v):
+        """(non-admin users, IDs of users who can open the tablet album), or None."""
+        key, album = v.get("IMMICH_API_KEY"), v.get("IMMICH_ALBUM_ID")
+        code, users = PhotosStep.call(v, "GET", "/admin/users", key=key)
+        code2, info = PhotosStep.call(v, "GET", f"/albums/{album}?withoutAssets=true", key=key)
+        if code != 200 or code2 != 200:
+            return None
+        members = {au["user"]["id"] for au in info.get("albumUsers", [])}
+        return [u for u in users if not u.get("isAdmin") and not u.get("deletedAt")], members
+
+    def prerequisites(self, v):
+        """Names of the steps that must be done first (their access is reused here)."""
+        st = HomeAssistantStep().status(v) or {}
+        missing = [] if st.get("token") == "ok" and st.get("admin") else ["homeassistant"]
+        if self.photos_used(v) and not PhotosStep().check(v)[0]:
+            missing.append("photos")
+        return missing
+
+    def check(self, v):
+        t = texts(v)
+        missing = self.prerequisites(v)
+        if missing:
+            return False, [t["fa_needs"].format(", ".join(missing))]
+        ha = self.ha_family(v)
+        if ha is None:
+            return False, [t["ha_down"]]
+        reasons = []
+        people = len(ha["family"])
+        if self.photos_used(v):
+            im = self.immich_family(v)
+            if im is None:
+                return False, [t["ph_down"]]
+            users, members = im
+            people += len(users)
+            outside = [u["name"] for u in users if u["id"] not in members]
+            if outside:
+                reasons.append(t["fa_not_in_album"].format(", ".join(outside)))
+        if not people:
+            reasons.append(t["fa_none"])
+        return not reasons, reasons
+
+    def run(self, v, ui):
+        t = texts(v)
+        missing = self.prerequisites(v)
+        if missing:
+            ui.warn(t["fa_needs"].format(", ".join(missing)))
+            return False
+        photos = self.photos_used(v)
+        ha = self.ha_family(v)
+        im = self.immich_family(v) if photos else ([], set())
+        if ha is None or im is None:
+            ui.warn(t["ha_down"] if ha is None else t["ph_down"])
+            return False
+        users, members = im
+
+        # Everyone with an Immich account should see the tablet album (added by hand before, too).
+        outside = [u for u in users if u["id"] not in members]
+        if outside and self.share_album(v, [u["id"] for u in outside]):
+            ui.ok(t["fa_shared"].format(", ".join(u["name"] for u in outside)))
+
+        ui.say("\n  " + t["fa_current"])
+        names = sorted({p["name"] for p in ha["family"]} | {u["name"] for u in users}, key=str.casefold)
+        ui.say("\n".join(f"    - {n}" for n in names) if names else t["fa_nobody"])
+
+        taken_users = set(ha["usernames"])
+        taken_emails = {u["email"].lower() for u in PhotosStep.call(
+            v, "GET", "/admin/users", key=v.get("IMMICH_API_KEY"))[1] or []} if photos else set()
+        first = True
+        while ui.ask_yes(t["fa_add"] if first and not names else t["fa_add_more"], default=not names and first):
+            first = False
+            ui.say("  " + t["fa_intro" if photos else "fa_intro_ha"])
+            self.add_person(v, ui, photos, taken_users, taken_emails)
+        done, reasons = self.check(v)
+        for r in reasons:
+            ui.warn(r)
+        return done
+
+    def share_album(self, v, user_ids):
+        code, _ = PhotosStep.call(v, "PUT", f"/albums/{v['IMMICH_ALBUM_ID']}/users",
+                                  {"albumUsers": [{"userId": i, "role": "editor"} for i in user_ids]},
+                                  key=v.get("IMMICH_API_KEY"))
+        return code == 200
+
+    def add_person(self, v, ui, photos, taken_users, taken_emails):
+        t = texts(v)
+        name = ui.ask(t["fa_name"], "", lambda x: bool(x.strip()) and wizard.is_safe_text(x)).strip()
+        default_user = re.sub(r"[^a-z0-9._-]", "", name.casefold().replace(" ", "."))
+        while True:
+            username = ui.ask(t["fa_username"], default_user,
+                              lambda x: bool(re.fullmatch(r"[a-z0-9._@-]+", x.strip().casefold()))).strip().casefold()
+            if username not in taken_users:
+                break
+            ui.warn(t["fa_username_taken"])
+        email = ""
+        while photos:
+            email = ui.ask(t["fa_email"], "", lambda x: bool(EMAIL_RE.match(x.strip()))).strip().lower()
+            if email not in taken_emails:
+                break
+            ui.warn(t["fa_email_taken"])
+        password = ui.ask(t["fa_password"], readable_password(), lambda x: len(x) >= 8 and " " not in x)
+
+        _, res = ha_api("family-add", env={"HA_TOKEN": v["HA_TOKEN"], "FAM_NAME": name,
+                                           "FAM_USERNAME": username, "FAM_PASSWORD": password}, capture=True)
+        if not (res and res.get("ok")):
+            ui.warn(f"{t['fa_failed']}: {(res or {}).get('message') or (res or {}).get('error')}")
+            return
+        taken_users.add(username)
+        ui.ok(t["fa_ha_ok"].format(name))
+
+        photos_part = ""
+        if photos:
+            # No forced password change: the same password works in both apps, and the message
+            # tells them how to change it. Immich's minimum (8) is checked above.
+            code, user = PhotosStep.call(v, "POST", "/admin/users", {
+                "email": email, "password": password, "name": name, "shouldChangePassword": False,
+            }, key=v["IMMICH_API_KEY"])
+            if code in (200, 201) and user and self.share_album(v, [user["id"]]):
+                taken_emails.add(email)
+                ui.ok(t["fa_im_ok"].format(name))
+                code, info = PhotosStep.call(v, "GET", f"/albums/{v['IMMICH_ALBUM_ID']}?withoutAssets=true",
+                                             key=v["IMMICH_API_KEY"])
+                album = (info or {}).get("albumName", "")
+                photos_part = t["fa_message_photos"].format(
+                    photos=wizard.build_urls(v).get("photos", ""), email=email, password=password,
+                    album=album, senior=v.get("SENIOR_NAME") or "Nonna")
+            else:
+                ui.warn(f"{t['fa_failed']} (Immich): {(user or {}).get('message') if isinstance(user, dict) else code}")
+
+        message = t["fa_message"].format(
+            name=name.split()[0], senior=v.get("SENIOR_NAME") or "Nonna", care=wizard.build_urls(v).get("care", ""),
+            username=username, password=password, photos=photos_part)
+        ui.say("\n  " + t["fa_send"].format(name))
+        ui.say("\n".join("  | " + line for line in message.splitlines()) + "\n")
+
+
+STEPS = [HomeAssistantStep(), PhotosStep(), FamilyStep()]
 BY_NAME = {s.name: s for s in STEPS}
 
 

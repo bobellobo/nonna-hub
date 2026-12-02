@@ -739,7 +739,7 @@ def immich_album():
     v["IMMICH_ALBUM_ID"] = album_id
     write_env(v)
     print(f"  ✔ {verb} the Immich album '{name}': the slideshow shows only its photos."
-          " Share it with the family in Immich (open the album > Share).")
+          " The family step shares it with each family member.")
 
 
 def main(argv):

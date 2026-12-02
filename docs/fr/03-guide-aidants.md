@@ -8,10 +8,13 @@ Au quotidien, la famille passe par deux applis gratuites :
 
 Les appels vidéo se font simplement avec un lien dans le navigateur (ou l'appli Jitsi Meet).
 
+## Vos comptes
+L'administrateur ajoute chaque membre de la famille avec `./INSTALL.sh step family` (à refaire quand on veut pour ajouter quelqu'un). Cela crée votre compte Home Assistant et votre compte Immich avec le même mot de passe initial, vous donne accès à l'album de la tablette, et affiche un court message à vous envoyer : les deux liens, votre nom d'utilisateur, votre e-mail et votre mot de passe. Vous pouvez changer votre mot de passe dans chaque appli (votre profil).
+
 Home Assistant s'ouvre sur le tableau de bord **NonnaHub** (aussi dans son menu latéral), pour tous les comptes. Tout y est : faire sonner la tablette, le lien de la salle vidéo, le message affiché sur la tablette et l'activité récente (urgences, appels, sonneries).
 
 ## Recevoir les alertes sur son téléphone (à faire en premier)
-1. Installez l'appli **Home Assistant** ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) et connectez-vous avec le lien aidants et le compte créé pour vous par l'administrateur.
+1. Installez l'appli **Home Assistant** ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) et connectez-vous avec le lien aidants, le nom d'utilisateur et le mot de passe du message de l'administrateur.
 2. Autorisez les notifications quand l'appli le demande. C'est tout : chaque téléphone connecté à l'appli reçoit les alertes automatiquement, livrées tout de suite même téléphone en veille. Elles apparaissent aussi dans le panneau **Notifications** de Home Assistant.
    Pour exclure un téléphone, ou ajouter d'autres moyens d'alerte, l'administrateur modifie **Paramètres > Automatisations et scènes > Scripts > « NonnaHub – Alert family »**.
 3. Testez avec le bouton **Urgence** de la tablette. Prévenez tout le monde avant !
@@ -29,9 +32,10 @@ Les alertes apparaissent aussi dans le panneau **Notifications** de Home Assista
 Sur le tableau de bord **NonnaHub**, tapez le texte dans **Message affiché sur la tablette** (255 caractères max) puis appuyez sur Entrée. La tablette l'affiche en moins d'une minute.
 
 ## Envoyer des photos
-1. Installez l'appli **Immich** et connectez-vous avec le lien photos (l'administrateur crée votre compte dans **Administration > Utilisateurs**). À la première connexion, Immich demande un nouveau mot de passe : il faut **au moins 8 caractères**, sinon il affiche seulement une erreur.
-2. L'administrateur partage l'album de la tablette (ex. **Photos pour Nonna**, créé par l'installateur dans son compte) avec chaque membre de la famille : ouvrez l'album > **Partager** > ajoutez la personne.
-3. Ajoutez des photos à cet album depuis votre téléphone.
+1. Installez l'appli **Immich** et connectez-vous avec le lien photos, l'e-mail et le mot de passe du message de l'administrateur. Si vous changez de mot de passe, Immich demande **au moins 8 caractères** (sinon il affiche seulement une erreur).
+2. L'album de la tablette (ex. **Photos pour Nonna**) est déjà partagé avec vous : ajoutez-y des photos depuis votre téléphone.
+
+Un compte créé à la main dans Immich (**Administration > Utilisateurs**) reçoit l'accès à l'album la prochaine fois que l'administrateur lance `./INSTALL.sh step family`.
 
 La tablette n'affiche que les photos de cet album. Vous pouvez renommer l'album, le diaporama le suit. S'il est supprimé, `./INSTALL.sh update` en crée un nouveau.
 

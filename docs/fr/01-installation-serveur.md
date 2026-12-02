@@ -67,13 +67,15 @@ Il affiche **vos liens** en chemin. Gardez l'*adresse de démarrage de la tablet
 
 Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs par défaut et les secrets sont conservés. Chaque étape peut aussi être refaite seule, ex. `./INSTALL.sh step access` pour changer de domaine (puis `step services` et `step proxy` pour l'appliquer). `./INSTALL.sh status` affiche ✔ ou ✘ pour chaque étape, avec la raison.
 
-> **Sans Python 3.9+** (`sudo apt install python3` sur Debian/Ubuntu/Raspberry Pi OS ; Windows pour l'instant), les questions tournent dans un petit conteneur et quelques étapes vous demandent d'agir à la main : elles sont signalées plus bas.
+> **Windows :** rien à installer à part Docker Desktop. Au premier lancement, `INSTALL.bat` télécharge le Python portable officiel de python.org (« embeddable »), environ 12 Mo, dans `installer\.python`, vérifie sa somme de contrôle et l'utilise pour les mêmes étapes que sous Linux. Rien n'est installé dans Windows et aucun droit administrateur n'est nécessaire. Si ce téléchargement échoue (pas d'internet, proxy qui bloque python.org), il se rabat sur un Python 3.9+ installé, ou sur les étapes à la main ci-dessous.
+>
+> **Sans Python 3.9+** (`sudo apt install python3` sur Debian/Ubuntu/Raspberry Pi OS), les questions tournent dans un petit conteneur et quelques étapes vous demandent d'agir à la main : elles sont signalées plus bas.
 
 > **Bientôt : la configuration dans le navigateur, sans SSH.** L'installateur posera bientôt ici seulement les premières questions (langue, mode de connexion, domaine), puis donnera un lien pour terminer tout le reste dans votre navigateur, depuis un ordinateur ou un téléphone :
 > - **mode domaine :** `https://<votre domaine>/setup/…`, via le HTTPS de NonnaHub ;
 > - **modes Wi-Fi maison et Tailscale :** l'adresse du serveur sur votre réseau.
 >
-> Le lien ne fonctionne que pendant la configuration. Sous Windows, l'installateur récupérera aussi seul un Python portable. En attendant, terminez dans le terminal comme ci-dessous.
+> Le lien ne fonctionne que pendant la configuration. En attendant, terminez dans le terminal comme ci-dessous.
 
 ## 4. Les comptes (5 minutes, dans le terminal)
 
@@ -87,7 +89,7 @@ Il crée ensuite son propre jeton, autorise Home Assistant derrière le proxy de
 
 Refaites-la quand vous voulez avec `./INSTALL.sh step homeassistant` ; elle ne fait que ce qui manque.
 
-> **Windows, ou Linux sans Python 3.9+** : l'installateur vous demande encore d'ouvrir Home Assistant directement (**http://localhost:8123** sur le serveur, ou `ssh -L 8123:127.0.0.1:8123 vous@votre-serveur` depuis votre ordinateur), de créer le compte propriétaire, puis de créer un jeton longue durée (votre nom > **Sécurité** > **Jetons d'accès longue durée**) et de le coller. Il règle ensuite lui-même le proxy et le tableau de bord.
+> **Sans Python** (Linux sans Python 3.9+, ou Windows si le Python portable n'a pas pu être téléchargé) : l'installateur vous demande encore d'ouvrir Home Assistant directement (**http://localhost:8123** sur le serveur, ou `ssh -L 8123:127.0.0.1:8123 vous@votre-serveur` depuis votre ordinateur), de créer le compte propriétaire, puis de créer un jeton longue durée (votre nom > **Sécurité** > **Jetons d'accès longue durée**) et de le coller. Il règle ensuite lui-même le proxy et le tableau de bord.
 
 **Immich** (lien « Photos de famille »), de la même façon, **sans ouvrir Immich** :
 - **Première installation :** il demande votre nom, un e-mail (seulement pour se connecter ; Immich n'envoie aucun e-mail) et un mot de passe (8 caractères minimum, saisi deux fois). Cela crée l'**administrateur** Immich et passe les écrans d'accueil d'Immich : tous les réglages restent dans **Administration** dans Immich.
@@ -97,11 +99,11 @@ Il crée ensuite sa propre clé API et un album au nom de la personne (ex. **Pho
 
 Sur un domaine public, la page « créer le premier administrateur » d'Immich est ouverte à tous tant qu'aucun administrateur n'existe : le proxy de NonnaHub la refuse donc depuis l'extérieur, et l'installateur crée l'administrateur directement sur le serveur.
 
-> **Windows, ou Linux sans Python 3.9+** : ouvrez le lien photos, créez l'administrateur, créez une clé API (**Paramètres du compte > Clés API > Nouvelle clé API**, toutes les permissions) et collez-la quand l'installateur la demande.
+> **Sans Python** (Linux sans Python 3.9+, ou Windows si le Python portable n'a pas pu être téléchargé) : ouvrez le lien photos, créez l'administrateur, créez une clé API (**Paramètres du compte > Clés API > Nouvelle clé API**, toutes les permissions) et collez-la quand l'installateur la demande.
 
 **Famille** (à refaire quand vous voulez avec `./INSTALL.sh step family`) : pour chaque personne, l'installateur demande son prénom, un nom d'utilisateur Home Assistant, un e-mail pour Immich et un mot de passe initial (Entrée garde celui proposé, facile à taper). Il crée les deux comptes (pas administrateurs), partage l'album de la tablette avec elle pour qu'elle puisse ajouter des photos, et affiche un message à lui envoyer avec les liens et ses identifiants. Il donne aussi accès à l'album aux comptes Immich créés à la main.
 
-> **Windows, ou Linux sans Python 3.9+** : créez les comptes de la famille à la main (Home Assistant : **Paramètres > Personnes > Ajouter une personne** ; Immich : **Administration > Utilisateurs**) et partagez l'album avec eux (ouvrez l'album > **Partager**).
+> **Sans Python** (Linux sans Python 3.9+, ou Windows si le Python portable n'a pas pu être téléchargé) : créez les comptes de la famille à la main (Home Assistant : **Paramètres > Personnes > Ajouter une personne** ; Immich : **Administration > Utilisateurs**) et partagez l'album avec eux (ouvrez l'album > **Partager**).
 
 Vérifiez le tout avec `./INSTALL.sh status` : chaque étape affiche ✔, ou ✘ avec la raison.
 

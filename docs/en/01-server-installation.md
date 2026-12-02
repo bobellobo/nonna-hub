@@ -67,13 +67,15 @@ It prints **your links** along the way. Keep the *tablet start URL* private: it 
 
 Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secrets are kept. Each step can also be redone on its own, e.g. `./INSTALL.sh step access` to change the domain (then `step services` and `step proxy` to apply it). `./INSTALL.sh status` shows ✔ or ✘ for each step, with the reason.
 
-> **Without Python 3.9+** (`sudo apt install python3` on Debian/Ubuntu/Raspberry Pi OS; Windows for now), the questions run in a small container and a few steps ask you to do things by hand: they are mentioned below.
+> **Windows:** nothing to install besides Docker Desktop. On first run `INSTALL.bat` downloads python.org's official portable ("embeddable") Python, about 12 MB, into `installer\.python`, checks its checksum and uses it for the same steps as on Linux. Nothing is installed in Windows and no admin rights are needed. If that download fails (no internet, a proxy blocking python.org), it falls back to an installed Python 3.9+, or to the hand-done steps below.
+>
+> **Without Python 3.9+** (`sudo apt install python3` on Debian/Ubuntu/Raspberry Pi OS), the questions run in a small container and a few steps ask you to do things by hand: they are mentioned below.
 
 > **Coming soon: setup in the browser, without SSH.** The installer will soon ask only the first questions here (language, connection mode, domain), then give you a link to finish everything else in your browser, from a computer or a phone:
 > - **domain mode:** `https://<your domain>/setup/…`, over NonnaHub's own HTTPS;
 > - **home Wi-Fi and Tailscale modes:** the server's address on your network.
 >
-> The link works only while setup runs. On Windows the installer will also fetch a portable Python by itself. Until then, finish in the terminal as below.
+> The link works only while setup runs. Until then, finish in the terminal as below.
 
 ## 4. Accounts (5 minutes, in the terminal)
 
@@ -87,7 +89,7 @@ It then creates its own token, allows Home Assistant behind NonnaHub's proxy (Ho
 
 Redo it any time with `./INSTALL.sh step homeassistant`; it only does what is missing.
 
-> **Windows, or Linux without Python 3.9+**: the installer still asks you to open Home Assistant directly (**http://localhost:8123** on the server, or `ssh -L 8123:127.0.0.1:8123 you@your-server` from your computer), create the owner account, then create a long-lived token (your name > **Security** > **Long-lived access tokens**) and paste it. It then sets up the proxy and the dashboard itself.
+> **Without Python** (Linux without Python 3.9+, or Windows when the portable Python could not be downloaded): the installer still asks you to open Home Assistant directly (**http://localhost:8123** on the server, or `ssh -L 8123:127.0.0.1:8123 you@your-server` from your computer), create the owner account, then create a long-lived token (your name > **Security** > **Long-lived access tokens**) and paste it. It then sets up the proxy and the dashboard itself.
 
 **Immich** (link "Family photos"), the same way, **without opening Immich**:
 - **First install:** it asks for your name, an email (only used to log in; Immich sends no email) and a password (at least 8 characters, typed twice). That creates the Immich **administrator** and skips Immich's welcome screens: every setting stays under **Administration** in Immich.
@@ -97,11 +99,11 @@ It then creates its own API key and an album named after the tablet's name (e.g.
 
 On a public domain, Immich's "create the first administrator" page is open to anyone until an administrator exists, so NonnaHub's proxy refuses it from outside: the installer creates the administrator through the server itself.
 
-> **Windows, or Linux without Python 3.9+**: open the photos link, create the administrator, create an API key (**Account settings > API Keys > New API Key**, all permissions) and paste it when the installer asks.
+> **Without Python** (Linux without Python 3.9+, or Windows when the portable Python could not be downloaded): open the photos link, create the administrator, create an API key (**Account settings > API Keys > New API Key**, all permissions) and paste it when the installer asks.
 
 **Family** (redo any time with `./INSTALL.sh step family`): for each person, the installer asks their name, a Home Assistant username, an email for Immich and an initial password (Enter keeps a generated, easy-to-type one). It creates both accounts (not administrators), shares the tablet album with them so they can add photos, and prints a message to send them with the links and their login. It also gives album access to any Immich account you created by hand.
 
-> **Windows, or Linux without Python 3.9+**: create the family's accounts by hand (Home Assistant: **Settings > People > Add person**; Immich: **Administration > Users**) and share the album with them (open the album > **Share**).
+> **Without Python** (Linux without Python 3.9+, or Windows when the portable Python could not be downloaded): create the family's accounts by hand (Home Assistant: **Settings > People > Add person**; Immich: **Administration > Users**) and share the album with them (open the album > **Share**).
 
 Check everything with `./INSTALL.sh status`: each step shows ✔, or ✘ with the reason.
 

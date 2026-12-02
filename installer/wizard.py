@@ -886,6 +886,13 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    # Python run with -I (the container) or the Windows embeddable Python (its ._pth file
+    # isolates it) does not put the script's folder on sys.path: `import steps` needs it.
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    if os.name == "nt":
+        os.system("")  # turns on the console's colour codes (VT mode) in older Windows consoles
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8")

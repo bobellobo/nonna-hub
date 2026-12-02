@@ -7,7 +7,7 @@ State on 2026-12-02: the maintainer's personal deployment (VPS, public-domain mo
 
 **Priority decided 2026-12-01: the installer comes before fine-tuning features.** Pick up with, in this order:
 1. **Fresh-install test on the VPS: done (2026-12-02).** Wiped and reinstalled following the docs; every friction point is in the **Fresh-install friction log** below. The tablet guide (docs/*/02-*) is left until a real Android tablet is available.
-2. **Installer redesign** (see the section below): step model first, then the web GUI. Use the friction log to shape the steps.
+2. **Installer redesign** (see the section below; access and Python decisions made 2026-12-02): step model first, starting with the Home Assistant step, then the web GUI. Use the friction log to shape the steps.
 3. **Pin image versions** to the combination validated on the VPS. `docker compose images` only shows the floating tags; get the real versions with `docker image inspect --format '{{.RepoTags}} {{index .Config.Labels "org.opencontainers.image.version"}}' $(docker compose images -q)`. Note immich-kiosk needs Immich v3.2.0 or later.
 4. **Waiting for the real tablet — return to the home screen after a call:** code done (Jitsi embedded in the hub page). Verified on the VPS (2026-12-01) from a PC browser through the hub: the frame loads, and video and audio work both ways with a phone. **Still to verify on the real tablet:** camera and microphone inside the frame in Fully Kiosk, Hang up and Jitsi's own hang-up both return home, and a long call isn't cut by Fully's idle timer. A device on a network that blocks UDP (e.g. corporate Wi-Fi) gets no media at all; see the Jitsi TURN item under Next.
 
@@ -46,15 +46,23 @@ Goal: work out of the box for non-technical users, from the command line **or** 
 
 **Command line:** `./INSTALL.sh` runs all steps as today; `./INSTALL.sh step <name>` redoes one; `./INSTALL.sh status` shows a ✔/✘ checklist.
 
-**Web GUI:** `./INSTALL.sh gui` starts a stdlib-only web page (`http.server`) over the same steps: a checklist with Do/Redo buttons. It runs only while in use, binds `127.0.0.1` with a one-time key in the URL (it handles tokens and keys, so it must never be public). A VPS user reaches it through an SSH tunnel, the same one the HA reverse-proxy step already needs; a `--lan` option is for home servers. Rejected: a desktop GUI (headless servers, Tkinter often missing) and a page inside the hub (needs the stack running; Caddy can't drive Docker).
+**Web GUI (decided 2026-12-02).** A stdlib-only web page (`http.server`) over the same steps: a checklist with Do/Redo buttons. It runs only while setup is in progress (`./INSTALL.sh gui`, or offered at the end of the terminal part), is protected by a one-time key in its URL, and stops when done or after an idle timeout. It handles tokens and keys, so it is never left running. **How it is reached depends on the connection mode:**
+- **Domain mode (public):** through NonnaHub's own HTTPS, at `https://<BASE_DOMAIN>/setup/<one-time key>`. The installer process listens on `127.0.0.1` only; the hub/edge Caddy proxies `/setup/*` to it while it runs (and answers 404 otherwise). HTTPS needs the domain and Caddy first, so the **terminal asks only language, mode, domain (with the DNS check) and proxy**, brings Caddy up (host-Caddy import, or the bundled edge), then prints *"Continue in your browser: https://…/setup/…"*. Everything else (Home Assistant, photos, phones, family, tablet) happens on the page. Works from any browser, a phone included, with a real certificate and no tunnel.
+- **Home Wi-Fi and Tailscale modes (no domain):** the installer listens directly on the server's LAN or Tailscale address (`http://<LAN_IP or Tailscale IP>:<port>/setup/<one-time key>`). Tailscale traffic is encrypted; on the home LAN the one-time key and the short lifetime are the protection.
+- **Fallback for all modes:** `./INSTALL.sh gui --local` listens on `127.0.0.1` only, for an SSH tunnel (`ssh -L`) or a screen on the server; and every step stays available in the terminal.
 
-**Side benefit:** move the orchestration (compose up, health checks, token prompts, host Caddy copy) from `INSTALL.sh` and `install.ps1` into Python, so the CLI, the GUI and Windows share one code base. The launchers would only check prerequisites and start Python.
+Rejected: an SSH tunnel as the normal way (hard for non-technical users, and it drops: see the friction log); a raw public port (plain HTTP or a self-signed certificate, plus a firewall change); a desktop GUI (headless servers, Tkinter often missing); a page *inside* the hub (Caddy can't drive Docker; the hub only proxies to the installer while it runs).
 
-**Open questions (maintainer to decide):**
-- Is an SSH tunnel acceptable for reaching the GUI on a VPS?
-- Hosts without Python: the wizard then runs in a `python` container, which can't drive Docker. Ship a small installer image (Docker CLI + socket mount), or require Python on the host (easy on Linux, harder on Windows)?
+With the Home Assistant step automated (reverse-proxy setting through HA's websocket API, and ideally the owner account and token through its onboarding API), the install has **no direct-connection step left**.
 
-**Order:** (1) fresh-install test and friction log; (2) step model with `step` and `status` (CLI only); (3) web GUI on top; (4) extras: QR code for pairing, test alerts, the family step.
+**One Python code base, on the host (decided 2026-12-02).** Move the orchestration (compose up, health checks, token prompts, host Caddy copy) from `INSTALL.sh` and `install.ps1` into Python, so the CLI, the GUI and Windows share one code base. The launchers only check prerequisites and start Python:
+- **Linux / macOS:** the system `python3` (3.9+; Debian, Ubuntu and Raspberry Pi OS ship it). If missing, the launcher says how to install it (`sudo apt install python3`). The current `python:3.12-alpine` container fallback stays only for writing the config.
+- **Windows:** `INSTALL.bat` downloads python.org's official **embeddable** Python (a zip of about 10 MB, no admin rights, nothing installed system-wide) into the project folder on first run (e.g. `installer/.python/`, gitignored), checks its hash, and uses it. Users install nothing.
+- The code stays **stdlib-only**. Websocket calls to Home Assistant keep running inside the HA container (`installer/ha_api.py`, HA's own aiohttp).
+
+Rejected: an installer container with the Docker socket (host and container paths must match for compose bind mounts, which breaks on Windows `C:\` paths); keeping the bash/PowerShell split (everything written twice, and the GUI couldn't drive Docker); a Go rewrite (a release pipeline, and we'd leave "stdlib Python, no build").
+
+**Order:** (1) fresh-install test and friction log (done); (2) step model in Python with `step` and `status` (CLI only), starting with the **Home Assistant step** (no tunnel), and the embeddable Python on Windows; (3) web GUI on top, reached by mode as above; (4) extras: QR code for pairing, test alerts, the family step.
 
 ## Done
 **v0.1 – packaging**

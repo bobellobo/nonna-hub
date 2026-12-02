@@ -3,9 +3,10 @@
 #
 #   ./INSTALL.sh             first install, or re-configure + restart
 #   ./INSTALL.sh caddy       (existing Caddy) copy NonnaHub's config to /etc/caddy and reload
-#   ./INSTALL.sh ha-token    paste the Home Assistant token (enables the family note)
+#   ./INSTALL.sh step NAME   do or redo one setup step (homeassistant)
+#   ./INSTALL.sh ha-token    same as: step homeassistant
 #   ./INSTALL.sh immich-key  paste the Immich API key (enables the tablet slideshow)
-#   ./INSTALL.sh status      show containers and health
+#   ./INSTALL.sh status      show containers, health and the setup checklist
 #   ./INSTALL.sh update      pull new images and restart
 #   ./INSTALL.sh links       print the access links again
 #   ./INSTALL.sh logs [svc]  follow logs
@@ -45,8 +46,10 @@ check_prereqs() {
 }
 
 # ------------------------------------------------------------------ wizard runner
+host_python() { command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null; }
+
 wizard() {
-  if command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null; then
+  if host_python; then
     NONNA_HOST_OS="$(uname -s | tr '[:upper:]' '[:lower:]')" python3 "$ROOT/installer/wizard.py" "$@"
   else
     # immich-album talks to the Immich API: join the Immich container's network to reach it.
@@ -151,9 +154,24 @@ paste_ha_token() {
     wizard set HA_TOKEN "$token"
     compose up -d hub >/dev/null
     ok "Token saved, the tablet will now show the family note."
-    ha_proxy
-    ha_api default-dashboard
   fi
+}
+
+# The Home Assistant step (installer/steps.py): creates the owner account through HA's
+# onboarding API, or logs in to an existing one, to get the token; then the reverse-proxy
+# setting and the dashboard. Steps talk to Docker, so they need the host's Python; without it,
+# fall back to pasting a token by hand.
+ha_step() {
+  if host_python; then
+    wizard step homeassistant || true
+  else
+    [[ -z "$(env_get HA_TOKEN)" ]] && paste_ha_token
+    ha_proxy; ha_api default-dashboard
+  fi
+}
+
+need_host_python() {
+  host_python || die "This needs Python 3.9 or newer on this machine: sudo apt install python3"
 }
 
 paste_immich_key() {
@@ -223,7 +241,7 @@ install() {
   wizard summary
   # The links above only work once the host's Caddy serves the generated file.
   [[ "$(env_get PROXY_MODE)" == "host" ]] && host_caddy
-  [[ -z "$(env_get HA_TOKEN)" ]] && paste_ha_token
+  ha_step
   if [[ ",$(env_get COMPOSE_PROFILES)," == *",photos,"* && -z "$(env_get IMMICH_API_KEY)" ]]; then
     paste_immich_key
   fi
@@ -236,14 +254,15 @@ install() {
 case "${1:-install}" in
   install)    install ;;
   caddy)      host_caddy ;;
-  ha-token)   paste_ha_token ;;
+  step)       need_host_python; shift; wizard step "$@" ;;
+  ha-token)   ha_step ;;
   immich-key) paste_immich_key ;;
-  status)     compose ps; health ;;
+  status)     compose ps; health; if host_python; then wizard status || true; fi ;;
   update)     check_prereqs; wizard ha-bootstrap; start_stack; apply_repo_changes; health
-              ha_proxy; ha_api default-dashboard
+              ha_step
               [[ ",$(env_get COMPOSE_PROFILES)," == *",photos,"* ]] && tablet_album; true ;;
   links)      wizard summary ;;
   logs)       shift; compose logs -f --tail 100 "$@" ;;
   stop)       compose down ;;
-  *)          sed -n '2,13p' "$0"; exit 2 ;;
+  *)          sed -n '2,14p' "$0"; exit 2 ;;
 esac

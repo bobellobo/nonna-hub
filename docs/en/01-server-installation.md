@@ -65,20 +65,21 @@ Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secr
 > - **domain mode:** `https://<your domain>/setup/…`, over NonnaHub's own HTTPS;
 > - **home Wi-Fi and Tailscale modes:** the server's address on your network.
 >
-> The link works only while setup runs. The Home Assistant account and token below will then be created for you (no SSH tunnel), and on Windows the installer will fetch a portable Python by itself. Until then, follow the steps below.
+> The link works only while setup runs. On Windows the installer will also fetch a portable Python by itself. Until then, finish in the terminal as below.
 
 ## 4. Finish the setup (5 minutes)
 
 **Home Assistant** (link "Family / caregivers"):
 
-Until step 4 below is done, the caregiver link answers **"400: Bad Request"**. That's expected: Home Assistant rejects requests from a reverse proxy until it is allowed in its settings. The installer allows it for you once it has the token (Home Assistant restarts, about a minute); you only need a *direct* connection to create the account and the token.
+The installer does this part in the terminal, **without opening Home Assistant and without an SSH tunnel**:
+- **First install:** it asks for **your** name, a username and a password (at least 8 characters, typed twice and not shown). That creates the Home Assistant **owner account**, which you will use to manage NonnaHub (family members get their own accounts later). It also completes Home Assistant's welcome screens (time zone and language from the wizard).
+- **Home Assistant already has an owner** (e.g. re-installing, or a token that was deleted): it asks you to log in with that administrator account, including a two-factor code if you turned that on. Press Enter with no username to paste a long-lived token instead (in Home Assistant: your name > **Security** > **Long-lived access tokens**).
 
-1. Open Home Assistant **directly**, without the proxy:
-   - on a VPS, from your computer: `ssh -L 8123:127.0.0.1:8123 you@your-server`, then browse to **http://localhost:8123** (you can close the SSH window once the token is pasted);
-   - on a home server with a screen: open **http://localhost:8123** on the server itself.
-2. Create the owner account and complete the welcome steps.
-3. Click your name (bottom-left) > **Security** > **Long-lived access tokens** > **Create token**, then copy it.
-4. Paste it when the installer asks, or later with `./INSTALL.sh ha-token`. The installer then allows the reverse proxy, checks the caregiver link and confirms the setting (so Home Assistant doesn't undo it after 5 minutes). The caregiver link now works.
+It then creates its own token, allows Home Assistant behind NonnaHub's proxy (Home Assistant restarts, about a minute), checks the caregiver link and confirms the setting, and makes the **NonnaHub** dashboard everyone's home page. Until that is done, the caregiver link answers "400: Bad Request". Your password is not stored anywhere, only the token, in `docker/.env`.
+
+Redo it any time with `./INSTALL.sh step homeassistant`; it only does what is missing.
+
+> **Windows, or Linux without Python 3.9+**: the installer still asks you to open Home Assistant directly (**http://localhost:8123** on the server, or `ssh -L 8123:127.0.0.1:8123 you@your-server` from your computer), create the owner account, then create a long-lived token (your name > **Security** > **Long-lived access tokens**) and paste it. It then sets up the proxy and the dashboard itself.
 
 **Immich** (link "Family photos"):
 1. Open it and create the admin account.
@@ -91,7 +92,8 @@ Then go on to [tablet setup](02-tablet-setup.md).
 
 | Command | What it does |
 |---|---|
-| `./INSTALL.sh status` | Container list and health checks |
+| `./INSTALL.sh status` | Container list, health checks and the setup checklist (✔ / ✘ per step, and why) |
+| `./INSTALL.sh step homeassistant` | Redo the Home Assistant step (safe to repeat: it only does what is missing) |
 | `./INSTALL.sh links` | Print the links again |
 | `./INSTALL.sh update` | Download new versions and restart |
 | `./INSTALL.sh logs [service]` | Live logs (e.g. `logs homeassistant`) |
@@ -106,7 +108,7 @@ Everything important is in the `data/` folder (photos, Home Assistant) and in Do
 |---|---|
 | "port is already allocated" | Another program uses that port. Change the matching `*_PORT` in `docker/.env` and re-run. |
 | Tablet says "not paired" | Open the full start URL (with `?key=…`) once on the tablet. |
-| Family note never updates | The Home Assistant token is missing or was deleted: `./INSTALL.sh ha-token`. |
+| Family note never updates | The Home Assistant token is missing or was deleted: `./INSTALL.sh step homeassistant`. |
 | Video call connects but no sound/picture | UDP 10000 is not reachable: check the firewall/router, and that the public IP in the wizard is right. |
-| Home Assistant shows "400: Bad Request" | Reverse-proxy access isn't allowed yet: paste the token (step 4 of "Home Assistant" above), or run `./INSTALL.sh update`, which allows it again if needed. |
+| Home Assistant shows "400: Bad Request" | Reverse-proxy access isn't allowed yet: `./INSTALL.sh step homeassistant` allows it again. |
 | Slideshow shows "Forbidden" | Open it from the tablet's Photos button (the tablet key cookie is needed). |

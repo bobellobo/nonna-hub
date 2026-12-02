@@ -14,6 +14,9 @@ Commands:
   summary              Print the access links again.
   ha-bootstrap         Recreate missing Home Assistant starter files from docker/.env
                        (run by INSTALL update; never overwrites existing edits).
+  step NAME            Do (or redo) one setup step; each is safe to re-run. Needs the host's
+                       Python, since steps talk to Docker (see installer/steps.py).
+  status [--json]      Checklist of the setup steps (done / to do, and why).
   immich-album         Find or create the "Photos for <SENIOR_NAME>" album with IMMICH_API_KEY and save its
                        ID as IMMICH_ALBUM_ID (the only album the slideshow shows). Never
                        fails the install: problems are printed as warnings.
@@ -718,6 +721,12 @@ def main(argv):
         bootstrap_homeassistant(v, build_urls(v))
     elif cmd == "immich-album":
         immich_album()
+    elif cmd == "step" and len(argv) == 3:
+        import steps
+        return steps.cmd_step(argv[2])
+    elif cmd == "status":
+        import steps
+        return steps.cmd_status("--json" in argv)
     elif cmd == "set" and len(argv) in (3, 4):
         cmd_set(argv[2], argv[3] if len(argv) == 4 else None)
     elif cmd == "url" and len(argv) == 3:

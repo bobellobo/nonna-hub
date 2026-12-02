@@ -16,19 +16,34 @@ Commands:
                       5-minute auto-revert. A no-op when the stable setting already covers it.
   reverse-proxy --check
                       Read only: exit code 0 when the stable setting covers it, 1 otherwise.
+  status              Read only. Prints one result line (below): onboarding, token, admin,
+                      reverse_proxy, dashboard. HA_TOKEN may be empty.
+  token               Get a long-lived token for the installer, without the HA UI (read from
+                      the environment, never from the command line):
+                        HA_OWNER_NAME, HA_USERNAME, HA_PASSWORD   no owner yet: create it through
+                                         HA's onboarding API and finish the welcome screens
+                                         (HA_LANGUAGE, HA_TIME_ZONE)
+                        HA_USERNAME, HA_PASSWORD [, HA_MFA_CODE]  owner exists: log in through
+                                         HA's normal login flow (an admin account is required)
+                      The short-lived login session is revoked afterwards.
 
+"status" and "token" end with one line "@@result <JSON>" for installer/steps.py.
 Never breaks the install: problems are printed as warnings (exit code 1, which the launchers
 ignore). Keep this file ASCII-only (Windows pipes it through PowerShell).
 """
 
 import asyncio
 import ipaddress
+import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
-URL = "http://127.0.0.1:8123/api/websocket"
+BASE = "http://127.0.0.1:8123"
+URL = BASE + "/api/websocket"
+CLIENT_ID = BASE + "/"  # loopback client IDs are accepted by HA's IndieAuth checks
 DASHBOARD = "nonna-hub"  # url_path declared in homeassistant/packages/nonnahub.yaml
 
 
@@ -58,7 +73,7 @@ class TokenRefused(RuntimeError):
     pass
 
 
-async def connect(session, tries=40):
+async def connect(session, tries=40, token=None):
     # Home Assistant may still be starting (e.g. right after `INSTALL update` restarts it).
     import aiohttp
 
@@ -66,7 +81,7 @@ async def connect(session, tries=40):
         try:
             ws = await session.ws_connect(URL)
             await ws.receive_json()  # auth_required
-            await ws.send_json({"type": "auth", "access_token": os.environ.get("HA_TOKEN", "")})
+            await ws.send_json({"type": "auth", "access_token": token or os.environ.get("HA_TOKEN", "")})
             reply = await ws.receive_json()
             if reply.get("type") != "auth_ok":
                 raise TokenRefused("the Home Assistant token was refused (INSTALL ha-token to paste a new one)")
@@ -248,6 +263,161 @@ async def reverse_proxy(session, args):
     return 0
 
 
+# ---------------------------------------------------------------- status / token
+def result(**fields):
+    print("@@result " + json.dumps(fields))
+
+
+async def onboarding_state(session):
+    """'done' (finished: HA no longer serves the API), 'no_owner', or 'unfinished'."""
+    async with session.get(BASE + "/api/onboarding") as r:
+        if r.status == 404:
+            return "done", []
+        r.raise_for_status()
+        steps = await r.json()
+    done = [s["step"] for s in steps if s.get("done")]
+    if len(done) == len(steps):  # finished; the API stays served until HA restarts
+        return "done", done
+    return ("unfinished" if "user" in done else "no_owner"), done
+
+
+async def status(session, args):
+    import aiohttp
+
+    for _ in range(40):  # Home Assistant may still be starting
+        try:
+            onboarding, _ = await onboarding_state(session)
+            break
+        except (OSError, aiohttp.ClientError, asyncio.TimeoutError):
+            await asyncio.sleep(3)
+    else:
+        raise RuntimeError("Home Assistant did not answer")
+    out = {"onboarding": onboarding, "token": "missing", "admin": False,
+           "reverse_proxy": False, "dashboard": False}
+    if os.environ.get("HA_TOKEN"):
+        try:
+            api = await connect(session)
+        except TokenRefused:
+            out["token"] = "refused"
+        else:
+            try:
+                out["token"] = "ok"
+                out["admin"] = bool((await api.call("auth/current_user")).get("is_admin"))
+                if out["admin"]:
+                    out["reverse_proxy"] = allows_proxy((await api.call("http/config"))["stable"])
+                    core = ((await api.call("frontend/get_system_data", key="core")) or {}).get("value") or {}
+                    # NonnaHub, or another default an admin chose on purpose (never replaced).
+                    out["dashboard"] = core.get("default_panel") not in (None, "", "lovelace")
+            finally:
+                await api.ws.close()
+    result(**out)
+    return 0
+
+
+class LoginError(RuntimeError):
+    def __init__(self, code, message=""):
+        self.code = code
+        super().__init__(message or code)
+
+
+async def login_code(session, username, password, mfa_code):
+    """HA's normal login flow (what its login page does) -> authorization code."""
+    async with session.post(BASE + "/auth/login_flow", json={
+            "client_id": CLIENT_ID, "handler": ["homeassistant", None], "redirect_uri": CLIENT_ID}) as r:
+        flow = await r.json()
+    if r.status != 200 or "flow_id" not in flow:
+        raise LoginError("login_failed", f"login refused ({r.status}: {flow})")
+    url = f"{BASE}/auth/login_flow/{flow['flow_id']}"
+    step = {"username": username, "password": password}
+    for _ in range(3):
+        async with session.post(url, json={"client_id": CLIENT_ID, **step}) as r:
+            flow = await r.json()
+        if flow.get("type") == "create_entry":
+            return flow["result"]
+        errors = (flow.get("errors") or {}).get("base")
+        if errors in ("invalid_auth", "invalid_code"):
+            await session.delete(url)
+            raise LoginError(errors)
+        if flow.get("step_id") == "mfa":
+            if not mfa_code:
+                await session.delete(url)
+                raise LoginError("mfa_required")
+            step = {"code": mfa_code}
+            continue
+        break
+    await session.delete(url)
+    raise LoginError("login_failed", f"unexpected login step ({flow.get('step_id') or flow.get('type')})")
+
+
+async def create_owner(session, name, username, password, language):
+    async with session.post(BASE + "/api/onboarding/users", json={
+            "name": name, "username": username, "password": password,
+            "client_id": CLIENT_ID, "language": language}) as r:
+        body = await r.json()
+    if r.status == 400:
+        raise LoginError("invalid_username", body.get("message", ""))
+    if r.status != 200:
+        raise LoginError("onboarding_failed", f"{r.status}: {body.get('message', body)}")
+    return body["auth_code"]
+
+
+async def finish_onboarding(session, api, access_token, done):
+    """The welcome screens after the account: time zone and language, analytics left off."""
+    if "core_config" not in done:
+        update = {"language": os.environ.get("HA_LANGUAGE") or "en"}
+        if os.environ.get("HA_TIME_ZONE"):
+            update["time_zone"] = os.environ["HA_TIME_ZONE"]
+        try:
+            await api.call("config/core/update", **update)
+        except HaError as e:
+            print(f"  ! Home Assistant kept its default time zone/language ({e}).")
+    auth = {"Authorization": f"Bearer {access_token}"}
+    for step, body in (("core_config", None), ("analytics", None),
+                       ("integration", {"client_id": CLIENT_ID, "redirect_uri": CLIENT_ID})):
+        if step not in done:
+            async with session.post(f"{BASE}/api/onboarding/{step}", json=body or {}, headers=auth) as r:
+                if r.status not in (200, 403):  # 403: already done
+                    print(f"  ! Home Assistant welcome step '{step}' answered {r.status}.")
+
+
+async def get_token(session, args):
+    env = os.environ.get
+    onboarding, done = await onboarding_state(session)
+    try:
+        if onboarding == "no_owner":
+            if not env("HA_OWNER_NAME"):
+                raise LoginError("no_owner")
+            code = await create_owner(session, env("HA_OWNER_NAME"), env("HA_USERNAME", ""),
+                                      env("HA_PASSWORD", ""), env("HA_LANGUAGE") or "en")
+        else:
+            code = await login_code(session, env("HA_USERNAME", ""), env("HA_PASSWORD", ""), env("HA_MFA_CODE"))
+    except LoginError as e:
+        result(ok=False, error=e.code, message=str(e))
+        return 1
+    async with session.post(BASE + "/auth/token", data={
+            "grant_type": "authorization_code", "code": code, "client_id": CLIENT_ID}) as r:
+        tokens = await r.json()
+    if r.status != 200:
+        result(ok=False, error="token_failed", message=str(tokens))
+        return 1
+    api = await connect(session, 3, tokens["access_token"])
+    try:
+        if not (await api.call("auth/current_user")).get("is_admin"):
+            result(ok=False, error="not_admin")
+            return 1
+        if onboarding != "done":
+            await finish_onboarding(session, api, tokens["access_token"], done)
+        # Names must be unique per user; a timestamp keeps any earlier token untouched.
+        name = "NonnaHub installer " + time.strftime("%Y-%m-%d %H:%M:%S")
+        long_lived = await api.call("auth/long_lived_access_token", client_name=name, lifespan=3650)
+    finally:
+        await api.ws.close()
+        # Only the long-lived token is kept: end the login session used to create it.
+        await session.post(BASE + "/auth/revoke", data={"token": tokens["refresh_token"]})
+    result(ok=True, token=long_lived, created_owner=onboarding == "no_owner")
+    return 0
+
+
 # ---------------------------------------------------------------- main
 async def run_on_connection(command, session):
     api = await connect(session)
@@ -266,6 +436,10 @@ async def main(cmd, args):
             return await run_on_connection(default_dashboard, session)
         if cmd == "reverse-proxy":
             return await reverse_proxy(session, args)
+        if cmd == "status":
+            return await status(session, args)
+        if cmd == "token":
+            return await get_token(session, args)
     print(__doc__)
     return 2
 

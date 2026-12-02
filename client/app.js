@@ -3,6 +3,10 @@
 
   const NOTE_REFRESH_MS = 60 * 1000;
   const NOTE_CACHE_KEY = "nonna.latestNote";
+  const CALL_LOAD_TIMEOUT_MS = 20 * 1000;
+  const CALL_MAX_MS = 2 * 60 * 60 * 1000;
+  const RING_POLL_MS = 5 * 1000;
+  const PHOTOS_CHECK_TIMEOUT_MS = 4 * 1000;
 
   let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", cookieDomain: "" };
   let t = window.NONNA_I18N.en;
@@ -102,28 +106,229 @@
     }
   }
 
+  // --- Incoming calls (the family "rings" the tablet from Home Assistant) ---
+  // The hub exposes input_boolean.nonnahub_incoming_call. While it is on, a full-screen
+  // "Answer" screen rings. Answering opens the call; the call-started webhook then clears the
+  // flag in Home Assistant. "Not now" only hides this ring (identified by last_changed).
+  let ringing = null;      // last_changed of the ring being shown
+  let dismissedRing = null;
+  let ringAudio = null;
+  let audioUnlocked = false;
+
+  function inFully() {
+    return typeof window.fully !== "undefined" && typeof window.fully.playSound === "function";
+  }
+
+  // Outside Fully Kiosk, browsers only play sound after a touch (or with autoplay allowed).
+  // Prime the audio element on the first touch so a later ring can be heard.
+  function unlockAudio() {
+    if (audioUnlocked || inFully()) return;
+    audioUnlocked = true;
+    ringAudio = ringAudio || new Audio("ring.wav");
+    ringAudio.loop = true;
+    ringAudio.muted = true;
+    ringAudio.play().then(() => {
+      if (!ringing) ringAudio.pause();
+      ringAudio.muted = false;
+    }).catch(() => { audioUnlocked = false; ringAudio.muted = false; });
+  }
+
+  function startSound() {
+    try {
+      if (inFully()) {
+        window.fully.playSound(new URL("ring.wav", window.location.href).href, true);
+        return;
+      }
+    } catch (e) { /* fall back to the audio element */ }
+    ringAudio = ringAudio || new Audio("ring.wav");
+    ringAudio.loop = true;
+    ringAudio.muted = false;
+    ringAudio.currentTime = 0;
+    ringAudio.play().catch(() => { /* blocked until a touch: the screen still shows the ring */ });
+  }
+
+  function stopSound() {
+    try { if (inFully() && window.fully.stopSound) window.fully.stopSound(); } catch (e) { /* ignore */ }
+    if (ringAudio) ringAudio.pause();
+  }
+
+  function startRinging(id) {
+    ringing = id;
+    $("ring-screen").hidden = false;
+    // Fully Kiosk (with its JavaScript interface on) can wake the screen.
+    try {
+      const f = window.fully;
+      if (f) {
+        if (f.turnScreenOn) f.turnScreenOn();
+        if (f.stopScreensaver) f.stopScreensaver();
+      }
+    } catch (e) { /* not in Fully */ }
+    startSound();
+  }
+
+  function stopRinging() {
+    ringing = null;
+    stopSound();
+    $("ring-screen").hidden = true;
+  }
+
+  async function checkIncoming() {
+    try {
+      const res = await fetch("api/incoming", { cache: "no-store", credentials: "same-origin" });
+      if (!res.ok) return; // unpaired or offline: the note banner already says so
+      const data = await res.json();
+      const id = data.last_changed || "on";
+      if (data.state === "on" && !call && id !== dismissedRing) {
+        if (ringing !== id) startRinging(id);
+      } else if (ringing) {
+        stopRinging();
+      }
+    } catch (e) {
+      // Keep the current screen; next poll will tell.
+    }
+  }
+
+  function answerRing() {
+    dismissedRing = ringing; // don't ring again after hanging up if HA hasn't cleared it yet
+    stopRinging();
+    openVideoCall();
+  }
+
+  function dismissRing() {
+    dismissedRing = ringing;
+    stopRinging();
+  }
+
   // --- Tiles ---------------------------------------------------------------
   function notAvailable() {
     openModal(t.unavailableTitle, t.unavailableBody, [{ label: t.ok, onClick: closeModal }]);
   }
 
-  function openVideoCall() {
-    if (!config.meetUrl) return notAvailable();
-    // Let the family know (fire-and-forget; must not delay the call).
-    fetch("api/call-started", { method: "POST", keepalive: true, credentials: "same-origin" }).catch(() => {});
-    const name = JSON.stringify(config.seniorName || "Nonna");
-    const options = [
-      "config.prejoinConfig.enabled=false",
-      "config.disableDeepLinking=true",
-      "config.startWithAudioMuted=false",
-      "config.startWithVideoMuted=false",
-      "userInfo.displayName=" + encodeURIComponent(name)
-    ];
-    window.location.href = config.meetUrl + "#" + options.join("&");
+  // --- Video call (Jitsi embedded in this page) ----------------------------
+  // The call runs in a full-screen frame through Jitsi's IFrame API, so the tablet never leaves
+  // the hub: when the call ends (our Hang up button, Jitsi's own, or the time limit) the home
+  // screen is simply shown again.
+  let call = null; // { api, timer } while the call screen is open
+  let jitsiScript = null;
+
+  function loadJitsiApi(origin) {
+    if (window.JitsiMeetExternalAPI) return Promise.resolve();
+    if (!jitsiScript) {
+      jitsiScript = new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = origin + "/external_api.js";
+        s.onload = resolve;
+        s.onerror = () => {
+          s.remove();
+          jitsiScript = null; // allow a retry on the next press
+          reject(new Error("load"));
+        };
+        document.head.appendChild(s);
+      });
+    }
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), CALL_LOAD_TIMEOUT_MS));
+    return Promise.race([jitsiScript, timeout]);
   }
 
-  function openPhotos() {
+  function endCall() {
+    if (!call) return;
+    const c = call;
+    call = null;
+    clearTimeout(c.timer);
+    if (c.api) {
+      try { c.api.dispose(); } catch (e) { /* frame already gone */ }
+    }
+    $("call-frame").replaceChildren();
+    $("call-screen").hidden = true;
+  }
+
+  function hangUp() {
+    if (!call) return;
+    const c = call;
+    $("call-hangup").disabled = true;
+    if (!c.api) return endCall();
+    try { c.api.executeCommand("hangup"); } catch (e) { /* ignore */ }
+    // Jitsi normally answers with videoConferenceLeft; don't wait for it forever.
+    setTimeout(() => { if (call === c) endCall(); }, 3000);
+  }
+
+  async function openVideoCall() {
+    if (!config.meetUrl) return notAvailable();
+    if (call) return; // already on the call screen
+    let meet;
+    try { meet = new URL(config.meetUrl); } catch (e) { return notAvailable(); }
+    const room = decodeURIComponent(meet.pathname.replace(/^\/+/, ""));
+
+    // Let the family know (fire-and-forget; must not delay the call).
+    fetch("api/call-started", { method: "POST", keepalive: true, credentials: "same-origin" }).catch(() => {});
+
+    const c = { api: null, timer: null };
+    call = c;
+    $("call-connecting").hidden = false;
+    $("call-hangup").disabled = false;
+    $("call-screen").hidden = false;
+
+    try {
+      await loadJitsiApi(meet.origin);
+    } catch (e) {
+      if (call !== c) return; // hung up while loading
+      endCall();
+      openModal(t.callFailedTitle, t.callFailedBody, [{ label: t.ok, onClick: closeModal }]);
+      return;
+    }
+    if (call !== c) return;
+
+    c.api = new window.JitsiMeetExternalAPI(meet.host, {
+      roomName: room,
+      parentNode: $("call-frame"),
+      width: "100%",
+      height: "100%",
+      lang: config.lang,
+      userInfo: { displayName: config.seniorName || "Nonna" },
+      configOverwrite: {
+        prejoinConfig: { enabled: false },
+        prejoinPageEnabled: false,
+        disableDeepLinking: true,
+        enableClosePage: false,
+        startWithAudioMuted: false,
+        startWithVideoMuted: false,
+        readOnlyName: true,
+        disableInviteFunctions: true,
+        toolbarButtons: ["microphone", "camera", "hangup"]
+      }
+    });
+    c.api.addListener("videoConferenceJoined", () => { $("call-connecting").hidden = true; });
+    c.api.addListener("videoConferenceLeft", endCall);
+    c.api.addListener("readyToClose", endCall);
+    // Never leave a forgotten call running (camera and microphone on) for hours.
+    c.timer = setTimeout(hangUp, CALL_MAX_MS);
+  }
+
+  // Ask the hub how many photos the tablet album holds, so an empty album shows a friendly
+  // message instead of the slideshow's "Error retrieving asset". Any doubt (error, timeout,
+  // album not set up yet) opens the slideshow as before: never block photos on this check.
+  async function albumIsEmpty() {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), PHOTOS_CHECK_TIMEOUT_MS);
+    try {
+      const res = await fetch("api/photos", { cache: "no-store", credentials: "same-origin", signal: ctrl.signal });
+      if (!res.ok) return false;
+      // Immich timeline buckets: [{ timeBucket, count }, ...]; an empty album gives [].
+      const buckets = await res.json();
+      return Array.isArray(buckets) && buckets.every((b) => !(b && b.count > 0));
+    } catch (e) {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function openPhotos() {
     if (!config.photosUrl) return notAvailable();
+    if (await albumIsEmpty()) {
+      openModal(t.noPhotosTitle, t.noPhotosBody, [{ label: t.ok, onClick: closeModal }]);
+      return;
+    }
     window.location.href = config.photosUrl;
   }
 
@@ -184,11 +389,19 @@
     $("tile-photos").onclick = openPhotos;
     $("tile-messages").onclick = openMessages;
     $("tile-emergency").onclick = openEmergency;
+    $("call-hangup").onclick = hangUp;
+    $("ring-answer").onclick = answerRing;
+    $("ring-dismiss").onclick = dismissRing;
+    document.addEventListener("pointerdown", unlockAudio, { capture: true });
 
     updateClock();
     setInterval(updateClock, 15 * 1000);
     refreshNote();
     setInterval(refreshNote, NOTE_REFRESH_MS);
+    if (config.meetUrl) {
+      checkIncoming();
+      setInterval(checkIncoming, RING_POLL_MS);
+    }
   }
 
   init();

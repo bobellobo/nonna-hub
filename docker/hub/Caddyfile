@@ -1,6 +1,6 @@
-# Hub container: serves the tablet page and a tiny API gateway to Home Assistant.
+# Hub container: serves the tablet page and a tiny API gateway to Home Assistant (and Immich).
 # Values in {$...} come from docker/.env (passed through docker-compose.yml).
-# The Home Assistant token never leaves this server: the browser only sees /api/*.
+# The Home Assistant token and the Immich API key never leave this server: the browser only sees /api/*.
 # X-Forwarded-For is dropped towards Home Assistant so these internal calls don't depend on
 # HA's reverse-proxy setting (HA answers 400 to forwarded requests it isn't configured for).
 {
@@ -33,6 +33,37 @@
 				rewrite * /api/states/input_text.nonna_latest_note
 				reverse_proxy homeassistant:8123 {
 					header_up Authorization "Bearer {$HA_TOKEN}"
+					header_up -Cookie
+					header_up -X-Forwarded-For
+				}
+			}
+
+			# Polled by the tablet: is the family ringing? (state of an input_boolean)
+			@incoming {
+				path /api/incoming
+				method GET
+			}
+			handle @incoming {
+				rewrite * /api/states/input_boolean.nonnahub_incoming_call
+				reverse_proxy homeassistant:8123 {
+					header_up Authorization "Bearer {$HA_TOKEN}"
+					header_up -Cookie
+					header_up -X-Forwarded-For
+				}
+			}
+
+			# How many photos the tablet album holds, so the tablet can say "No photos yet" instead of
+			# showing the slideshow's error on an empty album. Immich's timeline buckets return only
+			# months and counts (nothing about the family), and include photos added by any family
+			# member; search statistics would only count the key owner's own photos.
+			@photos {
+				path /api/photos
+				method GET
+			}
+			handle @photos {
+				rewrite * /api/timeline/buckets?albumId={$IMMICH_ALBUM_ID}
+				reverse_proxy immich-server:2283 {
+					header_up x-api-key "{$IMMICH_API_KEY}"
 					header_up -Cookie
 					header_up -X-Forwarded-For
 				}

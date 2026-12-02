@@ -10,23 +10,33 @@ Commands:
                        previous answers become defaults and secrets are kept.
   set KEY [VALUE]      Set one value in docker/.env (prompts if VALUE is omitted).
   get KEY              Print one value from docker/.env.
+  url NAME             Print one access link (hub, care, photos, slideshow, meet).
   summary              Print the access links again.
   ha-bootstrap         Recreate missing Home Assistant starter files from docker/.env
                        (run by INSTALL update; never overwrites existing edits).
+  immich-album         Find or create the "Photos for <SENIOR_NAME>" album with IMMICH_API_KEY and save its
+                       ID as IMMICH_ALBUM_ID (the only album the slideshow shows). Never
+                       fails the install: problems are printed as warnings.
 
 Environment:
   NONNA_HOST_OS        windows | linux | darwin  (set by the launcher; the container
                        would otherwise always report linux)
   NONNA_IN_CONTAINER   1 when running in a container (host port checks are skipped)
+  NONNA_IMMICH_URL     Immich API base URL for immich-album (default
+                       http://127.0.0.1:<PHOTOS_PORT>; the container launcher joins the
+                       Immich container's network instead)
 """
 
 import ipaddress
+import json
 import os
 import platform
 import re
 import secrets
 import socket
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -66,6 +76,11 @@ TEXTS = {
         "choice": "Your choice",
         "domain": "Main domain for the tablet (e.g. nonna.example.com)",
         "dns_needed": "Point these DNS names to this server's public IP (an A record each, or one wildcard *.{base}):",
+        "dns_ok": "{d} points to {ip}.",
+        "dns_none": "{d} does not point to any address: a typo, or its DNS record does not exist yet.",
+        "dns_other": "{d} points to {ip}, but this server's address is {here}: a typo, or a DNS record pointing elsewhere.",
+        "dns_keep": "Keep this domain anyway? (y = keep it, n = type it again)",
+        "dns_missing": "not found yet",
         "proxy": "Is a reverse proxy (Caddy) ALREADY running on this server for other sites? (y/n)",
         "public_ip": "Public IP address of this server (used by video calls)",
         "ts_host": "This server's Tailscale name (e.g. nuc.tail1234.ts.net)",
@@ -102,6 +117,11 @@ TEXTS = {
         "choice": "Votre choix",
         "domain": "Domaine principal de la tablette (ex. nonna.exemple.fr)",
         "dns_needed": "Faites pointer ces noms DNS vers l'IP publique du serveur (un enregistrement A chacun, ou un joker *.{base}) :",
+        "dns_ok": "{d} pointe vers {ip}.",
+        "dns_none": "{d} ne pointe vers aucune adresse : faute de frappe, ou enregistrement DNS pas encore créé.",
+        "dns_other": "{d} pointe vers {ip}, mais l'adresse de ce serveur est {here} : faute de frappe, ou enregistrement DNS qui pointe ailleurs.",
+        "dns_keep": "Garder ce domaine quand même ? (o = le garder, n = le retaper)",
+        "dns_missing": "introuvable pour l'instant",
         "proxy": "Un reverse proxy (Caddy) tourne-t-il DÉJÀ sur ce serveur pour d'autres sites ? (o/n)",
         "public_ip": "Adresse IP publique du serveur (utilisée par les appels vidéo)",
         "ts_host": "Nom Tailscale du serveur (ex. nuc.tail1234.ts.net)",
@@ -226,6 +246,21 @@ def resolve(host):
         return ""
 
 
+def check_domain(domain):
+    """Look the domain up so typos show at once. Returns False when it should be typed again."""
+    ip = resolve(domain)
+    if not ip:
+        print("  ! " + T["dns_none"].format(d=domain))
+        return ask_yes(T["dns_keep"], False)
+    # In a container, or behind a home router, the local address says nothing about the public one.
+    here = "" if IN_CONTAINER else local_ip()
+    if here and ip != here and not ipaddress.ip_address(here).is_private:
+        print("  ! " + T["dns_other"].format(d=domain, ip=ip, here=here))
+        return ask_yes(T["dns_keep"], False)
+    print("  ✔ " + T["dns_ok"].format(d=domain, ip=ip))
+    return True
+
+
 def local_ip():
     # No packet is sent: connecting a UDP socket only selects the outgoing interface.
     try:
@@ -341,6 +376,82 @@ def render_caddyfile(v, urls):
     EDGE_CADDYFILE.write_text("\n".join(out), encoding="utf-8")
 
 
+# Home Assistant dashboard for the family (declared in packages/nonnahub.yaml as "nonna-hub").
+# Rewritten on every run in the setup language, so it follows the settings (e.g. no video).
+DASHBOARD_FILE = "nonnahub_dashboard.yaml"
+DASHBOARD_TEXTS = {
+    "en": {
+        "heading": "{name}'s tablet", "plain_heading": "The tablet",
+        "intro": "Everything the family can do with the tablet, in one place.",
+        "call": "Video call", "ring": "Ring the tablet", "join": "Join the video room",
+        "call_help": "To call: open the video room, then turn on **Ring the tablet**. "
+                     "It rings with a big Answer button and stops by itself after 3 minutes.",
+        "note": "Note shown on the tablet", "note_name": "Note (type, then press Enter)",
+        "history": "Recent activity (emergencies, calls, rings)",
+    },
+    "fr": {
+        "heading": "La tablette de {name}", "plain_heading": "La tablette",
+        "intro": "Tout ce que la famille peut faire avec la tablette, au même endroit.",
+        "call": "Appel vidéo", "ring": "Faire sonner la tablette", "join": "Rejoindre la salle vidéo",
+        "call_help": "Pour appeler : ouvrez la salle vidéo, puis activez **Faire sonner la tablette**. "
+                     "Elle sonne avec un grand bouton Répondre et s'arrête seule au bout de 3 minutes.",
+        "note": "Message affiché sur la tablette", "note_name": "Message (tapez, puis Entrée)",
+        "history": "Activité récente (urgences, appels, sonneries)",
+    },
+}
+
+
+def render_dashboard(v):
+    t = DASHBOARD_TEXTS.get(v.get("NONNA_LANG"), DASHBOARD_TEXTS["en"])
+    name = v.get("SENIOR_NAME", "")
+    heading = t["heading"].format(name=name) if name else t["plain_heading"]
+    meet = v.get("ENABLE_MEET") == "1"
+    lines = [
+        "# Generated by the NonnaHub installer on every run: edits here are overwritten.",
+        "# To customise, create your own dashboard in Home Assistant and copy the cards you need.",
+        "title: NonnaHub",
+        "views:",
+        "  - title: NonnaHub",
+        "    path: home",
+        "    icon: mdi:tablet-dashboard",
+        "    cards:",
+        "      - type: markdown",
+        "        content: |",
+        f"          ## {heading}",
+        f"          {t['intro']}",
+    ]
+    if meet:
+        lines += [
+            "      - type: entities",
+            f'        title: "{t["call"]}"',
+            "        show_header_toggle: false",
+            "        entities:",
+            "          - entity: input_boolean.nonnahub_incoming_call",
+            f'            name: "{t["ring"]}"',
+            "      - type: markdown",
+            "        content: |",
+            f"          ### [{t['join']}]({{{{ states('input_text.nonnahub_meet_url') }}}})",
+            f"          {t['call_help']}",
+        ]
+    lines += [
+        "      - type: entities",
+        f'        title: "{t["note"]}"',
+        "        entities:",
+        "          - entity: input_text.nonna_latest_note",
+        f'            name: "{t["note_name"]}"',
+        "      - type: logbook",
+        f'        title: "{t["history"]}"',
+        "        hours_to_show: 168",
+        "        target:",
+        "          entity_id:",
+        "            - automation.nonnahub_emergency_button",
+        "            - automation.nonnahub_video_call_started",
+        "            - automation.nonnahub_ring_not_answered",
+        "            - input_boolean.nonnahub_incoming_call",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def bootstrap_homeassistant(v, urls):
     data_dir = (DOCKER_DIR / v["DATA_DIR"]).resolve()
     ha = data_dir / "homeassistant"
@@ -363,6 +474,7 @@ def bootstrap_homeassistant(v, urls):
             scripts.write_text(seed, encoding="utf-8")
         else:
             scripts.write_text(current.rstrip("\n") + "\n\n" + seed, encoding="utf-8")
+    (ha / DASHBOARD_FILE).write_text(render_dashboard(v), encoding="utf-8")
     # Keep any user secrets, refresh ours.
     secrets_file = ha / "secrets.yaml"
     existing = []
@@ -415,9 +527,18 @@ def configure():
     v["NONNA_MODE"] = mode
 
     if mode == "public":
-        v["BASE_DOMAIN"] = ask(T["domain"], v.get("BASE_DOMAIN", ""), is_domain).lower()
+        domain = v.get("BASE_DOMAIN", "")
+        while True:
+            domain = ask(T["domain"], domain, is_domain).lower()
+            if check_domain(domain):
+                break
+            domain = ""  # don't offer the rejected value as the default
+        v["BASE_DOMAIN"] = domain
         v["PROXY_MODE"] = "host" if ask_yes(T["proxy"], v.get("PROXY_MODE") == "host") else "bundled"
-        guess = v.get("JVB_ADVERTISE_IPS") or resolve(v["BASE_DOMAIN"])
+        here = "" if IN_CONTAINER else local_ip()
+        if here and ipaddress.ip_address(here).is_private:
+            here = ""
+        guess = v.get("JVB_ADVERTISE_IPS") or here or resolve(v["BASE_DOMAIN"])
         v["JVB_ADVERTISE_IPS"] = ask(T["public_ip"], guess, is_ip)
     elif mode == "tailscale":
         v["PROXY_MODE"] = "bundled"
@@ -504,7 +625,9 @@ def summary(v=None):
         names = [u.replace("https://", "") for u in urls.values()]
         print("\n" + T["dns_needed"].format(base=v["BASE_DOMAIN"]))
         for n in names:
-            print("    " + n)
+            ip, want = resolve(n), v.get("JVB_ADVERTISE_IPS", "")
+            mark = "✘ " + T["dns_missing"] if not ip else ("✔ " if ip == want or not want else "! ") + ip
+            print(f"    {n}  ({mark})")
     if v["PROXY_MODE"] == "host":
         print("\n" + T["host_caddy"])
         print(f"    import {HOST_CADDY_COPY}")
@@ -530,6 +653,60 @@ def cmd_set(key, value=None):
     write_env(values)
 
 
+# Named after the person, e.g. "Photos for Nonna"; plain "Tablet" if no name was given.
+ALBUM_NAMES = {"en": ("Photos for {}", "Tablet"), "fr": ("Photos pour {}", "Tablette")}
+
+
+def immich_album():
+    """Point the slideshow at one album that the family shares, instead of the whole library."""
+    v = read_env(ENV_FILE)
+    if "photos" not in v.get("COMPOSE_PROFILES", "").split(",") or not v.get("IMMICH_API_KEY"):
+        return
+    base = os.environ.get("NONNA_IMMICH_URL") or f"http://127.0.0.1:{v.get('PHOTOS_PORT') or 2283}"
+    named, plain = ALBUM_NAMES.get(v.get("NONNA_LANG"), ALBUM_NAMES["en"])
+    name = named.format(v["SENIOR_NAME"]) if v.get("SENIOR_NAME") else plain
+
+    def api(method, path, body=None):
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(base + "/api" + path, data=data, method=method, headers={
+            "x-api-key": v["IMMICH_API_KEY"], "Accept": "application/json",
+            "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.load(r)
+
+    try:
+        album_id = v.get("IMMICH_ALBUM_ID", "")
+        if album_id:
+            try:
+                api("GET", f"/albums/{album_id}?withoutAssets=true")
+                return  # still there (it may have been renamed: keep it)
+            except urllib.error.HTTPError as e:
+                if e.code not in (400, 404):
+                    raise
+        same_name = [a for a in api("GET", "/albums") if a.get("albumName") == name]
+        if same_name:
+            album_id, verb = same_name[0]["id"], "Using"
+        else:
+            album_id, verb = api("POST", "/albums", {
+                "albumName": name,
+                "description": "NonnaHub: photos in this album appear on the tablet."})["id"], "Created"
+    except urllib.error.HTTPError as e:
+        hint = " Check the API key and that it has the album.read and album.create permissions." \
+            if e.code in (401, 403) else ""
+        print(f"  ! Immich answered {e.code} while setting up the '{name}' album.{hint}"
+              " The slideshow shows the whole library until this works"
+              " (retry with: INSTALL immich-key).")
+        return
+    except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
+        print(f"  ! Could not reach Immich at {base} ({e}). The slideshow shows the whole library"
+              " until this works (retry with: INSTALL immich-key).")
+        return
+    v["IMMICH_ALBUM_ID"] = album_id
+    write_env(v)
+    print(f"  ✔ {verb} the Immich album '{name}': the slideshow shows only its photos."
+          " Share it with the family in Immich (open the album > Share).")
+
+
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else "configure"
     if cmd == "configure":
@@ -539,8 +716,13 @@ def main(argv):
     elif cmd == "ha-bootstrap":
         v = read_env(ENV_FILE)
         bootstrap_homeassistant(v, build_urls(v))
+    elif cmd == "immich-album":
+        immich_album()
     elif cmd == "set" and len(argv) in (3, 4):
         cmd_set(argv[2], argv[3] if len(argv) == 4 else None)
+    elif cmd == "url" and len(argv) == 3:
+        v = read_env(ENV_FILE)
+        print(build_urls(v).get(argv[2], ""))
     elif cmd == "get" and len(argv) == 3:
         print(read_env(ENV_FILE).get(argv[2], ""))
     else:

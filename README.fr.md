@@ -25,7 +25,7 @@ cd nonna-hub
 ./INSTALL.sh          # Windows : double-cliquez sur INSTALL.bat
 ```
 
-L'assistant pose quelques questions simples, puis vous laisse terminer sur une **page d'installation** dans votre navigateur (depuis un téléphone ou un ordinateur) ou dans le terminal. Il propose trois façons de se connecter :
+L'installateur pose quelques questions simples dans le terminal et fait le reste lui-même. Il propose trois façons de se connecter :
 
 | Mode | Pour qui | Appels vidéo |
 |---|---|---|

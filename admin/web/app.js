@@ -13,21 +13,21 @@
       unreachable: "Home Assistant or Immich did not answer. Is the server running? (./INSTALL.sh status)",
       ha_token: "The installer's Home Assistant token was refused: run ./INSTALL.sh step homeassistant on the server.",
       error: "Something went wrong ({e}).",
-      logged_as: "Logged in as {name}",
-      status: "Status", family: "Family", setup: "Setup", refresh: "Refresh",
+      logged_as: "Logged in as {name}", login_ok: "Logged in. Opening the dashboard…",
+      status: "Status", family: "Family", refresh: "Refresh",
       status_sub: "Checked {time}", services: "Services", overview: "At a glance",
       svc_hub: "Tablet page and API", svc_homeassistant: "Home Assistant (alerts, notes, family app)",
       svc_photos: "Immich (family photos)", svc_slideshow: "Slideshow", svc_meet: "Video calls (Jitsi)",
       svc_ok: "Running", svc_down: "Not answering", svc_code: "Answered {code}",
       tablet: "Tablet", tablet_seen: "Tablet online (last seen {ago})", tablet_never: "Tablet not seen since the dashboard started (the tablet checks in every minute)",
       tablet_old: "Tablet last seen {ago}: is it on, and connected?",
-      ha_version: "Home Assistant {v}", ha_token_missing: "No Home Assistant token yet: finish the setup.",
+      ha_version: "Home Assistant {v}", ha_token_missing: "The dashboard has no Home Assistant token. On the server, run: ./INSTALL.sh step homeassistant (it also restarts the dashboard).",
       ha_token_refused: "The Home Assistant token was refused: redo the Home Assistant setup step.",
       people_line: "{n} family member(s), {t} on the tablet ({p} with a photo)", phones_line: "{n} phone(s) receive alerts",
       no_phones: "No phone receives alerts yet: family members must log in to the Home Assistant app.",
       note: "Family note: “{n}”", no_note: "No family note yet.", ringing: "The tablet is ringing right now.",
       photos_line: "Immich {v}: {n} photo(s) in the tablet album", photos_off: "Photos are turned off.",
-      photos_key_missing: "No Immich key yet: finish the setup.", photos_key_refused: "The Immich key was refused: redo the photos setup step.",
+      photos_key_missing: "The dashboard has no Immich key. On the server, run: ./INSTALL.sh step photos (it also restarts the dashboard).", photos_key_refused: "The Immich key was refused: redo the photos setup step.",
       ago_s: "{n} s ago", ago_m: "{n} min ago", ago_h: "{n} h ago", ago_d: "{n} days ago",
       family_sub: "The people Nonna can call. A photo makes them easy to recognise on the tablet.",
       add_person: "Add a family member", add_intro_photos: "Creates their Home Assistant account (alerts and calls on their phone) and their Immich account (photos), and gives them the tablet album.",
@@ -56,15 +56,6 @@
       in_album: "Can add photos to the tablet album", not_in_album: "Not in the tablet album",
       share_all: "Give everyone the tablet album", shared: "Done: {n} account(s) added to the album.",
       immich_none: "No family account in Immich yet.",
-      setup_sub: "Installing, reconfiguring or repairing NonnaHub.",
-      setup_running: "The setup page is open (started {time}).", setup_open: "Open the setup page",
-      setup_stale: "If it doesn't open, it was closed: start it again as below.",
-      setup_how: "The setup page runs on the server only while you need it (it can change the server's configuration). To open it, run this on the server:",
-      setup_win: "On Windows: INSTALL.bat gui",
-      setup_cmds: "Other useful commands on the server:",
-      cmd_status: "./INSTALL.sh status — checklist of every setup step",
-      cmd_update: "./INSTALL.sh update — after git pull: apply the new version",
-      cmd_links: "./INSTALL.sh links — the links, including the tablet start link"
     },
     fr: {
       admin: "Administration", login_intro: "Connectez-vous avec un compte administrateur de Home Assistant (celui créé pendant l'installation).",
@@ -76,21 +67,21 @@
       unreachable: "Home Assistant ou Immich n'a pas répondu. Le serveur tourne-t-il ? (./INSTALL.sh status)",
       ha_token: "Le jeton Home Assistant de l'installateur a été refusé : lancez ./INSTALL.sh step homeassistant sur le serveur.",
       error: "Un problème est survenu ({e}).",
-      logged_as: "Connecté : {name}",
-      status: "État", family: "Famille", setup: "Installation", refresh: "Actualiser",
+      logged_as: "Connecté : {name}", login_ok: "Connecté. Ouverture du tableau de bord…",
+      status: "État", family: "Famille", refresh: "Actualiser",
       status_sub: "Vérifié à {time}", services: "Services", overview: "En bref",
       svc_hub: "Page et API de la tablette", svc_homeassistant: "Home Assistant (alertes, mots, appli de la famille)",
       svc_photos: "Immich (photos de famille)", svc_slideshow: "Diaporama", svc_meet: "Appels vidéo (Jitsi)",
       svc_ok: "En marche", svc_down: "Ne répond pas", svc_code: "Réponse {code}",
       tablet: "Tablette", tablet_seen: "Tablette en ligne (vue {ago})", tablet_never: "Tablette pas vue depuis le démarrage du tableau de bord (la tablette se signale chaque minute)",
       tablet_old: "Tablette vue pour la dernière fois {ago} : est-elle allumée et connectée ?",
-      ha_version: "Home Assistant {v}", ha_token_missing: "Pas encore de jeton Home Assistant : terminez l'installation.",
+      ha_version: "Home Assistant {v}", ha_token_missing: "Le tableau de bord n'a pas de jeton Home Assistant. Sur le serveur, lancez : ./INSTALL.sh step homeassistant (cela redémarre aussi le tableau de bord).",
       ha_token_refused: "Le jeton Home Assistant a été refusé : refaites l'étape Home Assistant de l'installation.",
       people_line: "{n} membre(s) de la famille, {t} sur la tablette ({p} avec une photo)", phones_line: "{n} téléphone(s) reçoivent les alertes",
       no_phones: "Aucun téléphone ne reçoit encore les alertes : la famille doit se connecter à l'appli Home Assistant.",
       note: "Mot de la famille : « {n} »", no_note: "Pas encore de mot de la famille.", ringing: "La tablette sonne en ce moment.",
       photos_line: "Immich {v} : {n} photo(s) dans l'album de la tablette", photos_off: "Les photos sont désactivées.",
-      photos_key_missing: "Pas encore de clé Immich : terminez l'installation.", photos_key_refused: "La clé Immich a été refusée : refaites l'étape photos de l'installation.",
+      photos_key_missing: "Le tableau de bord n'a pas de clé Immich. Sur le serveur, lancez : ./INSTALL.sh step photos (cela redémarre aussi le tableau de bord).", photos_key_refused: "La clé Immich a été refusée : refaites l'étape photos de l'installation.",
       ago_s: "il y a {n} s", ago_m: "il y a {n} min", ago_h: "il y a {n} h", ago_d: "il y a {n} jours",
       family_sub: "Les personnes que Nonna peut appeler. Une photo permet de les reconnaître facilement sur la tablette.",
       add_person: "Ajouter un membre de la famille", add_intro_photos: "Crée son compte Home Assistant (alertes et appels sur son téléphone) et son compte Immich (photos), et lui donne l'album de la tablette.",
@@ -119,15 +110,6 @@
       in_album: "Peut ajouter des photos à l'album de la tablette", not_in_album: "Pas dans l'album de la tablette",
       share_all: "Donner l'album de la tablette à tous", shared: "C'est fait : {n} compte(s) ajouté(s) à l'album.",
       immich_none: "Pas encore de compte famille dans Immich.",
-      setup_sub: "Installer, reconfigurer ou réparer NonnaHub.",
-      setup_running: "La page d'installation est ouverte (lancée à {time}).", setup_open: "Ouvrir la page d'installation",
-      setup_stale: "Si elle ne s'ouvre pas, elle a été fermée : relancez-la comme ci-dessous.",
-      setup_how: "La page d'installation ne tourne sur le serveur que le temps nécessaire (elle peut changer la configuration du serveur). Pour l'ouvrir, lancez ceci sur le serveur :",
-      setup_win: "Sous Windows : INSTALL.bat gui",
-      setup_cmds: "Autres commandes utiles sur le serveur :",
-      cmd_status: "./INSTALL.sh status — l'état de chaque étape de l'installation",
-      cmd_update: "./INSTALL.sh update — après git pull : appliquer la nouvelle version",
-      cmd_links: "./INSTALL.sh links — les liens, dont l'adresse de démarrage de la tablette"
     }
   };
 
@@ -188,6 +170,7 @@
   // ------------------------------------------------------------------ login
   function showLogin() {
     $("app").hidden = true;
+    $("lg-ok").hidden = true;
     $("login").hidden = false;
     $("lg-user").focus();
   }
@@ -202,11 +185,18 @@
         username: $("lg-user").value, password: $("lg-pass").value, code: $("lg-code").value
       });
       if (r.ok) {
+        // Say it worked, then open the dashboard (the login box is replaced, not left above it).
         info.user = r.data.user;
         $("lg-pass").value = "";
         $("lg-code").value = "";
-        $("login").hidden = true;
-        startApp();
+        $("lg-ok").textContent = t.login_ok;
+        $("lg-ok").hidden = false;
+        setTimeout(() => {
+          $("login").hidden = true;
+          $("lg-ok").hidden = true;
+          startApp();
+          window.scrollTo(0, 0);
+        }, 700);
         return;
       }
       if (r.data.error === "mfa_required") {
@@ -223,7 +213,7 @@
   }
 
   // ------------------------------------------------------------------ navigation
-  const SECTIONS = [["status", "◉"], ["family", "♥"], ["setup", "⚙"]];
+  const SECTIONS = [["status", "◉"], ["family", "♥"]];
 
   function renderNav() {
     const ol = $("sections");
@@ -247,7 +237,6 @@
     renderNav();
     if (name === "status") loadStatus();
     if (name === "family") loadFamily();
-    if (name === "setup") loadSetup();
   }
 
   function startApp() {
@@ -322,7 +311,6 @@
     else if (p.key === "refused") facts.append(fact("bad", t.photos_key_refused));
     else facts.append(fact(p.album_photos ? "ok" : "warn",
       fmt(t.photos_line, { v: p.version || "?", n: p.album_photos === undefined ? "?" : p.album_photos })));
-    setupInfo = s.setup;
   }
 
   // ------------------------------------------------------------------ family
@@ -610,34 +598,6 @@
     }
     $("copy-message").textContent = t.copied;
     setTimeout(() => { $("copy-message").textContent = t.copy; }, 2000);
-  }
-
-  // ------------------------------------------------------------------ setup
-  let setupInfo = null;
-
-  async function loadSetup() {
-    if (setupInfo === null) {
-      const r = await api("GET", "status").catch(() => null);
-      if (r && r.ok) setupInfo = r.data.setup || false;
-    }
-    const box = $("setup-body");
-    box.replaceChildren();
-    if (setupInfo && setupInfo.url) {
-      const started = setupInfo.started ? new Date(setupInfo.started * 1000).toLocaleTimeString() : "?";
-      box.append(el("p", "okline", fmt(t.setup_running, { time: started })));
-      const a = el("a", "button", t.setup_open);
-      a.href = setupInfo.url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      box.append(a, el("p", "muted", t.setup_stale));
-    }
-    box.append(el("p", "", t.setup_how));
-    box.append(el("pre", "cmd", "./INSTALL.sh gui"));
-    box.append(el("p", "muted", t.setup_win));
-    box.append(el("p", "", t.setup_cmds));
-    const ul = el("ul", "plain");
-    ["cmd_status", "cmd_update", "cmd_links"].forEach((k) => ul.append(el("li", "", t[k])));
-    box.append(ul);
   }
 
   // ------------------------------------------------------------------ start

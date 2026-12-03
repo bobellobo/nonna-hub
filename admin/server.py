@@ -111,7 +111,7 @@ def tablet_paired(handler):
 def api_status():
     """Everything the Status page shows, gathered in parallel."""
     checks = family.service_checks()
-    out = {"services": [], "ha": {}, "photos": {}, "tablet": {}, "setup": None}
+    out = {"services": [], "ha": {}, "photos": {}, "tablet": {}}
     with ThreadPoolExecutor(max_workers=8) as pool:
         codes = list(pool.map(lambda c: family.http_code(c[1]), checks))
         ha_future = pool.submit(ha_summary)
@@ -122,7 +122,6 @@ def api_status():
         out["services"].append({"name": name, "ok": ok(code), "code": code, "ms": ms})
     seen = S.tablet_seen
     out["tablet"] = {"last_seen": seen, "ago": int(time.time() - seen) if seen else None}
-    out["setup"] = setup_link()
     return out
 
 
@@ -167,15 +166,6 @@ def immich_summary():
         elif code in (401, 403):
             out["key"] = "refused"
     return out
-
-
-def setup_link():
-    """The setup page writes its link to <DATA_DIR>/admin/setup.json while it runs."""
-    try:
-        info = json.loads((family.DATA_DIR / "setup.json").read_text(encoding="utf-8"))
-        return {"url": str(info["url"]), "started": info.get("started")}
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
 
 
 def api_family():
@@ -363,7 +353,7 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
         except ha.TokenRefused:
-            self.send(503, {"error": "ha_token"})
+            self.send(503, {"error": "ha_token" if env("HA_TOKEN") else "ha_token_missing"})
         except (OSError, ha.HaError) as e:
             log(f"error: {type(e).__name__}: {e}"[:300])
             self.send(503, {"error": "unreachable"})

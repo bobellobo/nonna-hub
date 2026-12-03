@@ -27,6 +27,7 @@
         <input type="text" id="lg-code" inputmode="numeric" autocomplete="one-time-code">
       </div>
       <p class="form-error" id="lg-error" role="alert"></p>
+      <p class="login-ok" id="lg-ok" role="status" hidden></p>
       <button type="submit" id="lg-submit" data-t="login"></button>
     </form>
   </div>
@@ -110,11 +111,6 @@
         <input type="file" id="photo-input" accept="image/*" hidden>
       </section>
 
-      <!-- Setup -->
-      <section class="panel" id="page-setup" hidden>
-        <header class="panel-head"><div><h1 data-t="setup"></h1><p class="sub" data-t="setup_sub"></p></div></header>
-        <div id="setup-body"></div>
-      </section>
     </main>
   </div>
   <script src="app.js"></script>

@@ -4,7 +4,6 @@
 #   INSTALL.bat             first install, or re-configure + restart
 #   INSTALL.bat step NAME   do or redo one setup step (basics, access, features, services, proxy,
 #                           homeassistant, photos, family)
-#   INSTALL.bat gui         the same steps on a web page (only while it runs; --local: this PC only)
 #   INSTALL.bat status | update | links | logs [svc] | stop | ha-token | immich-key
 #
 # The setup itself is Python (installer\wizard.py and steps.py, as on Linux). On first use this
@@ -216,7 +215,7 @@ function Read-HaToken {
     $token = Read-Host "  Token"
     if ($token) {
         Invoke-Wizard set HA_TOKEN $token
-        Invoke-Compose up -d hub | Out-Null
+        Invoke-Compose up -d hub admin | Out-Null
         Write-Ok "Token saved, the tablet will now show the family note."
         Set-HaProxy
         Invoke-HaApi default-dashboard
@@ -240,7 +239,7 @@ function Read-ImmichKey {
 # Create (or find) the "Tablet" album and point the slideshow at it. Safe to re-run.
 function Set-TabletAlbum {
     Invoke-Wizard immich-album
-    Invoke-Compose up -d slideshow hub | Out-Null
+    Invoke-Compose up -d slideshow hub admin | Out-Null
 }
 
 function Install-NonnaHub {
@@ -272,10 +271,6 @@ switch ($Command) {
     "step"       {
         if (-not (Get-Python)) { Stop-WithError "Steps need Python, which could not be downloaded. Check the internet connection and retry." }
         Invoke-Step step @Rest
-    }
-    "gui"        {
-        if (-not (Get-Python)) { Stop-WithError "The setup page needs Python, which could not be downloaded. Check the internet connection and retry." }
-        Invoke-Step gui @Rest
     }
     "ha-token"   { if (Get-Python) { Invoke-Step step homeassistant } else { Read-HaToken } }
     "immich-key" { if (Get-Python) { Invoke-Step step photos } else { Read-ImmichKey } }

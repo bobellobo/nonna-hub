@@ -16,6 +16,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { height: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
@@ -158,6 +159,7 @@ pre.cmd { background: var(--console); color: var(--console-text); padding: .7rem
 .login input { width: 100%; }
 .login button { margin-top: .8rem; }
 .brand.light { padding: 0 0 .6rem; }
+.login-ok { margin: .4rem 0 0; padding: .6rem .8rem; border-radius: 10px; background: var(--ok-bg); color: var(--ok); font-weight: 650; }
 .brand.light strong { color: var(--text); }
 .brand.light small { color: var(--muted); }
 

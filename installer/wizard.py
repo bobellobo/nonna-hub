@@ -22,7 +22,6 @@ Commands:
                        Python, since steps talk to Docker (see installer/steps.py).
   status [--json]      Checklist of the setup steps (done / to do, and why).
   install              The whole installation: the questions, then every step in order.
-  gui [--local]        The setup page: the same steps in a browser (installer/setup_web.py).
   immich-album         Find or create the "Photos for <SENIOR_NAME>" album with IMMICH_API_KEY and save its
                        ID as IMMICH_ALBUM_ID (the only album the slideshow shows). Never
                        fails the install: problems are printed as warnings.
@@ -227,7 +226,7 @@ def upgrade_env(v):
 
 # --------------------------------------------------------------------------- prompts
 # Everything the setup says or asks goes through say() and ask*(). In the terminal they print and
-# read stdin; the web setup page (installer/setup_web.py) sets UI to send them to the browser.
+# read stdin; UI can redirect them (None = the terminal).
 UI = None
 
 
@@ -439,25 +438,7 @@ def render_caddyfile(v, urls):
                 "\t@adminsignup path_regexp (?i)^/+api/+auth/+admin-sign-up",
                 '\trespond @adminsignup "Forbidden" 403',
             ]
-        if name == "hub" and v["NONNA_MODE"] == "public":
-            # The setup page (installer/setup_web.py), only while setup runs. Its URL holds a
-            # one-time key; when it isn't running, Caddy can't connect and answers 404.
-            setup = (f"127.0.0.1:{v.get('SETUP_PORT') or 8199}" if v["PROXY_MODE"] == "host"
-                     else f"host.docker.internal:{v.get('SETUP_PORT') or 8199}")
-            out += [
-                "\thandle /setup/* {",
-                f"\t\treverse_proxy {setup}",
-                "\t}",
-                "\thandle_errors 502 {",
-                "\t\t@setup path /setup/*",
-                '\t\trespond @setup "Not found" 404',
-                "\t}",
-                "\thandle {",
-                f"\t\treverse_proxy {ups[name]}",
-                "\t}",
-            ]
-        else:
-            out.append(f"\treverse_proxy {ups[name]}")
+        out.append(f"\treverse_proxy {ups[name]}")
         out += ["}", ""]
     EDGE_CADDYFILE.parent.mkdir(parents=True, exist_ok=True)
     EDGE_CADDYFILE.write_text("\n".join(out), encoding="utf-8")
@@ -544,7 +525,7 @@ def bootstrap_homeassistant(v, urls):
     ha = data_dir / "homeassistant"
     ha.mkdir(parents=True, exist_ok=True)
     (data_dir / "immich" / "library").mkdir(parents=True, exist_ok=True)
-    # The admin dashboard's few files (contacts.json; setup.json while the setup page runs). Made
+    # The admin dashboard's few files (contacts.json: people hidden from the tablet). Made
     # here so it belongs to the user, not to root (Docker creates missing bind mounts as root).
     (data_dir / "admin").mkdir(parents=True, exist_ok=True)
     cfg = ha / "configuration.yaml"
@@ -679,8 +660,8 @@ def derive(v):
         v["COMPOSE_FILE"] = "docker-compose.yml:docker-compose.tailscale.yml"
     else:
         v.pop("COMPOSE_FILE", None)  # an empty COMPOSE_FILE confuses docker compose
-    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY"):
-        v.pop(key, None)  # obsolete pre-wizard keys
+    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY", "SETUP_PORT"):
+        v.pop(key, None)  # obsolete keys (pre-wizard; SETUP_PORT: the setup page, removed)
     if not access_complete(v):
         return
     urls = build_urls(v)
@@ -742,9 +723,9 @@ def configure():
     summary(v)
 
 
-def summary(v=None):
+def links(v):
+    """The links recap: printed by `summary` (and `INSTALL links`) and at the end of the install."""
     global T
-    v = v or read_env(ENV_FILE)
     T = TEXTS.get(v.get("NONNA_LANG", "en"), TEXTS["en"])
     urls = build_urls(v)
     say(f"\n=== {T['links']} ===")
@@ -755,6 +736,14 @@ def summary(v=None):
         say(f"  {T['photos_link']}:\n    {urls['photos']}")
     if "meet" in urls:
         say(f"  {T['meet_link']}:\n    {urls['meet']}/{v['JITSI_ROOM']}")
+
+
+def summary(v=None):
+    global T
+    v = v or read_env(ENV_FILE)
+    T = TEXTS.get(v.get("NONNA_LANG", "en"), TEXTS["en"])
+    urls = build_urls(v)
+    links(v)
 
     if v["NONNA_MODE"] == "public":
         names = [u.replace("https://", "") for u in urls.values()]
@@ -871,9 +860,6 @@ def main(argv):
     elif cmd == "install":
         import steps
         return steps.cmd_install()
-    elif cmd == "gui":
-        import setup_web
-        return setup_web.main(argv[2:])
     elif cmd == "set" and len(argv) in (3, 4):
         cmd_set(argv[2], argv[3] if len(argv) == 4 else None)
     elif cmd == "url" and len(argv) == 3:

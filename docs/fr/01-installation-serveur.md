@@ -63,7 +63,7 @@ L'installateur vérifie Docker, puis enchaîne ces étapes :
 | **proxy** | donne la configuration à Caddy (le vôtre, ou celui fourni) et vérifie chaque lien en HTTPS |
 | **homeassistant**, **photos**, **family** | les comptes : voir la section 4 |
 
-Il affiche **vos liens** en chemin. Gardez l'*adresse de démarrage de la tablette* privée : elle contient la clé de la tablette.
+Il se termine par **vos liens** (adresse de démarrage de la tablette, tableau de bord d'administration, famille/aidants, photos, salle vidéo) ; `./INSTALL.sh links` les réaffiche. Gardez l'*adresse de démarrage de la tablette* privée : elle contient la clé de la tablette.
 
 Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs par défaut et les secrets sont conservés. Chaque étape peut aussi être refaite seule, ex. `./INSTALL.sh step access` pour changer de domaine (puis `step services` et `step proxy` pour l'appliquer). `./INSTALL.sh status` affiche ✔ ou ✘ pour chaque étape, avec la raison.
 
@@ -71,28 +71,11 @@ Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs p
 >
 > **Sans Python 3.9+** (`sudo apt install python3` sur Debian/Ubuntu/Raspberry Pi OS), les questions tournent dans un petit conteneur et quelques étapes vous demandent d'agir à la main : elles sont signalées plus bas.
 
-### Terminer dans le navigateur (conseillé)
-
-Après les questions, l'installateur demande **« Continuer dans votre navigateur ? »**. Répondez oui (le choix par défaut) : il affiche un lien vers la **page d'installation**, à ouvrir depuis un ordinateur ou un téléphone :
-
-| Mode | Lien | Remarques |
-|---|---|---|
-| Domaine | `https://<votre domaine>/setup/<clé>/` | Via le HTTPS de NonnaHub. Avec votre propre Caddy, l'installateur lui donne d'abord la nouvelle config (il demande votre mot de passe via `sudo` ici, dans le terminal). |
-| Wi-Fi maison | `http://<IP du serveur>:8199/setup/<clé>/` | Le téléphone ou l'ordinateur doit être sur le même Wi-Fi. Sous Windows, autorisez Python quand le pare-feu le demande (réseaux privés). |
-| Tailscale | `http://<IP Tailscale du serveur>:8199/setup/<clé>/` | Depuis n'importe quel appareil de votre tailnet. |
-
-La page ressemble à une petite application : les **étapes à gauche** (sur un téléphone : en haut), chacune marquée ✔ une fois faite ou ! s'il manque quelque chose, et l'**étape choisie à droite**, avec toutes ses questions à la fois. Les choix sont des boutons ou des listes déroulantes, et chaque réponse est **vérifiée pendant la saisie** : un ✔ vert si elle convient, un ! orange avec une explication (ex. un domaine qui ne pointe pas encore vers ce serveur), ou un ✕ rouge à corriger. Le bouton en bas (**Enregistrer**, **Télécharger et démarrer**, **Créer le compte**…) applique l'étape ; ce que fait l'installateur s'affiche en dessous, et **Étape suivante** vous emmène plus loin. Faites-les de haut en bas : Services (télécharge tout, quelques minutes la première fois), Liens, puis les comptes ci-dessous. Les messages pour la famille ont un bouton **Copier**.
-
-- **Le lien est privé :** sa clé aléatoire est la seule protection, et elle change à chaque lancement de la page. Ne le partagez pas.
-- **Il ne fonctionne que pendant l'installation.** La page s'arrête quand vous appuyez sur **Terminer et fermer cette page** (qui affiche vos liens), après 30 minutes sans visite, ou avec Ctrl-C dans le terminal. Rouvrez-la quand vous voulez avec `./INSTALL.sh gui` (Windows : `INSTALL.bat gui`).
-- **Le lien ne s'ouvre pas ?** En mode domaine, l'installateur essaie lui-même le lien et le signale en cas d'échec (le plus souvent : Caddy n'a pas encore la nouvelle config : lancez `./INSTALL.sh step proxy`). Dans tous les modes, `./INSTALL.sh gui --local` n'écoute que sur le serveur ; ouvrez-la par un tunnel SSH (`ssh -L 8199:127.0.0.1:8199 vous@votre-serveur`, puis le lien `http://127.0.0.1:8199/…` affiché).
-- Vous préférez le terminal ? Répondez **n** et l'installateur continue là, comme décrit ci-dessous.
-
-## 4. Les comptes (5 minutes, sur la page ou dans le terminal)
+## 4. Les comptes (5 minutes, dans le terminal)
 
 **Home Assistant** (lien « Famille / aidants ») :
 
-L'installateur fait cette partie sur la page d'installation (étape **Home Assistant**) ou dans le terminal, **sans ouvrir Home Assistant et sans tunnel SSH** :
+L'installateur fait cette partie dans le terminal, **sans ouvrir Home Assistant et sans tunnel SSH** :
 - **Première installation :** il demande **votre** nom, un nom d'utilisateur et un mot de passe (8 caractères minimum, saisi deux fois et non affiché). Cela crée le **compte propriétaire** Home Assistant, avec lequel vous gérerez NonnaHub (les membres de la famille auront leur propre compte ensuite). Il termine aussi les écrans d'accueil de Home Assistant (fuseau horaire et langue repris de l'assistant).
 - **Home Assistant a déjà un propriétaire** (réinstallation, ou jeton supprimé) : il vous demande de vous connecter avec ce compte administrateur, avec le code à deux facteurs si vous l'avez activé (sinon, laissez-le vide). Ou choisissez **Coller un jeton longue durée** (dans Home Assistant : votre nom > **Sécurité** > **Jetons d'accès longue durée**).
 
@@ -122,7 +105,6 @@ Vérifiez le tout avec `./INSTALL.sh status` : chaque étape affiche ✔, ou ✘
 Une fois installé, NonnaHub a un **tableau de bord d'administration** à `<lien de la tablette>/admin/` (par exemple `https://example.com/admin/` ; `./INSTALL.sh links` l'affiche). Connectez-vous avec votre compte **administrateur** Home Assistant (celui créé pendant l'installation). Il montre :
 - **État :** si chaque service répond, si la tablette est en ligne, combien de téléphones reçoivent les alertes, le mot de la famille.
 - **Famille :** les personnes que votre proche peut appeler, avec leurs téléphones. **Ajoutez une photo** à chacune : elle s'affiche sur l'écran d'appel de la tablette, pour que votre proche reconnaisse qui elle appelle. Décochez **Sur la tablette** pour laisser quelqu'un de côté. **Ajouter un membre de la famille** crée ses comptes (comme l'étape famille de l'installateur) et vous donne le message à lui envoyer.
-- **Installation :** comment ouvrir la page d'installation, et un lien vers elle quand elle tourne.
 
 Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md). Le guide de la famille est [ici](03-guide-aidants.md).
 
@@ -133,7 +115,6 @@ Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md
 | `./INSTALL.sh status` | Liste des conteneurs, vérifications et liste des étapes d'installation (✔ / ✘ par étape, et pourquoi) |
 | `./INSTALL.sh step family` | Ajouter un membre de la famille (comptes, album, message à lui envoyer) |
 | `./INSTALL.sh step NOM` | Refaire une étape (basics, access, features, services, proxy, homeassistant, photos, family) : sans risque |
-| `./INSTALL.sh gui` (`--local`) | Ouvrir la page d'installation (les mêmes étapes dans un navigateur), jusqu'à « Terminer » |
 | `./INSTALL.sh links` | Réaffiche les liens |
 | `./INSTALL.sh update` | Applique une mise à jour de NonnaHub (après `git pull`) et redémarre |
 | `./INSTALL.sh logs [service]` | Journaux en direct (ex. `logs homeassistant`) |

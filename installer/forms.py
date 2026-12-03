@@ -1,9 +1,8 @@
-"""Forms: what each setup step asks, declared once, shown by the terminal and by the setup page.
+"""Forms: what each setup step asks, declared once.
 
 A step (installer/steps.py) describes its questions with form(v, values) -> Form; checks one
 answer with validate(v, values, name); and does its work with apply(v, values, ui). The terminal
-asks the visible fields one by one (fill_terminal, same prompts as the old wizard); the setup page
-(installer/setup_web.py) shows them all at once, with a live check next to each field.
+asks the visible fields one by one (fill_terminal, same prompts as the old wizard).
 """
 
 import re

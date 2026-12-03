@@ -47,9 +47,13 @@
       message: "Hello {name}! Here is how to help {senior} with NonnaHub.\n1. Install the \"Home Assistant\" app. Server: {care}\n   Username: {username}   Password: {password}\n   Allow notifications: that is how you get {senior}'s alerts and calls.\n{photos}You can change your password in each app (your profile).",
       message_photos: "2. Install the \"Immich\" app. Server: {photos}\n   Email: {email}   Password: {password}\n   Add photos to the album \"{album}\": they appear on {senior}'s tablet.\n",
       nobody: "Nobody yet: add the first family member.",
+      preview_title: "What the tablet shows",
+      preview_help: "When Nonna presses Video call, the tablet asks who to call: everyone, or one of the people ticked \u201cCan be called from the tablet\u201d below. Calling one person alerts only their phones (or everyone, if they have no phone yet). Unticking someone only removes their tile: they still get the calls to everyone and the emergency alerts.",
+      preview_none: "Nobody is ticked: the Video call button calls the whole family straight away.",
+      everyone: "Everyone",
       owner: "Owner", admin_badge: "Administrator", no_account: "No login: can't be called",
       phones: "Phones: {list}", no_phone: "No phone yet: they must log in to the Home Assistant app and allow notifications. Until then, a call to them alerts everyone.",
-      on_tablet: "On the tablet", add_photo: "Add a photo", change_photo: "Change photo", uploading: "Sending…",
+      on_tablet: "Can be called from the tablet", on_tablet_title: "Nonna can call this person on their own, from the tablet's call screen", add_photo: "Add a photo", change_photo: "Change photo", uploading: "Sending…",
       photo_failed: "The photo could not be saved ({e}).", photo_type: "Use a JPEG or PNG picture.",
       loose_title: "Phones not linked to anyone", loose_help: "They get alerts for everyone, but not calls to one person.",
       immich_title: "Photo accounts (Immich)", immich_down: "Immich did not answer.",
@@ -101,9 +105,13 @@
       message: "Bonjour {name} ! Voici comment aider {senior} avec NonnaHub.\n1. Installez l'application « Home Assistant ». Serveur : {care}\n   Nom d'utilisateur : {username}   Mot de passe : {password}\n   Autorisez les notifications : c'est ainsi que vous recevez les alertes et appels de {senior}.\n{photos}Vous pouvez changer votre mot de passe dans chaque application (votre profil).",
       message_photos: "2. Installez l'application « Immich ». Serveur : {photos}\n   E-mail : {email}   Mot de passe : {password}\n   Ajoutez des photos à l'album « {album} » : elles s'affichent sur la tablette de {senior}.\n",
       nobody: "Personne pour l'instant : ajoutez le premier membre de la famille.",
+      preview_title: "Ce que montre la tablette",
+      preview_help: "Quand Nonna appuie sur Appel vidéo, la tablette demande qui appeler : toute la famille, ou l'une des personnes cochées « Appelable depuis la tablette » ci-dessous. Appeler une personne ne prévient que ses téléphones (ou tout le monde, si elle n'a pas encore de téléphone). Décocher quelqu'un retire seulement sa vignette : il reçoit toujours les appels à toute la famille et les alertes d'urgence.",
+      preview_none: "Personne n'est coché : le bouton Appel vidéo appelle directement toute la famille.",
+      everyone: "Toute la famille",
       owner: "Propriétaire", admin_badge: "Administrateur", no_account: "Sans compte : ne peut pas être appelé(e)",
       phones: "Téléphones : {list}", no_phone: "Pas encore de téléphone : il faut se connecter à l'appli Home Assistant et autoriser les notifications. D'ici là, un appel à cette personne prévient tout le monde.",
-      on_tablet: "Sur la tablette", add_photo: "Ajouter une photo", change_photo: "Changer la photo", uploading: "Envoi…",
+      on_tablet: "Appelable depuis la tablette", on_tablet_title: "Nonna peut appeler cette personne seule, depuis l'écran d'appel de la tablette", add_photo: "Ajouter une photo", change_photo: "Changer la photo", uploading: "Envoi…",
       photo_failed: "La photo n'a pas pu être enregistrée ({e}).", photo_type: "Utilisez une image JPEG ou PNG.",
       loose_title: "Téléphones liés à personne", loose_help: "Ils reçoivent les alertes pour tous, mais pas les appels à une personne.",
       immich_title: "Comptes photos (Immich)", immich_down: "Immich n'a pas répondu.",
@@ -330,7 +338,40 @@
     return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
   }
 
+  // A miniature of the tablet's "Who do you want to call?" screen, from the ticked people.
+  function renderPreview() {
+    const box = $("preview");
+    box.replaceChildren(el("h2", "", t.preview_title), el("p", "muted", t.preview_help));
+    const shown = (familyData.people || []).filter((p) => p.on_tablet);
+    if (!shown.length) {
+      box.append(el("p", "warnline", t.preview_none));
+      return;
+    }
+    const row = el("div", "mini-tablet");
+    const tile = (name, face) => {
+      const d = el("div", "mini-tile");
+      d.append(face, el("span", "", name));
+      return d;
+    };
+    const fam = el("div", "mini-face everyone", "👪");
+    row.append(tile(t.everyone, fam));
+    shown.forEach((p) => {
+      const face = el("div", "mini-face");
+      if (p.photo) {
+        const img = el("img");
+        img.alt = "";
+        img.src = "api/family/" + encodeURIComponent(p.id) + "/photo?v=" + p.photo;
+        face.append(img);
+      } else {
+        face.textContent = initials(p.name);
+      }
+      row.append(tile(p.name, face));
+    });
+    box.append(row);
+  }
+
   function renderFamily() {
+    renderPreview();
     const ul = $("people");
     ul.replaceChildren();
     const people = familyData.people || [];
@@ -374,6 +415,7 @@
             if (!r.ok) throw new Error(errorText(r.data, r.status));
             p.on_tablet = cb.checked;
             li.classList.toggle("off", !cb.checked);
+            renderPreview();
           } catch (e) {
             cb.checked = !cb.checked;
             if (e.message !== "login") $("family-error").textContent = e.message;
@@ -381,6 +423,7 @@
             cb.disabled = false;
           }
         };
+        lab.title = t.on_tablet_title;
         lab.append(cb, el("span", "", t.on_tablet));
         actions.append(lab);
       }

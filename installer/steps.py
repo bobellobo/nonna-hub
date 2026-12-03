@@ -8,6 +8,7 @@ The user interface goes through a small `ui` object (say / ask / secret / ok / w
 """
 
 import getpass
+import hashlib
 import ipaddress
 import json
 import os
@@ -37,6 +38,8 @@ TEXTS = {
         "ha_not_admin": "the token's account is not an administrator",
         "ha_proxy": "the care link is not allowed through the proxy yet",
         "ha_dashboard": "the NonnaHub dashboard is not the default yet",
+        "admin_down": "the admin dashboard does not answer (see: ./INSTALL.sh logs admin; restart it: ./INSTALL.sh step services)",
+        "ha_admin_stale": "the admin dashboard is not using the current Home Assistant token: redo this step (./INSTALL.sh step homeassistant)",
         "ha_waiting": "Waiting for Home Assistant",
         "ha_owner_intro": "Create the Home Assistant owner account (you, the person who manages NonnaHub).\n"
                           "  Family members get their own accounts later.",
@@ -66,6 +69,7 @@ TEXTS = {
         "ph_key_refused": "the Immich API key was refused",
         "ph_not_admin": "the key's account is not the Immich administrator",
         "ph_album": "the tablet album is not set up yet",
+        "ph_admin_stale": "the admin dashboard is not using the current Immich key or album: redo this step (./INSTALL.sh step photos)",
         "ph_waiting": "Waiting for Immich",
         "ph_admin_intro": "Create the Immich administrator account (you). It also manages the photos of\n"
                           "  family members, who get their own accounts later.",
@@ -207,6 +211,8 @@ TEXTS = {
         "ha_not_admin": "le compte du jeton n'est pas administrateur",
         "ha_proxy": "le lien aidants n'est pas encore autorisé via le proxy",
         "ha_dashboard": "le tableau de bord NonnaHub n'est pas encore celui par défaut",
+        "admin_down": "le tableau de bord d'administration ne répond pas (voir : ./INSTALL.sh logs admin ; le relancer : ./INSTALL.sh step services)",
+        "ha_admin_stale": "le tableau de bord d'administration n'utilise pas le jeton Home Assistant actuel : refaites cette étape (./INSTALL.sh step homeassistant)",
         "ha_waiting": "Attente de Home Assistant",
         "ha_owner_intro": "Créez le compte propriétaire Home Assistant (vous, qui gérez NonnaHub).\n"
                           "  Les membres de la famille auront leur propre compte ensuite.",
@@ -236,6 +242,7 @@ TEXTS = {
         "ph_key_refused": "la clé API Immich est refusée",
         "ph_not_admin": "le compte de la clé n'est pas l'administrateur Immich",
         "ph_album": "l'album de la tablette n'est pas encore prêt",
+        "ph_admin_stale": "le tableau de bord d'administration n'utilise pas la clé ou l'album Immich actuels : refaites cette étape (./INSTALL.sh step photos)",
         "ph_waiting": "Attente d'Immich",
         "ph_admin_intro": "Créez le compte administrateur Immich (vous). Il gère aussi les photos de la\n"
                           "  famille, dont chaque membre aura son propre compte ensuite.",
@@ -730,6 +737,46 @@ class FeaturesStep(ConfigStep):
 
 
 # --------------------------------------------------------------------------- services
+def fingerprint(secret):
+    """Same as admin/server.py: a short one-way tag, to compare secrets without sending them."""
+    return hashlib.sha256(secret.encode()).hexdigest()[:12] if secret else ""
+
+
+def admin_health(v, tries=5):
+    """What the admin dashboard (admin/server.py, `api/health`) sees of Home Assistant and Immich,
+    asked through the hub's loopback port with the tablet key; None if it doesn't answer. Retried
+    a few seconds: a step may have just recreated the container."""
+    req = urllib.request.Request(f"http://127.0.0.1:{v.get('HUB_PORT') or 8100}/admin/api/health",
+                                 headers={"Cookie": f"nonna_key={v.get('TABLET_KEY', '')}"})
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code == 401:  # it has another tablet key: started before .env changed, so stale too
+                return {}
+            if i < tries - 1:
+                time.sleep(2)
+        except (OSError, ValueError):
+            if i < tries - 1:
+                time.sleep(2)
+    return None
+
+
+def admin_problems(v, state_key, fp_key, secret, stale_text, album=None):
+    """Reasons (texts) why the admin dashboard can't use the service with the current secrets.
+    The `admin` container reads them at start-up only, so a stale one means it was not recreated
+    after the secret changed (redoing the step does that)."""
+    t = texts(v)
+    h = admin_health(v)
+    if h is None:
+        return [t["admin_down"]]
+    stale = h.get(state_key) != "ok" or h.get(fp_key) != fingerprint(secret)
+    if album is not None and h.get("album") != fingerprint(album):
+        stale = True
+    return [t[stale_text]] if stale else []
+
+
 def http_code(url, timeout=5):
     try:
         with urllib.request.urlopen(url, timeout=timeout) as r:
@@ -981,6 +1028,7 @@ class HomeAssistantStep(Step):
                 reasons.append(t["ha_proxy"])
             if not st["dashboard"]:
                 reasons.append(t["ha_dashboard"])
+            reasons += admin_problems(v, "ha", "ha_token", v.get("HA_TOKEN", ""), "ha_admin_stale")
         return not reasons, reasons
 
     def form(self, v, values=None):
@@ -1166,7 +1214,11 @@ class PhotosStep(Step):
             return False, [t["ph_key_missing" if st["key"] == "missing" else "ph_key_refused"]]
         if not st["admin"]:
             return False, [t["ph_not_admin"]]
-        return (True, []) if st["album"] else (False, [t["ph_album"]])
+        if not st["album"]:
+            return False, [t["ph_album"]]
+        reasons = admin_problems(v, "photos", "immich_key", v.get("IMMICH_API_KEY", ""), "ph_admin_stale",
+                                 album=v.get("IMMICH_ALBUM_ID", ""))
+        return not reasons, reasons
 
     def wait_until_up(self, v, ui, timeout=240):
         end = time.time() + timeout

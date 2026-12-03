@@ -104,7 +104,7 @@ Vérifiez le tout avec `./INSTALL.sh status` : chaque étape affiche ✔, ou ✘
 ### Le tableau de bord d'administration
 Une fois installé, NonnaHub a un **tableau de bord d'administration** à `<lien de la tablette>/admin/` (par exemple `https://example.com/admin/` ; `./INSTALL.sh links` l'affiche). Connectez-vous avec votre compte **administrateur** Home Assistant (celui créé pendant l'installation). Il montre :
 - **État :** si chaque service répond, si la tablette est en ligne, combien de téléphones reçoivent les alertes, le mot de la famille.
-- **Famille :** les personnes que votre proche peut appeler, avec leurs téléphones. **Ajoutez une photo** à chacune : elle s'affiche sur l'écran d'appel de la tablette, pour que votre proche reconnaisse qui elle appelle. Décochez **Sur la tablette** pour laisser quelqu'un de côté. **Ajouter un membre de la famille** crée ses comptes (comme l'étape famille de l'installateur) et vous donne le message à lui envoyer.
+- **Famille :** les personnes que votre proche peut appeler, avec leurs téléphones. **Ajoutez une photo** à chacune : elle s'affiche sur l'écran d'appel de la tablette, pour que votre proche reconnaisse qui elle appelle. La page montre un aperçu de l'écran d'appel de la tablette. Décochez **Appelable depuis la tablette** pour retirer la vignette de quelqu'un : il reçoit toujours les appels à toute la famille et les alertes d'urgence. **Ajouter un membre de la famille** crée ses comptes (comme l'étape famille de l'installateur) et vous donne le message à lui envoyer.
 
 Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md). Le guide de la famille est [ici](03-guide-aidants.md).
 

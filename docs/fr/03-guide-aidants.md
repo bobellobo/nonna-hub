@@ -17,7 +17,7 @@ Home Assistant s'ouvre sur le tableau de bord **NonnaHub** (aussi dans son menu 
 1. Installez l'appli **Home Assistant** ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) et connectez-vous avec le lien aidants, le nom d'utilisateur et le mot de passe du message de l'administrateur.
 2. Autorisez les notifications quand l'appli le demande. C'est tout : chaque téléphone connecté à l'appli reçoit les alertes automatiquement, livrées tout de suite même téléphone en veille. Elles apparaissent aussi dans le panneau **Notifications** de Home Assistant.
    Pour exclure un téléphone, ou ajouter d'autres moyens d'alerte, l'administrateur modifie **Paramètres > Automatisations et scènes > Scripts > « NonnaHub – Alert family »**.
-3. Testez avec le bouton **Urgence** de la tablette. Prévenez tout le monde avant !
+3. Demandez à l'administrateur d'appuyer sur **Envoyer un test** à côté de votre téléphone (tableau de bord d'administration, page **Famille**) : seul votre téléphone le reçoit. Pour un test complet, utilisez le bouton **Urgence** de la tablette, mais prévenez tout le monde avant !
 
 Vous êtes prévenu quand :
 - 🚨 le bouton **Urgence** est confirmé : appelez tout de suite ;

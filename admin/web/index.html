@@ -65,6 +65,7 @@
           <button type="button" id="add-open" data-t="add_person"></button>
         </header>
         <p class="form-error" id="family-error" role="alert"></p>
+        <p class="okline" id="family-notice" role="status"></p>
 
         <form id="add-form" class="addbox" novalidate autocomplete="off" hidden>
           <h2 data-t="add_person"></h2>
@@ -110,6 +111,51 @@
         <div id="loose"></div>
         <div id="immich"></div>
         <input type="file" id="photo-input" accept="image/*" hidden>
+      </section>
+
+      <!-- Tablet -->
+      <section class="panel" id="page-tablet" hidden>
+        <header class="panel-head">
+          <div><h1 data-t="tablet"></h1><p class="sub" id="tablet-sub"></p></div>
+          <button type="button" class="ghost small" id="tablet-refresh" data-t="refresh"></button>
+        </header>
+        <p class="form-error" id="tablet-error" role="alert"></p>
+
+        <h2 data-t="note_title"></h2>
+        <p class="muted" data-t="note_help"></p>
+        <form id="note-form" class="inline-form" novalidate autocomplete="off">
+          <label class="flabel" for="note-input" data-t="note_label"></label>
+          <div class="control"><input type="text" id="note-input" maxlength="255"></div>
+          <p class="help" id="note-count"></p>
+          <div class="buttons">
+            <button type="submit" id="note-save" data-t="note_save"></button>
+            <button type="button" class="ghost" id="note-clear" data-t="note_clear"></button>
+          </div>
+          <p class="okline" id="note-ok" role="status"></p>
+        </form>
+
+        <div id="ring-box">
+          <h2 data-t="ring_title"></h2>
+          <p class="muted" data-t="ring_help"></p>
+          <p id="ring-state"></p>
+          <div class="buttons">
+            <button type="button" id="ring-on" data-t="ring_on"></button>
+            <button type="button" class="danger" id="ring-off" data-t="ring_off"></button>
+          </div>
+        </div>
+
+        <h2 data-t="pair_title"></h2>
+        <p class="muted" data-t="pair_help"></p>
+        <div class="buttons"><button type="button" class="ghost" id="pair-show" data-t="pair_show"></button></div>
+        <div id="pair-box" class="pairbox" hidden>
+          <img id="pair-qr" alt="" width="260" height="260">
+          <div>
+            <p data-t="pair_steps"></p>
+            <div class="message"><button type="button" class="ghost small" id="pair-copy" data-t="copy"></button><span id="pair-link"></span></div>
+            <p class="warnline" data-t="pair_secret"></p>
+            <div class="buttons"><button type="button" class="ghost small" id="pair-hide" data-t="pair_hide"></button></div>
+          </div>
+        </div>
       </section>
 
     </main>

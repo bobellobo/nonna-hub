@@ -18,7 +18,7 @@ Fully's menu names change between versions; look for these settings:
 
 | Section | Setting | Value |
 |---|---|---|
-| Web Content | **Start URL** | The *tablet start URL* printed by the installer (`https://…/?key=…`) |
+| Web Content | **Start URL** | The *tablet start URL* printed by the installer (`https://…/?key=…`); also on the admin dashboard, **Tablet** page, with a QR code to scan instead of typing it |
 | Web Content | Enable Webcam Access / Enable Microphone Access | ON |
 | Web Content | Autoplay videos | ON |
 | Web Auto Reload | **Go back to Start URL on idle** | e.g. 300 s (returns home after the slideshow; calls come back on their own) |

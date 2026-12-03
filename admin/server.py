@@ -9,6 +9,7 @@ The dashboard then keeps its own session cookie and does its work with HA_TOKEN 
 It never logs request paths, passwords or tokens.
 """
 
+import hashlib
 import hmac
 import json
 import os
@@ -148,6 +149,35 @@ def ha_summary():
         out["with_photo"] = sum(1 for p in people if p["on_tablet"] and p["photo"])
     except (OSError, ha.HaError, ha.TokenRefused, ValueError) as e:
         out["error"] = type(e).__name__
+    return out
+
+
+def fingerprint(secret):
+    """A short, one-way tag of a secret: lets the installer check that this container runs with
+    the current token/key from docker/.env without either side revealing it."""
+    return hashlib.sha256(secret.encode()).hexdigest()[:12] if secret else ""
+
+
+def api_health():
+    """For the installer's checks (installer/steps.py): can the dashboard use Home Assistant and
+    Immich, and with which secrets? States: ok, missing, refused, down (photos: also off)."""
+    out = {"ha": "missing", "photos": "off", "ha_token": fingerprint(env("HA_TOKEN")),
+           "immich_key": fingerprint(env("IMMICH_API_KEY")), "album": fingerprint(env("IMMICH_ALBUM_ID"))}
+    if env("HA_TOKEN"):
+        try:
+            code, _ = ha.http("GET", "/api/", token=env("HA_TOKEN"), timeout=5)
+            out["ha"] = "ok" if code == 200 else "refused" if code in (401, 403) else "down"
+        except OSError:
+            out["ha"] = "down"
+    if env("ENABLE_PHOTOS") == "1":
+        if not env("IMMICH_API_KEY"):
+            out["photos"] = "missing"
+        else:
+            try:
+                code, _ = family.immich("GET", "/users/me", timeout=5)
+            except OSError:
+                code = None
+            out["photos"] = "ok" if code == 200 else "refused" if code in (401, 403) else "down"
     return out
 
 
@@ -401,6 +431,8 @@ class Handler(BaseHTTPRequestHandler):
             S.end(token or "")
             return self.send(200, {"ok": True}, headers={"Set-Cookie": self.session_cookie("", 0)})
 
+        if rest == "health" and method == "GET" and (tablet_paired(self) or S.session(token)):
+            return self.send(200, api_health())
         if not S.session(token):
             return self.send(401, {"error": "login"})
         if rest == "status" and method == "GET":

@@ -104,7 +104,7 @@ Check everything with `./INSTALL.sh status`: each step shows ✔, or ✘ with th
 ### The admin dashboard
 Once installed, NonnaHub has an **admin dashboard** at `<tablet link>/admin/` (for example `https://example.com/admin/`; `./INSTALL.sh links` shows it). Log in with your Home Assistant **administrator** account (the one created during setup). It shows:
 - **Status:** whether each service answers, whether the tablet is online, how many phones receive the alerts, the family note.
-- **Family:** the people your relative can call, with their phones. **Add a photo** to each one: it appears on the tablet's call screen, so your relative can recognise who they are calling. Untick **On the tablet** to leave someone out. **Add a family member** creates their accounts (as the installer's family step does) and gives you the message to send them.
+- **Family:** the people your relative can call, with their phones. **Add a photo** to each one: it appears on the tablet's call screen, so your relative can recognise who they are calling. The page shows a preview of the tablet's call screen. Untick **Can be called from the tablet** to remove someone's tile: they still get the calls to everyone and the emergency alerts. **Add a family member** creates their accounts (as the installer's family step does) and gives you the message to send them.
 
 Then go on to [tablet setup](02-tablet-setup.md). The family guide is [here](03-caregiver-guide.md).
 

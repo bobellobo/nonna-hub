@@ -17,7 +17,7 @@ Home Assistant opens on the **NonnaHub** dashboard (also in its side menu), for 
 1. Install the **Home Assistant** app ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) and log in with the caregiver link, the username and the password from the administrator's message.
 2. Allow notifications when the app asks. That's all: every phone logged in to the app gets the alerts automatically, delivered at once even when the phone is asleep. They also show up in Home Assistant's **Notifications** panel.
    To leave a phone out, or add other ways to be alerted, the administrator edits **Settings > Automations & scenes > Scripts > "NonnaHub – Alert family"**.
-3. Test it with the tablet's **Emergency** button. Warn everyone first!
+3. Ask the administrator to press **Send a test** next to your phone (admin dashboard, **Family** page): only your phone gets it. For a full test, use the tablet's **Emergency** button, but warn everyone first!
 
 You are notified when:
 - 🚨 the **Emergency** button is confirmed: call right away;

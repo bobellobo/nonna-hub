@@ -60,6 +60,29 @@
       in_album: "Can add photos to the tablet album", not_in_album: "Not in the tablet album",
       share_all: "Give everyone the tablet album", shared: "Done: {n} account(s) added to the album.",
       immich_none: "No family account in Immich yet.",
+      tablet_sub: "What Nonna's tablet shows, and how to pair a tablet.",
+      note_title: "Family note", note_help: "Shown at the top of the tablet's home screen. The tablet looks for a new note every minute.",
+      note_label: "Note (one line)", note_save: "Show on the tablet", note_clear: "Remove the note",
+      note_saved: "Saved: the tablet shows it within a minute.", note_cleared: "Removed: the tablet stops showing it within a minute.",
+      note_count: "{n} / {max} characters", note_long: "The note is too long (255 characters at most).",
+      ring_title: "Ring the tablet", ring_help: "The tablet rings and shows a big Answer button, for up to 3 minutes. When Nonna answers, the whole family is alerted to join the video call; without an answer, everyone is told.",
+      ring_on: "Ring now", ring_off: "Stop ringing", ring_is_on: "The tablet is ringing.", ring_is_off: "The tablet is not ringing.",
+      pair_title: "Pair a tablet", pair_help: "A tablet works once it has opened its start link. Use this to set up a new tablet, or one that was reset.",
+      pair_show: "Show the start link and QR code", pair_hide: "Hide",
+      pair_steps: "On the tablet, scan this QR code with the camera, or enter the link as Fully Kiosk's Start URL. Opening it once pairs the tablet.",
+      pair_secret: "This link lets anyone use the tablet page (send alerts, see the note and photos): only put it on Nonna's tablet.",
+      no_link: "No start link: the dashboard does not know the hub address or the tablet key. On the server, run: ./INSTALL.sh update",
+      test_phone: "Send a test", test_sent: "Sent: check the phone.", phone_unknown: "Home Assistant could not reach this phone (is the app still logged in?).",
+      move_up: "Move up", move_down: "Move down", remove: "Remove", new_password: "New password",
+      remove_title: "Remove {name}?", remove_help: "Their Home Assistant account and person are deleted, and their phones ({n}) stop getting alerts. Nonna can no longer call them.",
+      remove_immich: "Also delete their photo account ({email}) and the photos they added. Immich waits a few days before deleting it for good (Administration > Users can restore it until then).",
+      remove_confirm: "Remove {name}", removed: "{name} is removed.",
+      removed_immich_failed: "{name} is removed from Home Assistant, but Immich did not delete their photo account: delete it in Immich (Administration > Users).",
+      remove_admin: "Administrators are managed in Home Assistant (Settings > People).",
+      password_title: "New password for {name}", password_help: "Replaces their password in Home Assistant{immich}. Phones already logged in stay logged in.",
+      password_help_immich: " and in Immich ({email})", password_set: "Set this password", password_done: "New password set for {name}",
+      password_immich_failed: "Immich did not take the new password: change it in Immich (Administration > Users).",
+      password_admin: "Administrators change their own password in Home Assistant (their profile).",
     },
     fr: {
       admin: "Administration", login_intro: "Connectez-vous avec un compte administrateur de Home Assistant (celui créé pendant l'installation).",
@@ -118,6 +141,29 @@
       in_album: "Peut ajouter des photos à l'album de la tablette", not_in_album: "Pas dans l'album de la tablette",
       share_all: "Donner l'album de la tablette à tous", shared: "C'est fait : {n} compte(s) ajouté(s) à l'album.",
       immich_none: "Pas encore de compte famille dans Immich.",
+      tablet_sub: "Ce que montre la tablette de Nonna, et comment associer une tablette.",
+      note_title: "Mot de la famille", note_help: "Affiché en haut de l'écran d'accueil de la tablette. La tablette cherche un nouveau mot chaque minute.",
+      note_label: "Mot (une ligne)", note_save: "Afficher sur la tablette", note_clear: "Retirer le mot",
+      note_saved: "Enregistré : la tablette l'affiche d'ici une minute.", note_cleared: "Retiré : la tablette ne l'affiche plus d'ici une minute.",
+      note_count: "{n} / {max} caractères", note_long: "Le mot est trop long (255 caractères au plus).",
+      ring_title: "Faire sonner la tablette", ring_help: "La tablette sonne et affiche un grand bouton Répondre, pendant 3 minutes au plus. Quand Nonna répond, toute la famille est prévenue pour rejoindre l'appel vidéo ; sans réponse, tout le monde est averti.",
+      ring_on: "Sonner maintenant", ring_off: "Arrêter la sonnerie", ring_is_on: "La tablette sonne.", ring_is_off: "La tablette ne sonne pas.",
+      pair_title: "Associer une tablette", pair_help: "Une tablette fonctionne dès qu'elle a ouvert son lien de démarrage. Utilisez-le pour une nouvelle tablette, ou une tablette réinitialisée.",
+      pair_show: "Afficher le lien de démarrage et le QR code", pair_hide: "Masquer",
+      pair_steps: "Sur la tablette, scannez ce QR code avec l'appareil photo, ou saisissez le lien comme Start URL de Fully Kiosk. L'ouvrir une fois associe la tablette.",
+      pair_secret: "Ce lien permet à n'importe qui d'utiliser la page de la tablette (envoyer des alertes, voir le mot et les photos) : ne le mettez que sur la tablette de Nonna.",
+      no_link: "Pas de lien de démarrage : le tableau de bord ne connaît pas l'adresse du hub ou la clé de la tablette. Sur le serveur, lancez : ./INSTALL.sh update",
+      test_phone: "Envoyer un test", test_sent: "Envoyé : regardez le téléphone.", phone_unknown: "Home Assistant n'a pas pu joindre ce téléphone (l'appli est-elle toujours connectée ?).",
+      move_up: "Monter", move_down: "Descendre", remove: "Retirer", new_password: "Nouveau mot de passe",
+      remove_title: "Retirer {name} ?", remove_help: "Son compte et sa personne Home Assistant sont supprimés, et ses téléphones ({n}) ne reçoivent plus les alertes. Nonna ne peut plus l'appeler.",
+      remove_immich: "Supprimer aussi son compte photos ({email}) et les photos qu'il ou elle a ajoutées. Immich attend quelques jours avant de le supprimer définitivement (Administration > Utilisateurs permet de le restaurer d'ici là).",
+      remove_confirm: "Retirer {name}", removed: "{name} est retiré(e).",
+      removed_immich_failed: "{name} est retiré(e) de Home Assistant, mais Immich n'a pas supprimé son compte photos : supprimez-le dans Immich (Administration > Utilisateurs).",
+      remove_admin: "Les administrateurs se gèrent dans Home Assistant (Paramètres > Personnes).",
+      password_title: "Nouveau mot de passe pour {name}", password_help: "Remplace son mot de passe dans Home Assistant{immich}. Les téléphones déjà connectés le restent.",
+      password_help_immich: " et dans Immich ({email})", password_set: "Utiliser ce mot de passe", password_done: "Nouveau mot de passe pour {name}",
+      password_immich_failed: "Immich n'a pas pris le nouveau mot de passe : changez-le dans Immich (Administration > Utilisateurs).",
+      password_admin: "Les administrateurs changent leur mot de passe dans Home Assistant (leur profil).",
     }
   };
 
@@ -221,7 +267,7 @@
   }
 
   // ------------------------------------------------------------------ navigation
-  const SECTIONS = [["status", "◉"], ["family", "♥"]];
+  const SECTIONS = [["status", "◉"], ["family", "♥"], ["tablet", "▣"]];
 
   function renderNav() {
     const ol = $("sections");
@@ -245,6 +291,7 @@
     renderNav();
     if (name === "status") loadStatus();
     if (name === "family") loadFamily();
+    if (name === "tablet") loadTablet();
   }
 
   function startApp() {
@@ -324,6 +371,7 @@
   // ------------------------------------------------------------------ family
   async function loadFamily() {
     $("family-error").textContent = "";
+    $("family-notice").textContent = "";
     try {
       const r = await api("GET", "family");
       if (!r.ok) throw new Error(errorText(r.data, r.status));
@@ -376,7 +424,7 @@
     ul.replaceChildren();
     const people = familyData.people || [];
     if (!people.length) ul.append(el("li", "muted", t.nobody));
-    people.forEach((p) => {
+    people.forEach((p, i) => {
       const li = el("li", "person" + (p.on_tablet ? "" : " off"));
       const pic = el("div", "avatar");
       if (p.photo) {
@@ -395,7 +443,7 @@
       main.append(title);
       if (p.username) main.append(el("small", "muted", p.username));
       if (!p.account) main.append(el("p", "warnline", t.no_account));
-      else if (p.phones.length) main.append(el("p", "okline", fmt(t.phones, { list: p.phones.map((x) => x.name).join(", ") })));
+      else if (p.phones.length) main.append(phoneList(p.phones));
       else main.append(el("p", "warnline", t.no_phone));
 
       const actions = el("div", "pactions");
@@ -427,7 +475,18 @@
         lab.append(cb, el("span", "", t.on_tablet));
         actions.append(lab);
       }
-      li.append(pic, main, actions);
+      actions.append(orderButtons(people, i));
+      const box = el("div", "actbox");
+      box.hidden = true;
+      if (!p.admin) {
+        const more = el("div", "more");
+        if (p.account) more.append(smallButton(t.new_password, () => openPassword(p, box)));
+        const rm = smallButton(t.remove, () => openRemove(p, box));
+        rm.className = "danger small";
+        more.append(rm);
+        actions.append(more);
+      }
+      li.append(pic, main, actions, box);
       ul.append(li);
     });
 
@@ -435,9 +494,7 @@
     loose.replaceChildren();
     if ((familyData.loose_phones || []).length) {
       loose.append(el("h2", "", t.loose_title), el("p", "muted", t.loose_help));
-      const l = el("ul", "plain");
-      familyData.loose_phones.forEach((ph) => l.append(el("li", "", ph.name)));
-      loose.append(l);
+      loose.append(phoneList(familyData.loose_phones));
     }
 
     const im = $("immich");
@@ -471,6 +528,168 @@
         }
       }
     }
+  }
+
+  function smallButton(text, onclick) {
+    const b = el("button", "ghost small", text);
+    b.type = "button";
+    b.onclick = onclick;
+    return b;
+  }
+
+  // Each phone with a "Send a test" button (a notification to that phone only).
+  function phoneList(phones) {
+    const ul = el("ul", "phonelist");
+    phones.forEach((ph) => {
+      const li = el("li");
+      const note = el("span", "note");
+      const b = smallButton(t.test_phone, async () => {
+        b.disabled = true;
+        note.className = "note muted";
+        note.textContent = t.uploading;
+        try {
+          const r = await api("POST", "family/phone-test", { entity: ph.entity });
+          note.className = "note " + (r.ok ? "okline" : "warnline");
+          note.textContent = r.ok ? t.test_sent : errorText(r.data, r.status);
+        } catch (e) {
+          note.textContent = e.message === "login" ? "" : e.message;
+        } finally {
+          b.disabled = false;
+        }
+      });
+      li.append(el("span", "", "📱 " + ph.name), b, note);
+      ul.append(li);
+    });
+    return ul;
+  }
+
+  // Up / down: the order of the tiles on the tablet's call screen (and of this list).
+  function orderButtons(people, i) {
+    const box = el("div", "order");
+    const move = async (delta) => {
+      const ids = people.map((x) => x.id);
+      [ids[i], ids[i + delta]] = [ids[i + delta], ids[i]];
+      try {
+        const r = await api("POST", "family/order", { order: ids });
+        if (!r.ok) throw new Error(errorText(r.data, r.status));
+        [people[i], people[i + delta]] = [people[i + delta], people[i]];
+        renderFamily();
+      } catch (e) {
+        if (e.message !== "login") $("family-error").textContent = e.message;
+      }
+    };
+    const up = smallButton("↑", () => move(-1));
+    const down = smallButton("↓", () => move(1));
+    up.title = up.ariaLabel = t.move_up;
+    down.title = down.ariaLabel = t.move_down;
+    up.disabled = i === 0;
+    down.disabled = i === people.length - 1;
+    box.append(up, down);
+    return box;
+  }
+
+  function openRemove(p, box) {
+    box.className = "actbox danger";
+    box.replaceChildren(el("h3", "", fmt(t.remove_title, { name: p.name })),
+      el("p", "", fmt(t.remove_help, { n: p.phones.length })));
+    let cb = null;
+    if (p.immich) {
+      const lab = el("label", "switch");
+      cb = el("input");
+      cb.type = "checkbox";
+      lab.append(cb, el("span", "", fmt(t.remove_immich, { email: p.immich.email })));
+      box.append(lab);
+    }
+    const err = el("p", "form-error");
+    const go = el("button", "danger", fmt(t.remove_confirm, { name: p.name }));
+    go.type = "button";
+    go.onclick = async () => {
+      go.disabled = true;
+      err.textContent = "";
+      try {
+        const r = await api("POST", "family/" + encodeURIComponent(p.id) + "/remove", { immich: !!(cb && cb.checked) });
+        if (!r.ok) throw new Error(errorText(r.data, r.status));
+        $("family-error").textContent = "";
+        await loadFamily();
+        $("family-notice").textContent = fmt(r.data.immich === false ? t.removed_immich_failed : t.removed, { name: p.name });
+      } catch (e) {
+        if (e.message !== "login") err.textContent = e.message;
+        go.disabled = false;
+      }
+    };
+    const buttons = el("div", "buttons");
+    buttons.append(go, smallButton(t.cancel, () => { box.hidden = true; }));
+    box.append(err, buttons);
+    box.hidden = false;
+  }
+
+  async function openPassword(p, box) {
+    box.className = "actbox";
+    const input = el("input");
+    input.type = "text";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    const extra = p.immich ? fmt(t.password_help_immich, { email: p.immich.email }) : "";
+    const err = el("p", "form-error");
+    const go = el("button", "", t.password_set);
+    go.type = "button";
+    const buttons = el("div", "buttons");
+    buttons.append(go, smallButton(t.cancel, () => { box.hidden = true; }));
+    box.replaceChildren(el("h3", "", fmt(t.password_title, { name: p.name })),
+      el("p", "muted", fmt(t.password_help, { immich: extra })), input, err, buttons);
+    box.hidden = false;
+    const r = await api("POST", "family/suggest", { name: "" }).catch(() => null);
+    if (r && r.ok && !input.value) input.value = r.data.password;
+    input.focus();
+    go.onclick = async () => {
+      go.disabled = true;
+      err.textContent = "";
+      try {
+        const res = await api("POST", "family/" + encodeURIComponent(p.id) + "/password", { password: input.value });
+        if (!res.ok) throw new Error(errorText(res.data, res.status));
+        const d = res.data;
+        const msg = el("div", "message");
+        const text = el("span", "", messageFor(d));
+        const copy = smallButton(t.copy, () => copyText(text, copy));
+        msg.append(copy, text);
+        const done = el("div", "buttons");
+        done.append(smallButton(t.close, () => { box.hidden = true; }));
+        const checks = el("ul", "checks");
+        checks.append(fact("ok", fmt(t.password_done, { name: d.name })));
+        if (d.immich === false) checks.append(fact("bad", t.password_immich_failed));
+        box.replaceChildren(el("h3", "", fmt(t.password_title, { name: d.name })), checks,
+          el("p", "", fmt(t.send_this, { name: d.name })), msg, done);
+      } catch (e) {
+        if (e.message !== "login") err.textContent = e.message;
+        go.disabled = false;
+      }
+    };
+  }
+
+  // The message to send a family member (new account or new password).
+  function messageFor(d) {
+    const vals = {
+      name: d.name.split(/\s+/)[0], senior: d.senior, care: d.care || "", username: d.username,
+      password: d.password, email: d.email || "", photos: d.photos || "", album: d.album || ""
+    };
+    vals.photos = d.immich ? fmt(t.message_photos, vals) : "";
+    return fmt(t.message, vals);
+  }
+
+  async function copyText(node, button) {
+    try {
+      await navigator.clipboard.writeText(node.textContent);
+    } catch (e) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      document.execCommand("copy");
+    }
+    const label = button.textContent;
+    button.textContent = t.copied;
+    setTimeout(() => { button.textContent = label; }, 2000);
   }
 
   // Square-crop to 512 px JPEG in the browser: small upload, same look on every tablet tile.
@@ -618,29 +837,89 @@
     if ("immich" in d) {
       checks.append(d.immich ? fact("ok", t.added_immich) : fact("bad", fmt(t.added_immich_failed, { d: d.immich_detail || "?" })));
     }
-    const vals = {
-      name: d.name.split(/\s+/)[0], senior: d.senior, care: d.care || "", username: d.username,
-      password: d.password, email: d.email || "", photos: d.photos || "", album: d.album || ""
-    };
-    vals.photos = d.immich ? fmt(t.message_photos, vals) : "";
     $("add-result-send").textContent = fmt(t.send_this, { name: d.name });
-    $("add-message").textContent = fmt(t.message, vals);
+    $("add-message").textContent = messageFor(d);
   }
 
-  async function copyMessage() {
-    const text = $("add-message").textContent;
+  // ------------------------------------------------------------------ tablet
+  let tabletData = null;
+
+  async function loadTablet() {
+    $("tablet-error").textContent = "";
+    $("tablet-refresh").disabled = true;
     try {
-      await navigator.clipboard.writeText(text);
+      const r = await api("GET", "tablet");
+      if (!r.ok) throw new Error(errorText(r.data, r.status));
+      tabletData = r.data;
+      renderTablet();
     } catch (e) {
-      const range = document.createRange();
-      range.selectNodeContents($("add-message"));
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(range);
-      document.execCommand("copy");
+      if (e.message !== "login") $("tablet-error").textContent = e.message;
+    } finally {
+      $("tablet-refresh").disabled = false;
     }
-    $("copy-message").textContent = t.copied;
-    setTimeout(() => { $("copy-message").textContent = t.copy; }, 2000);
+  }
+
+  function renderTablet() {
+    const d = tabletData;
+    $("tablet-sub").textContent = d.ago === null || d.ago === undefined ? t.tablet_never
+      : d.ago < 180 ? fmt(t.tablet_seen, { ago: ago(d.ago) }) : fmt(t.tablet_old, { ago: ago(d.ago) });
+    if (document.activeElement !== $("note-input")) $("note-input").value = d.note || "";
+    $("note-input").maxLength = d.note_max || 255;
+    noteCount();
+    $("ring-box").hidden = !info.meet;
+    const ringing = d.ringing === "on";
+    $("ring-state").className = ringing ? "warnline" : "muted";
+    $("ring-state").textContent = ringing ? t.ring_is_on : t.ring_is_off;
+    $("ring-on").disabled = ringing;
+    $("ring-off").disabled = !ringing;
+    $("pair-show").disabled = !d.link;
+    if (!d.link) $("tablet-error").textContent = t.no_link;
+  }
+
+  function noteCount() {
+    $("note-count").textContent = fmt(t.note_count, { n: $("note-input").value.length, max: $("note-input").maxLength });
+  }
+
+  async function saveNote(text) {
+    $("note-ok").textContent = "";
+    $("tablet-error").textContent = "";
+    $("note-save").disabled = $("note-clear").disabled = true;
+    try {
+      const r = await api("POST", "tablet/note", { note: text });
+      if (!r.ok) throw new Error(errorText(r.data, r.status));
+      $("note-input").value = r.data.note;
+      noteCount();
+      $("note-ok").textContent = r.data.note ? t.note_saved : t.note_cleared;
+    } catch (e) {
+      if (e.message !== "login") $("tablet-error").textContent = e.message;
+    } finally {
+      $("note-save").disabled = $("note-clear").disabled = false;
+    }
+  }
+
+  async function ring(on) {
+    $("tablet-error").textContent = "";
+    $("ring-on").disabled = $("ring-off").disabled = true;
+    try {
+      const r = await api("POST", "tablet/ring", { on });
+      if (!r.ok) throw new Error(errorText(r.data, r.status));
+      tabletData.ringing = r.data.ringing;
+    } catch (e) {
+      if (e.message !== "login") $("tablet-error").textContent = e.message;
+    }
+    renderTablet();
+  }
+
+  function showPairing(show) {
+    $("pair-box").hidden = !show;
+    $("pair-show").hidden = show;
+    if (show) {
+      $("pair-link").textContent = tabletData.link;
+      $("pair-qr").src = "api/tablet/qr.svg?t=" + Date.now();
+    } else {
+      $("pair-link").textContent = "";
+      $("pair-qr").removeAttribute("src");
+    }
   }
 
   // ------------------------------------------------------------------ start
@@ -657,14 +936,27 @@
     $("add-cancel").onclick = closeAdd;
     $("add-form").addEventListener("submit", submitAdd);
     $("add-result-close").onclick = () => { $("add-result").hidden = true; $("add-open").hidden = false; };
-    $("copy-message").onclick = copyMessage;
+    $("copy-message").onclick = () => copyText($("add-message"), $("copy-message"));
     $("photo-input").addEventListener("change", photoChosen);
+    $("tablet-refresh").onclick = loadTablet;
+    $("note-form").addEventListener("submit", (ev) => { ev.preventDefault(); saveNote($("note-input").value); });
+    $("note-clear").onclick = () => saveNote("");
+    $("note-input").addEventListener("input", noteCount);
+    $("ring-on").onclick = () => ring(true);
+    $("ring-off").onclick = () => ring(false);
+    $("pair-show").onclick = () => showPairing(true);
+    $("pair-hide").onclick = () => showPairing(false);
+    $("pair-copy").onclick = () => copyText($("pair-link"), $("pair-copy"));
     $("f-name").addEventListener("input", nameTyped);
     $("f-username").addEventListener("input", () => { usernameTouched = true; });
     FIELDS.forEach((n) => $("f-" + n).addEventListener("change", () => check(n)));
     if (info.user) startApp(); else showLogin();
     // Keep the status fresh while it is shown.
-    setInterval(() => { if (!$("app").hidden && page === "status" && !document.hidden) loadStatus(); }, 30000);
+    setInterval(() => {
+      if ($("app").hidden || document.hidden) return;
+      if (page === "status") loadStatus();
+      if (page === "tablet") loadTablet();
+    }, 30000);
   }
 
   init();

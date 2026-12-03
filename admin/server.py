@@ -13,6 +13,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sys
 import threading
@@ -24,6 +25,7 @@ from pathlib import Path
 
 import family
 import ha
+import qr
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 FILES = {  # the only files served
@@ -38,6 +40,7 @@ MAX_PHOTO = 8 * 1024 * 1024
 CSP = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 env = family.env
+ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")  # HA person IDs
 
 
 def log(msg):
@@ -205,7 +208,83 @@ def api_family():
     if family.photos_on():
         im = family.immich_family()
         out["photos"] = {"enabled": True, "reachable": im is not None, **({k: im[k] for k in ("album", "album_ok", "users")} if im else {})}
+        for p in people:  # their photo account, offered when removing them or resetting a password
+            match = family.immich_match(im, p["name"])
+            p["immich"] = {"email": match["email"]} if match else None
     return out
+
+
+def start_link():
+    hub, key = env("HUB_URL").rstrip("/"), env("TABLET_KEY")
+    return f"{hub}/?key={key}" if hub and key else ""
+
+
+def api_tablet():
+    """The Tablet page: the start link (it carries the tablet key: dashboard admins only), the
+    family note and whether the tablet is ringing."""
+    out = {"link": start_link(), "note": None, "ringing": None, "note_max": family.NOTE_MAX}
+    for key, entity in (("note", family.NOTE_ENTITY), ("ringing", family.RING_ENTITY)):
+        code, st = ha.http("GET", f"/api/states/{entity}", token=env("HA_TOKEN"), timeout=5)
+        if code == 401:
+            raise ha.TokenRefused()
+        out[key] = st.get("state") if code == 200 and isinstance(st, dict) else None
+    if out["note"] in ("unknown", "unavailable"):
+        out["note"] = ""
+    seen = S.tablet_seen
+    out["ago"] = int(time.time() - seen) if seen else None
+    return out
+
+
+def api_note(body):
+    note = " ".join(str(body.get("note", "")).split())  # one line, as the tablet shows it
+    if len(note) > family.NOTE_MAX:
+        return 422, {"error": "note_long"}
+    family.set_note(note)
+    log("family note changed")
+    return 200, {"note": note}
+
+
+def api_remove(pid, body):
+    """Remove a family member (HA user, person, phones) and, if asked, their Immich account."""
+    im_user = im_down = None
+    if body.get("immich") and family.photos_on():
+        with ha.Ws(env("HA_TOKEN")) as ws:
+            person, _ = family._person_and_user(ws, pid)
+        im = family.immich_family()
+        im_down = im is None
+        im_user = family.immich_match(im, person.get("name") or "")
+    try:
+        phones = family.remove_person(pid)
+    except PermissionError:
+        return 403, {"error": "remove_admin"}
+    # immich: True deleted, False asked but not done (the page says to do it in Immich), None not asked
+    out = {"phones": phones, "immich": False if im_down else None}
+    if im_user:
+        out["immich"] = family.remove_immich_user(im_user["id"])
+    log("family member removed")
+    S.contacts_cache = (0.0, None)
+    return 200, out
+
+
+def api_password(pid, body):
+    """New password for a family member, in Home Assistant and in their Immich account."""
+    password = str(body.get("password", "")) or family.readable_password()
+    if len(password) < 8 or " " in password:
+        return 422, {"error": "password_invalid"}
+    try:
+        name, username = family.reset_ha_password(pid, password)
+    except PermissionError:
+        return 403, {"error": "password_admin"}
+    out = {"name": name, "username": username, "password": password, "care": env("CARE_URL"),
+           "senior": env("SENIOR_NAME") or "Nonna"}
+    if family.photos_on():
+        im = family.immich_family()
+        match = family.immich_match(im, name or "")
+        if match:
+            out.update(email=match["email"], photos=env("PHOTOS_URL"), album=im["album"],
+                       immich=family.set_immich_password(match["id"], password))
+    log("family member password reset")
+    return 200, out
 
 
 def api_check(body):
@@ -451,9 +530,38 @@ class Handler(BaseHTTPRequestHandler):
         if rest == "family/share-album" and method == "POST":
             code, res = api_share_all()
             return self.send(code, res)
-        parts = rest.split("/")  # family / <person id> / photo|tablet
-        if len(parts) == 3 and parts[0] == "family" and parts[1] and all(
-                c.isalnum() or c in "_-" for c in parts[1]):
+        if rest == "family/order" and method == "POST":
+            order = self.json_body().get("order")
+            if not isinstance(order, list) or not all(isinstance(x, str) and ID_RE.fullmatch(x) for x in order):
+                return self.send(422, {"error": "invalid"})
+            family.set_order(order[:500])
+            S.contacts_cache = (0.0, None)
+            return self.send(200, {"ok": True})
+        if rest == "family/phone-test" and method == "POST":
+            entity = str(self.json_body().get("entity", ""))
+            if not re.fullmatch(r"device_tracker\.[a-z0-9_]+", entity):
+                return self.send(422, {"error": "phone_unknown"})
+            ok = family.test_phone(entity)
+            log("test alert sent" if ok else "test alert failed")
+            return self.send(200 if ok else 422, {"ok": True} if ok else {"error": "phone_unknown"})
+        if rest == "tablet" and method == "GET":
+            return self.send(200, api_tablet())
+        if rest == "tablet/qr.svg" and method == "GET":
+            link = start_link()
+            if not link:
+                return self.send(404, {"error": "no_link"})
+            return self.send(200, qr.svg(link), "image/svg+xml",
+                             {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
+        if rest == "tablet/note" and method == "POST":
+            code, res = api_note(self.json_body())
+            return self.send(code, res)
+        if rest == "tablet/ring" and method == "POST":
+            on = bool(self.json_body().get("on"))
+            family.ring(on)
+            log("tablet ringing from the dashboard" if on else "tablet ringing stopped from the dashboard")
+            return self.send(200, {"ringing": "on" if on else "off"})
+        parts = rest.split("/")  # family / <person id> / photo|tablet|remove|password
+        if len(parts) == 3 and parts[0] == "family" and ID_RE.fullmatch(parts[1]):
             pid, what = parts[1], parts[2]
             if what == "photo" and method == "GET":
                 return self.photo(pid, 512)
@@ -475,6 +583,12 @@ class Handler(BaseHTTPRequestHandler):
                 family.set_hidden(pid, not bool(self.json_body().get("show")))
                 S.contacts_cache = (0.0, None)
                 return self.send(200, {"ok": True})
+            if what in ("remove", "password") and method == "POST":
+                try:
+                    code, res = (api_remove if what == "remove" else api_password)(pid, self.json_body())
+                except LookupError:
+                    return self.send(404, {"error": "not found"})
+                return self.send(code, res)
         self.send(404, {"error": "not found"})
 
     def login(self):

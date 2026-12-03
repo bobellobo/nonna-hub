@@ -54,22 +54,55 @@ def readable_password():
     return "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(3))
 
 
-# ---------------------------------------------------------------- hidden contacts
-def hidden():
+# ---------------------------------------------------------------- hidden contacts and their order
+def _contacts_file():
     try:
-        return set(json.loads(CONTACTS_FILE.read_text(encoding="utf-8")).get("hidden", []))
-    except (OSError, ValueError, AttributeError):
-        return set()
+        data = json.loads(CONTACTS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    hide = [x for x in data.get("hidden", []) if isinstance(x, str)] if isinstance(data.get("hidden"), list) else []
+    order = [x for x in data.get("order", []) if isinstance(x, str)] if isinstance(data.get("order"), list) else []
+    return {"hidden": hide, "order": order}
+
+
+def _save_contacts(data):
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = CONTACTS_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"hidden": sorted(set(data["hidden"])), "order": data["order"]}, indent=2),
+                   encoding="utf-8")
+    tmp.replace(CONTACTS_FILE)
+
+
+def hidden():
+    return set(_contacts_file()["hidden"])
 
 
 def set_hidden(person_id, hide):
     with _lock:
-        ids = hidden()
+        data = _contacts_file()
+        ids = set(data["hidden"])
         (ids.add if hide else ids.discard)(person_id)
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        tmp = CONTACTS_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"hidden": sorted(ids)}, indent=2), encoding="utf-8")
-        tmp.replace(CONTACTS_FILE)
+        data["hidden"] = sorted(ids)
+        _save_contacts(data)
+
+
+def set_order(person_ids):
+    """The order of the people on the tablet's call screen (and the Family page)."""
+    with _lock:
+        data = _contacts_file()
+        seen = set()
+        data["order"] = [x for x in person_ids if not (x in seen or seen.add(x))]
+        _save_contacts(data)
+
+
+def forget(person_id):
+    """A removed person leaves no trace in contacts.json."""
+    with _lock:
+        data = _contacts_file()
+        data["hidden"] = [x for x in data["hidden"] if x != person_id]
+        data["order"] = [x for x in data["order"] if x != person_id]
+        _save_contacts(data)
 
 
 # ---------------------------------------------------------------- Home Assistant
@@ -88,7 +121,8 @@ def people(ws):
         d = devices.get(trackers.get(entity_id)) or {}
         return {"entity": entity_id, "name": d.get("name_by_user") or d.get("name") or entity_id}
 
-    hide = hidden()
+    saved = _contacts_file()
+    hide, order = set(saved["hidden"]), {pid: i for i, pid in enumerate(saved["order"])}
     out, attached = [], set()
     for p in persons:
         user = users.get(p.get("user_id")) or {}
@@ -109,7 +143,8 @@ def people(ws):
             "on_tablet": bool(account) and p["id"] not in hide,
             "hidden": p["id"] in hide,
         })
-    out.sort(key=lambda x: (x["admin"], x["name"].casefold()))
+    # The saved order first (set on the Family page), then everyone else: family, then admins, by name.
+    out.sort(key=lambda x: (order.get(x["id"], len(order)), x["admin"], x["name"].casefold()))
     loose = [phone(t) for t in trackers if t not in attached]
     usernames = sorted(u["username"] for u in users.values() if u.get("username"))
     return out, loose, usernames
@@ -181,8 +216,118 @@ def add_ha_person(ws, name, username, password):
     return user["id"], True
 
 
+# ---------------------------------------------------------------- actions (Status and Family pages)
+NOTE_ENTITY = "input_text.nonna_latest_note"
+RING_ENTITY = "input_boolean.nonnahub_incoming_call"
+NOTE_MAX = 255  # input_text max in homeassistant/packages/nonnahub.yaml
+TEST_TEXT = {
+    "en": ("NonnaHub test", "Test from the NonnaHub dashboard: this phone receives {senior}'s alerts and calls."),
+    "fr": ("Test NonnaHub", "Test depuis le tableau de bord NonnaHub : ce téléphone reçoit les alertes et appels de {senior}."),
+}
+
+
+def _service(domain, service, data):
+    code, res = ha.http("POST", f"/api/services/{domain}/{service}", data, token=env("HA_TOKEN"), timeout=10)
+    if code == 401:
+        raise ha.TokenRefused()
+    if code != 200:
+        raise ha.HaError(f"{domain}.{service}", {"message": f"HTTP {code}"})
+    return res
+
+
+def set_note(text):
+    _service("input_text", "set_value", {"entity_id": NOTE_ENTITY, "value": text})
+
+
+def ring(on):
+    _service("input_boolean", "turn_on" if on else "turn_off", {"entity_id": RING_ENTITY})
+
+
+def test_phone(entity_id):
+    """Send a test notification to one phone (a mobile_app device tracker). False if HA does not
+    know that phone, or it has no notify action."""
+    with ha.Ws(env("HA_TOKEN")) as ws:
+        entry = next((e for e in ws.call("config/entity_registry/list")
+                      if e["entity_id"] == entity_id and e.get("platform") == "mobile_app"), None)
+    device = (entry or {}).get("device_id") or ""
+    if not re.fullmatch(r"[0-9a-f]{32}", device):
+        return False
+    # The notify action is named after the device, slugified by HA itself (same as the scripts).
+    code, slug = ha.http("POST", "/api/template", {"template": f"{{{{ device_attr('{device}', 'name') | slugify }}}}"},
+                         token=env("HA_TOKEN"), timeout=10)
+    slug = slug.decode() if isinstance(slug, bytes) else str(slug or "")
+    if code != 200 or not re.fullmatch(r"[a-z0-9_]+", slug):
+        return False
+    title, message = TEST_TEXT.get(env("NONNA_LANG"), TEST_TEXT["en"])
+    code, _ = ha.http("POST", f"/api/services/notify/mobile_app_{slug}", {
+        "title": title, "message": message.format(senior=env("SENIOR_NAME") or "Nonna"),
+        "data": {"ttl": 0, "priority": "high"}}, token=env("HA_TOKEN"), timeout=10)
+    return code == 200
+
+
+def _person_and_user(ws, person_id):
+    person = next((p for p in (ws.call("person/list") or {}).get("storage", []) if p["id"] == person_id), None)
+    if person is None:
+        raise LookupError(person_id)
+    user = next((u for u in ws.call("config/auth/list") if u["id"] == person.get("user_id")), None)
+    return person, user
+
+
+def is_admin_user(user):
+    return bool(user and (user.get("is_owner") or ADMIN_GROUP in (user.get("group_ids") or [])))
+
+
+def remove_person(person_id):
+    """Remove a family member from Home Assistant: their phones (so they stop getting alerts),
+    their person and picture, and their user. Administrators are refused (PermissionError):
+    they are managed in Home Assistant. Returns the number of phones removed."""
+    token = env("HA_TOKEN")
+    with ha.Ws(token) as ws:
+        person, user = _person_and_user(ws, person_id)
+        if is_admin_user(user):
+            raise PermissionError("admin")
+        # Each phone is a mobile_app config entry; HA keeps pushing to it even once the user is
+        # gone, so it must go too. Only the phones attached to this person.
+        trackers = set(person.get("device_trackers") or [])
+        devices = {e.get("device_id") for e in ws.call("config/entity_registry/list")
+                   if e["entity_id"] in trackers and e.get("platform") == "mobile_app"}
+        app_entries = {e["entry_id"] for e in ws.call("config_entries/get", domain="mobile_app")}
+        entries = {c for d in ws.call("config/device_registry/list") if d["id"] in devices
+                   for c in d.get("config_entries") or [] if c in app_entries}
+        for entry_id in entries:
+            code, _ = ha.http("DELETE", f"/api/config/config_entries/entry/{entry_id}", token=token, timeout=20)
+            if code != 200:
+                raise ha.HaError("remove phone", {"message": f"HTTP {code}"})
+        ws.call("person/delete", person_id=person_id)
+        if user and not user.get("system_generated"):
+            ws.call("config/auth/delete", user_id=user["id"])
+        old = PICTURE_RE.match(person.get("picture") or "")
+        if old:
+            try:
+                ws.call("image/delete", image_id=old.group(1))
+            except ha.HaError:
+                pass
+    forget(person_id)
+    return len(entries)
+
+
+def reset_ha_password(person_id, password):
+    """New Home Assistant password for a family member (not an administrator). Their logged-in
+    phones stay logged in (HA keeps their refresh tokens)."""
+    with ha.Ws(env("HA_TOKEN")) as ws:
+        person, user = _person_and_user(ws, person_id)
+        if not user or user.get("system_generated"):
+            raise LookupError(person_id)
+        if is_admin_user(user):
+            raise PermissionError("admin")
+        ws.call("config/auth_provider/homeassistant/admin_change_password", user_id=user["id"], password=password)
+        login = next((c for c in user.get("credentials") or [] if c.get("type") == "homeassistant"), None)
+        return person.get("name") or user.get("name"), user.get("username") or (login or {}).get("username")
+
+
 # ---------------------------------------------------------------- Immich
 def immich(method, path, body=None, timeout=15):
+    """(status, parsed JSON); status None when Immich does not answer at all (stopped, starting)."""
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(IMMICH_URL + "/api" + path, data=data, method=method, headers={
         "x-api-key": env("IMMICH_API_KEY"), "Accept": "application/json", "Content-Type": "application/json"})
@@ -195,6 +340,8 @@ def immich(method, path, body=None, timeout=15):
             return e.code, json.loads(e.read() or b"null")
         except ValueError:
             return e.code, None
+    except (OSError, ValueError):  # refused, timed out, not JSON
+        return None, None
 
 
 def immich_family():
@@ -232,6 +379,27 @@ def add_immich_user(name, email, password):
     if not share_album([user["id"]]):
         return False, "album"
     return True, ""
+
+
+def immich_match(im, name):
+    """The family's Immich account for a Home Assistant person: the one non-admin Immich user
+    with the same name (the installer and the dashboard create both with the same name)."""
+    if not im:
+        return None
+    found = [u for u in im["users"] if u["name"].strip().casefold() == name.strip().casefold()]
+    return found[0] if len(found) == 1 else None
+
+
+def remove_immich_user(user_id):
+    """Immich's own soft delete: the account and the photos it uploaded go after Immich's
+    deletion delay (Administration > Users can restore it until then)."""
+    code, _ = immich("DELETE", f"/admin/users/{user_id}", {"force": False})
+    return code in (200, 204)
+
+
+def set_immich_password(user_id, password):
+    code, _ = immich("PUT", f"/admin/users/{user_id}", {"password": password, "shouldChangePassword": False})
+    return code == 200
 
 
 # ---------------------------------------------------------------- status

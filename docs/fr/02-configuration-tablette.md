@@ -18,7 +18,7 @@ Les noms des menus de Fully changent selon les versions ; cherchez ces réglages
 
 | Section | Réglage | Valeur |
 |---|---|---|
-| Web Content | **Start URL** | L'*adresse de démarrage de la tablette* donnée par l'installateur (`https://…/?key=…`) |
+| Web Content | **Start URL** | L'*adresse de démarrage de la tablette* donnée par l'installateur (`https://…/?key=…`) ; aussi sur le tableau de bord d'administration, page **Tablette**, avec un QR code à scanner plutôt que de la taper |
 | Web Content | Enable Webcam Access / Enable Microphone Access | ON |
 | Web Content | Autoplay videos | ON |
 | Web Auto Reload | **Go back to Start URL on idle** | ex. 300 s (retour à l'accueil après le diaporama ; les appels reviennent seuls) |

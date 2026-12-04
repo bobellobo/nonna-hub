@@ -183,3 +183,9 @@ h3 { font-size: 1.05rem; margin: 0 0 .4rem; }
   .message { padding-right: .9rem; }
   .message .btn { position: static; float: right; margin: 0 0 .4rem .6rem; }
 }
+
+/* ---------------------------------------------------------------- settings */
+.settings h2 { margin-top: 1.4rem; }
+.settings h2:first-child { margin-top: 0; }
+.settings select { min-width: 14rem; }
+.switches { display: grid; gap: .6rem; }

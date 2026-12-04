@@ -14,8 +14,12 @@
   const CONTACTS_REFRESH_MS = 10 * 60 * 1000;
   const PICK_IDLE_MS = 60 * 1000;
   const HELLO_MS = 60 * 1000;
+  const SETTINGS_TIMEOUT_MS = 3000;
+  const SETTINGS_REFRESH_MS = 2 * 60 * 1000;
+  const SETTINGS_CACHE_KEY = "nonna.settings";
 
-  let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", cookieDomain: "" };
+  let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", cookieDomain: "", showCall: true, showPhotos: true };
+  let settingsApplied = ""; // the dashboard's settings this page was drawn with (JSON)
   let t = window.NONNA_I18N.en;
 
   const $ = (id) => document.getElementById(id);
@@ -83,11 +87,14 @@
     $("greeting").textContent = format(h < 12 ? t.morning : h < 18 ? t.afternoon : t.evening);
   }
 
-  // Only the buttons for what is set up; Emergency is always there.
+  // Only the buttons for what is set up and not hidden in the dashboard's settings; Emergency is
+  // always there. A hidden Video call button still lets the family ring the tablet.
   function showTiles() {
-    $("tile-call").hidden = !config.meetUrl;
-    $("tile-photos").hidden = !config.photosUrl;
-    $("grid").dataset.main = String((config.meetUrl ? 1 : 0) + (config.photosUrl ? 1 : 0));
+    const callOn = !!config.meetUrl && config.showCall;
+    const photosOn = !!config.photosUrl && config.showPhotos;
+    $("tile-call").hidden = !callOn;
+    $("tile-photos").hidden = !photosOn;
+    $("grid").dataset.main = String((callOn ? 1 : 0) + (photosOn ? 1 : 0));
   }
 
   // --- Connection state ----------------------------------------------------
@@ -431,7 +438,7 @@
   }
 
   async function onCallTile() {
-    if (!config.meetUrl) return;
+    if (!config.meetUrl || !config.showCall) return;
     const fresh = Date.now() - contacts.at < CONTACTS_FRESH_MS;
     const list = fresh ? contacts.list : await loadContacts(CONTACTS_TIMEOUT_MS);
     if (!list.length) return openVideoCall();
@@ -536,7 +543,7 @@
   }
 
   async function openPhotos() {
-    if (!config.photosUrl) return;
+    if (!config.photosUrl || !config.showPhotos) return;
     if (await albumIsEmpty()) {
       openModal(t.noPhotosTitle, t.noPhotosBody, [{ label: t.ok, onClick: closeModal }]);
       return;
@@ -593,12 +600,60 @@
     } catch (e) {
       // Opened as a plain file or hub unreachable: keep defaults.
     }
-    t = window.NONNA_I18N[config.lang] || window.NONNA_I18N.en;
+  }
+
+  // --- Settings from the admin dashboard -----------------------------------
+  // On top of /config.json (the setup's values): name, language, buttons, note size. The last
+  // answer is kept, so a tablet that starts offline still looks the same.
+  async function fetchSettings() {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), SETTINGS_TIMEOUT_MS);
+    try {
+      const res = await fetch("api/settings", { cache: "no-store", credentials: "same-origin", signal: ctrl.signal });
+      if (!res.ok) return null;
+      const s = await res.json();
+      return s && typeof s === "object" ? s : null;
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function loadSettings() {
+    let s = await fetchSettings();
+    if (s) storage((st) => st.setItem(SETTINGS_CACHE_KEY, JSON.stringify(s)));
+    else {
+      try { s = JSON.parse(storage((st) => st.getItem(SETTINGS_CACHE_KEY)) || "null"); } catch (e) { s = null; }
+    }
+    if (!s) return;
+    settingsApplied = JSON.stringify(s);
+    if (s.seniorName) config.seniorName = s.seniorName;
+    if (s.lang && window.NONNA_I18N[s.lang]) config.lang = s.lang;
+    config.showCall = s.showCall !== false;
+    config.showPhotos = s.showPhotos !== false;
+    if (["large", "larger"].includes(s.noteSize)) document.documentElement.dataset.noteSize = s.noteSize;
+  }
+
+  // Changed in the dashboard? Redraw the page by reloading it, but only on the home screen with
+  // nothing open (never during a call, a ring, the photos or a dialog).
+  async function checkSettings() {
+    const s = await fetchSettings();
+    if (!s) return;
+    const changed = JSON.stringify(s) !== settingsApplied;
+    const busy = call || ringing || !$("photos-screen").hidden || !$("pick-screen").hidden ||
+      $("modal").classList.contains("open");
+    if (changed && !busy) {
+      storage((st) => st.setItem(SETTINGS_CACHE_KEY, JSON.stringify(s)));
+      window.location.reload();
+    }
   }
 
   async function init() {
     await loadConfig();
     pairFromUrl();
+    await loadSettings();
+    t = window.NONNA_I18N[config.lang] || window.NONNA_I18N.en;
     applyTranslations();
     showTiles();
 
@@ -628,6 +683,7 @@
       loadContacts(10 * 1000); // so the first press opens the picker at once
       setInterval(() => loadContacts(10 * 1000), CONTACTS_REFRESH_MS);
     }
+    setInterval(checkSettings, SETTINGS_REFRESH_MS);
     // "This tablet is on": shown on the admin dashboard's status page.
     const hello = () => fetch("api/hello", { method: "POST", credentials: "same-origin" }).catch(() => {});
     hello();

@@ -22,7 +22,7 @@ Home Assistant opens on the **NonnaHub** dashboard (also in its side menu), for 
 You are notified when:
 - 🚨 the **Emergency** button is confirmed: call right away;
 - 📞 the **Video call** button is pressed: the notification contains the room link, so join it;
-- ✅ the tablet answered your ring, or 📵 it rang for 3 minutes without an answer (with a **Ring again** button).
+- ✅ the tablet answered your ring, or 📵 it rang without an answer (3 minutes by default) (with a **Ring again** button).
 
 To avoid a burst of alerts, a second video-call notification within 30 seconds is skipped.
 
@@ -44,7 +44,7 @@ The tablet shows only the photos in that album. You can rename the album; the sl
 - **To call the tablet (ring it):**
   1. Open the video room link (`./INSTALL.sh links` shows it).
   2. On the **NonnaHub** dashboard in Home Assistant, turn on **Ring the tablet**. The dashboard also has a **Join the video room** link.
-  3. The tablet rings and shows a big **Answer** button. When your relative answers, you get a ✅ notification and they join you. After 3 minutes without an answer it stops and you get a 📵 notification.
+  3. The tablet rings and shows a big **Answer** button. When your relative answers, you get a ✅ notification and they join you. After a few minutes without an answer (3 by default) it stops and you get a 📵 notification.
 - On a computer, any recent browser works. On a phone, use the browser or the Jitsi Meet app with the server address.
 
 ## When the emergency alert arrives

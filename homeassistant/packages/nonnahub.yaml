@@ -42,11 +42,22 @@ input_text:
 
 input_boolean:
   # Turn on to make the tablet ring (full-screen "Answer" button). Turned off when the tablet
-  # joins the call, after 3 minutes without an answer, and on every restart.
+  # joins the call, after the ring duration below without an answer, and on every restart.
   nonnahub_incoming_call:
     name: NonnaHub – Ring the tablet
     icon: mdi:phone-ring
     initial: false
+
+input_number:
+  # How long the tablet rings before giving up, in minutes; set from the NonnaHub dashboard
+  # (Settings). No `initial:`, so it survives restarts; 0 (where a new install starts) = 3.
+  nonnahub_ring_minutes:
+    name: NonnaHub – Ring duration (minutes, 0 = 3)
+    icon: mdi:timer-outline
+    min: 0
+    max: 10
+    step: 1
+    mode: box
 
 script:
   # Alert one family member's phones: the Home Assistant app installs attached to their person
@@ -173,14 +184,19 @@ automation:
 
   - id: nonnahub_ring_unanswered
     alias: NonnaHub – Ring not answered
-    description: Stop ringing after 3 minutes and tell the family, with a "Ring again" button.
+    description: Stop ringing after the ring duration (3 minutes by default) and tell the family, with a "Ring again" button.
     mode: single
     triggers:
       - trigger: state
         entity_id: input_boolean.nonnahub_incoming_call
         to: "on"
-        for: "00:03:00"
+        for:
+          minutes: >-
+            {% set m = states('input_number.nonnahub_ring_minutes') | int(0) %}{{ m if m > 0 else 3 }}
     actions:
+      - variables:
+          minutes: >-
+            {% set m = states('input_number.nonnahub_ring_minutes') | int(0) %}{{ m if m > 0 else 3 }}
       - action: input_boolean.turn_off
         target:
           entity_id: input_boolean.nonnahub_incoming_call
@@ -188,8 +204,8 @@ automation:
         data:
           title: "📵 Pas de réponse / No answer – NonnaHub"
           message: >
-            La tablette a sonné 3 minutes sans réponse. /
-            The tablet rang for 3 minutes without an answer.
+            La tablette a sonné {{ minutes }} min sans réponse. /
+            The tablet rang for {{ minutes }} min without an answer.
           extra:
             actions:
               - action: NONNAHUB_RING

@@ -243,7 +243,7 @@ def ring(on):
     _service("input_boolean", "turn_on" if on else "turn_off", {"entity_id": RING_ENTITY})
 
 
-def test_phone(entity_id, lang=None):
+def test_phone(entity_id, lang=None, senior="Nonna"):
     """Send a test notification to one phone (a mobile_app device tracker). False if HA does not
     know that phone, or it has no notify action."""
     with ha.Ws(env("HA_TOKEN")) as ws:
@@ -260,7 +260,7 @@ def test_phone(entity_id, lang=None):
         return False
     title, message = TEST_TEXT.get(lang if lang in TEST_TEXT else env("NONNA_LANG"), TEST_TEXT["en"])
     code, _ = ha.http("POST", f"/api/services/notify/mobile_app_{slug}", {
-        "title": title, "message": message.format(senior=env("SENIOR_NAME") or "Nonna"),
+        "title": title, "message": message.format(senior=senior),
         "data": {"ttl": 0, "priority": "high"}}, token=env("HA_TOKEN"), timeout=10)
     return code == 200
 

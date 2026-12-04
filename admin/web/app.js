@@ -6,6 +6,20 @@
   const TEXTS = {
     en: {
       language: "Language",
+      settings: "Settings", settings_sub: "What the tablet shows. The tablet applies a change within two minutes.",
+      set_name: "Name shown on the tablet",
+      set_name_help: "In the greeting (“Good morning {senior}!”), in video calls and in this dashboard. Leave empty for the name chosen at setup ({setup}).",
+      set_lang: "Tablet language", set_lang_help: "This dashboard's own language is in the menu at the bottom of the navigation.",
+      set_lang_setup: "As at setup ({lang})",
+      set_buttons: "Buttons on the tablet", set_buttons_help: "Emergency is always there. Without the Video call button, the family can still ring the tablet.",
+      set_call: "Video call", set_photos: "Photos", set_not_setup: "(not set up on this server)",
+      set_note_size: "Size of the family note", size_normal: "Normal", size_large: "Large", size_larger: "Very large",
+      set_ring: "Ring duration", set_ring_help: "How long the tablet rings when the family rings it, before it stops and tells the family nobody answered.",
+      ring_min: { one: "{n} minute", other: "{n} minutes" },
+      ring_restart: "Home Assistant doesn't have this setting yet. On the server, run: ./INSTALL.sh update",
+      ring_unknown: "Home Assistant did not answer: the ring duration can't be changed right now.",
+      settings_save: "Save", settings_saved: "Saved. The tablet applies it within two minutes.",
+      invalid: "This value isn't accepted.",
       admin: "Admin", login_intro: "Log in with a Home Assistant administrator account (the one created during setup).",
       username: "Username", password: "Password", mfa_code: "Two-factor code", login: "Log in", logout: "Log out",
       invalid_auth: "Wrong username or password.", invalid_code: "Wrong two-factor code.",
@@ -79,7 +93,7 @@
       note_label: "Note", note_save: "Show on the tablet", note_clear: "Remove the note",
       note_saved: "Saved: the tablet shows it within a minute.", note_cleared: "Removed: the tablet stops showing it within a minute.",
       note_count: "{n} / {max} characters", note_long: "The note is too long (255 characters at most).",
-      ring_title: "Ring the tablet", ring_help: "The tablet rings with a big Answer button, for up to 3 minutes. When {senior} answers, the whole family is told to join the video call.",
+      ring_title: "Ring the tablet", ring_help: "The tablet rings with a big Answer button, for up to {min}. When {senior} answers, the whole family is told to join the video call.",
       ring_on: "Ring now", ring_off: "Stop ringing", ring_is_on: "Ringing now", ring_is_off: "Not ringing",
       pair_title: "Set up a tablet", pair_help: "For a new tablet, or one that was reset.",
       pair_show: "Show the start link and QR code", pair_hide: "Hide",
@@ -100,6 +114,20 @@
     },
     fr: {
       language: "Langue",
+      settings: "Réglages", settings_sub: "Ce que montre la tablette. La tablette applique un changement d'ici deux minutes.",
+      set_name: "Nom affiché sur la tablette",
+      set_name_help: "Dans la salutation (« Bonjour {senior} ! »), dans les appels vidéo et dans ce tableau de bord. Laissez vide pour le nom choisi à l'installation ({setup}).",
+      set_lang: "Langue de la tablette", set_lang_help: "La langue de ce tableau de bord se choisit dans le menu en bas de la navigation.",
+      set_lang_setup: "Celle de l'installation ({lang})",
+      set_buttons: "Boutons de la tablette", set_buttons_help: "Le bouton Urgence est toujours là. Sans le bouton Appel vidéo, la famille peut toujours faire sonner la tablette.",
+      set_call: "Appel vidéo", set_photos: "Photos", set_not_setup: "(non installé sur ce serveur)",
+      set_note_size: "Taille du mot de la famille", size_normal: "Normale", size_large: "Grande", size_larger: "Très grande",
+      set_ring: "Durée de la sonnerie", set_ring_help: "Combien de temps la tablette sonne quand la famille la fait sonner, avant de s'arrêter et de prévenir la famille que personne n'a répondu.",
+      ring_min: { one: "{n} minute", other: "{n} minutes" },
+      ring_restart: "Home Assistant n'a pas encore ce réglage. Sur le serveur, lancez : ./INSTALL.sh update",
+      ring_unknown: "Home Assistant n'a pas répondu : la durée de la sonnerie ne peut pas être modifiée pour l'instant.",
+      settings_save: "Enregistrer", settings_saved: "Enregistré. La tablette l'applique d'ici deux minutes.",
+      invalid: "Cette valeur n'est pas acceptée.",
       admin: "Administration", login_intro: "Connectez-vous avec un compte administrateur de Home Assistant (celui créé pendant l'installation).",
       username: "Nom d'utilisateur", password: "Mot de passe", mfa_code: "Code à deux facteurs", login: "Se connecter", logout: "Se déconnecter",
       invalid_auth: "Nom d'utilisateur ou mot de passe incorrect.", invalid_code: "Code à deux facteurs incorrect.",
@@ -173,7 +201,7 @@
       note_label: "Mot", note_save: "Afficher sur la tablette", note_clear: "Retirer le mot",
       note_saved: "Enregistré : la tablette l'affiche d'ici une minute.", note_cleared: "Retiré : la tablette ne l'affiche plus d'ici une minute.",
       note_count: "{n} / {max} caractères", note_long: "Le mot est trop long (255 caractères au plus).",
-      ring_title: "Faire sonner la tablette", ring_help: "La tablette sonne avec un grand bouton Répondre, pendant 3 minutes au plus. Quand {senior} répond, toute la famille est prévenue pour rejoindre l'appel vidéo.",
+      ring_title: "Faire sonner la tablette", ring_help: "La tablette sonne avec un grand bouton Répondre, pendant {min} au plus. Quand {senior} répond, toute la famille est prévenue pour rejoindre l'appel vidéo.",
       ring_on: "Sonner maintenant", ring_off: "Arrêter la sonnerie", ring_is_on: "Sonne en ce moment", ring_is_off: "Ne sonne pas",
       pair_title: "Installer une tablette", pair_help: "Pour une nouvelle tablette, ou une tablette réinitialisée.",
       pair_show: "Afficher le lien de démarrage et le QR code", pair_hide: "Masquer",
@@ -226,6 +254,8 @@
       "M1.5 19.5v-.7a3.6 3.6 0 0 1 4.6-3.5", "M22.5 19.5v-.7a3.6 3.6 0 0 0-4.6-3.5"],
     tablet: ["M7.5 2.5h9a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 19V5a2.5 2.5 0 0 1 2.5-2.5z", "M11 18h2"],
     phone: ["M8 2.5h8a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5z", "M11 18.5h2"],
+    settings: ["M4 6h9", "M17 6h3", "M17 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0z", "M4 12h3", "M11 12h9",
+      "M11 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z", "M4 18h11", "M19 18h1", "M19 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"],
     up: ["M12 19V5", "M6 11l6-6 6 6"],
     down: ["M12 5v14", "M6 13l6 6 6-6"],
   };
@@ -373,7 +403,7 @@
   }
 
   // ------------------------------------------------------------------ navigation
-  const SECTIONS = [["status", "status"], ["family", "family"], ["tablet", "tablet"]];
+  const SECTIONS = [["status", "status"], ["family", "family"], ["tablet", "tablet"], ["settings", "settings"]];
 
   function renderNav() {
     const ol = $("sections");
@@ -398,6 +428,7 @@
     if (name === "status") loadStatus();
     if (name === "family") loadFamily();
     if (name === "tablet") loadTablet();
+    if (name === "settings") loadSettings();
   }
 
   function startApp() {
@@ -1013,6 +1044,7 @@
     $("note-input").maxLength = d.note_max || 255;
     noteCount();
     $("ring-box").hidden = !info.meet;
+    $("ring-help").textContent = fmt(t.ring_help, { min: plural("ring_min", d.ring_minutes || 3) });
     // One button: Ring now, or Stop ringing while it rings.
     const ringing = d.ringing === "on";
     $("ring-state").className = "badge " + (ringing ? "warn" : "");
@@ -1070,6 +1102,91 @@
     }
   }
 
+  // ------------------------------------------------------------------ settings
+  let settingsData = null;
+
+  async function loadSettings() {
+    $("settings-error").textContent = "";
+    $("settings-ok").textContent = "";
+    try {
+      const r = await api("GET", "settings");
+      if (!r.ok) throw new Error(errorText(r.data, r.status));
+      settingsData = r.data;
+      renderSettings();
+    } catch (e) {
+      if (e.message !== "login") $("settings-error").textContent = e.message;
+    }
+  }
+
+  function option(value, text) {
+    const o = el("option", "", text);
+    o.value = String(value);
+    return o;
+  }
+
+  function renderSettings() {
+    const d = settingsData;
+    const v = d.values;
+    $("set-name").value = v.senior_name;
+    $("set-name").placeholder = d.setup.senior_name || "";
+    $("set-name-help").textContent = fmt(t.set_name_help, { setup: d.setup.senior_name || "—" });
+    const lang = $("set-lang");
+    lang.replaceChildren(option("", fmt(t.set_lang_setup, { lang: LANG_NAMES[d.setup.lang] || d.setup.lang })));
+    Object.entries(LANG_NAMES).forEach(([code, name]) => lang.append(option(code, name)));
+    lang.value = v.tablet_lang;
+    [["call", d.meet, v.show_call], ["photos", d.photos, v.show_photos]].forEach(([k, on, shown]) => {
+      $("set-" + k).checked = on && shown;
+      $("set-" + k).disabled = !on;
+      $("set-" + k + "-off").textContent = on ? "" : t.set_not_setup;
+    });
+    const size = $("set-note-size");
+    size.replaceChildren(...["normal", "large", "larger"].map((s) => option(s, t["size_" + s])));
+    size.value = v.note_size;
+    $("set-ring-box").hidden = !d.meet;
+    const ring = $("set-ring");
+    ring.replaceChildren();
+    for (let n = 1; n <= (d.ring_max || 10); n++) ring.append(option(n, plural("ring_min", n)));
+    ring.value = String(d.ring_minutes || 3);
+    ring.disabled = d.ring_minutes === null;
+    $("set-ring-note").textContent = d.meet && d.ring_minutes === null ? t.ring_unknown : "";
+  }
+
+  async function saveSettings(ev) {
+    ev.preventDefault();
+    const d = settingsData;
+    if (!d) return;
+    $("settings-error").textContent = "";
+    $("settings-ok").textContent = "";
+    const body = {
+      senior_name: $("set-name").value, tablet_lang: $("set-lang").value, note_size: $("set-note-size").value
+    };
+    // A feature that isn't set up keeps its saved choice.
+    if (d.meet) body.show_call = $("set-call").checked;
+    if (d.photos) body.show_photos = $("set-photos").checked;
+    if (d.meet && d.ring_minutes !== null) body.ring_minutes = Number($("set-ring").value);
+    $("settings-save").disabled = true;
+    try {
+      const r = await api("POST", "settings", body);
+      if (!r.ok) {
+        const errs = (r.data && r.data.errors) || {};
+        const code = Object.values(errs)[0];
+        throw new Error(code ? t[code] || fmt(t.error, { e: code }) : errorText(r.data, r.status));
+      }
+      settingsData = r.data;
+      // The name is in the dashboard's texts too.
+      info.senior = r.data.senior;
+      t = textsFor(info.lang);
+      translate();
+      $("brand-sub").textContent = t.admin + (info.senior ? " · " + info.senior : "");
+      renderSettings();
+      $("settings-ok").textContent = t.settings_saved;
+    } catch (e) {
+      if (e.message !== "login") $("settings-error").textContent = e.message;
+    } finally {
+      $("settings-save").disabled = false;
+    }
+  }
+
   // ------------------------------------------------------------------ start
   async function init() {
     let r = null;
@@ -1095,6 +1212,7 @@
     $("ring-off").onclick = () => ring(false);
     $("pair-show").onclick = () => showPairing(true);
     $("pair-hide").onclick = () => showPairing(false);
+    $("settings-form").addEventListener("submit", saveSettings);
     $("pair-copy").onclick = () => copyText($("pair-link"), $("pair-copy"));
     $("f-name").addEventListener("input", nameTyped);
     $("f-username").addEventListener("input", () => { usernameTouched = true; });

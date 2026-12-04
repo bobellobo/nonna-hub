@@ -75,9 +75,9 @@
 				}
 			}
 
-			# The family members the tablet can call (names and photos), and the tablet's "I'm
-			# online" signal for the dashboard: served by the admin container.
-			@admin_api path /api/contacts /api/contacts/* /api/hello
+			# The family members the tablet can call (names and photos), the settings changed in the
+			# dashboard, and the tablet's "I'm online" signal: served by the admin container.
+			@admin_api path /api/contacts /api/contacts/* /api/settings /api/hello
 			handle @admin_api {
 				reverse_proxy admin:8000 {
 					header_up -X-Forwarded-For

@@ -17,7 +17,7 @@ Home Assistant opens on the **NonnaHub** dashboard (also in its side menu), for 
 1. Install the **Home Assistant** app ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) and log in with the caregiver link, the username and the password from the administrator's message.
 2. Allow notifications when the app asks. That's all: every phone logged in to the app gets the alerts automatically, delivered at once even when the phone is asleep. They also show up in Home Assistant's **Notifications** panel.
    To leave a phone out, or add other ways to be alerted, the administrator edits **Settings > Automations & scenes > Scripts > "NonnaHub – Alert family"**.
-3. Test it with the tablet's **Emergency** button. Warn everyone first!
+3. Ask the administrator to press **Send a test** next to your phone (admin dashboard, **Family** page): only your phone gets it. For a full test, use the tablet's **Emergency** button, but warn everyone first!
 
 You are notified when:
 - 🚨 the **Emergency** button is confirmed: call right away;
@@ -40,7 +40,7 @@ An account created by hand in Immich (**Administration > Users**) gets access to
 The tablet shows only the photos in that album. You can rename the album; the slideshow follows it. If it is deleted, `./INSTALL.sh update` creates a new one.
 
 ## Video calls
-- **When the tablet calls you:** you get the 📞 notification, so open the link.
+- **When the tablet calls you:** you get the 📞 notification: tap it (or open the link) to join. When you press **Video call**, the tablet shows the family members with their photo, plus **Everyone**. If your relative picks you, only your phones get the notification; **Everyone** alerts the whole family. Someone whose phone isn't set up yet can't be reached alone, so a call to them alerts everyone.
 - **To call the tablet (ring it):**
   1. Open the video room link (`./INSTALL.sh links` shows it).
   2. On the **NonnaHub** dashboard in Home Assistant, turn on **Ring the tablet**. The dashboard also has a **Join the video room** link.

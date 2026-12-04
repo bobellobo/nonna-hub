@@ -22,7 +22,6 @@ Commands:
                        Python, since steps talk to Docker (see installer/steps.py).
   status [--json]      Checklist of the setup steps (done / to do, and why).
   install              The whole installation: the questions, then every step in order.
-  gui [--local]        The setup page: the same steps in a browser (installer/setup_web.py).
   immich-album         Find or create the "Photos for <SENIOR_NAME>" album with IMMICH_API_KEY and save its
                        ID as IMMICH_ALBUM_ID (the only album the slideshow shows). Never
                        fails the install: problems are printed as warnings.
@@ -105,6 +104,7 @@ TEXTS = {
         "links": "Your NonnaHub links",
         "tablet_link": "Tablet start URL (keep it private, it contains the tablet key)",
         "care_link": "Family / caregivers (Home Assistant)",
+        "admin_link": "Admin dashboard (status, family, photos; log in with your Home Assistant admin account)",
         "photos_link": "Family photos upload (Immich)",
         "meet_link": "Video room",
         "host_caddy": "Add this line to your existing /etc/caddy/Caddyfile (once), and remove any older blocks for the same names:",
@@ -151,6 +151,7 @@ TEXTS = {
         "links": "Vos liens NonnaHub",
         "tablet_link": "Adresse de démarrage de la tablette (à garder privée, elle contient la clé)",
         "care_link": "Famille / aidants (Home Assistant)",
+        "admin_link": "Tableau de bord d'administration (état, famille, photos ; connexion avec votre compte administrateur Home Assistant)",
         "photos_link": "Envoi des photos de famille (Immich)",
         "meet_link": "Salle d'appel vidéo",
         "host_caddy": "Ajoutez cette ligne à votre /etc/caddy/Caddyfile (une seule fois), et supprimez les anciens blocs pour les mêmes noms :",
@@ -225,7 +226,7 @@ def upgrade_env(v):
 
 # --------------------------------------------------------------------------- prompts
 # Everything the setup says or asks goes through say() and ask*(). In the terminal they print and
-# read stdin; the web setup page (installer/setup_web.py) sets UI to send them to the browser.
+# read stdin; UI can redirect them (None = the terminal).
 UI = None
 
 
@@ -437,25 +438,7 @@ def render_caddyfile(v, urls):
                 "\t@adminsignup path_regexp (?i)^/+api/+auth/+admin-sign-up",
                 '\trespond @adminsignup "Forbidden" 403',
             ]
-        if name == "hub" and v["NONNA_MODE"] == "public":
-            # The setup page (installer/setup_web.py), only while setup runs. Its URL holds a
-            # one-time key; when it isn't running, Caddy can't connect and answers 404.
-            setup = (f"127.0.0.1:{v.get('SETUP_PORT') or 8199}" if v["PROXY_MODE"] == "host"
-                     else f"host.docker.internal:{v.get('SETUP_PORT') or 8199}")
-            out += [
-                "\thandle /setup/* {",
-                f"\t\treverse_proxy {setup}",
-                "\t}",
-                "\thandle_errors 502 {",
-                "\t\t@setup path /setup/*",
-                '\t\trespond @setup "Not found" 404',
-                "\t}",
-                "\thandle {",
-                f"\t\treverse_proxy {ups[name]}",
-                "\t}",
-            ]
-        else:
-            out.append(f"\treverse_proxy {ups[name]}")
+        out.append(f"\treverse_proxy {ups[name]}")
         out += ["}", ""]
     EDGE_CADDYFILE.parent.mkdir(parents=True, exist_ok=True)
     EDGE_CADDYFILE.write_text("\n".join(out), encoding="utf-8")
@@ -542,6 +525,9 @@ def bootstrap_homeassistant(v, urls):
     ha = data_dir / "homeassistant"
     ha.mkdir(parents=True, exist_ok=True)
     (data_dir / "immich" / "library").mkdir(parents=True, exist_ok=True)
+    # The admin dashboard's few files (contacts.json: people hidden from the tablet). Made
+    # here so it belongs to the user, not to root (Docker creates missing bind mounts as root).
+    (data_dir / "admin").mkdir(parents=True, exist_ok=True)
     cfg = ha / "configuration.yaml"
     if not cfg.exists():
         cfg.write_text(HA_TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
@@ -674,11 +660,12 @@ def derive(v):
         v["COMPOSE_FILE"] = "docker-compose.yml:docker-compose.tailscale.yml"
     else:
         v.pop("COMPOSE_FILE", None)  # an empty COMPOSE_FILE confuses docker compose
-    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY"):
-        v.pop(key, None)  # obsolete pre-wizard keys
+    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY", "SETUP_PORT"):
+        v.pop(key, None)  # obsolete keys (pre-wizard; SETUP_PORT: the setup page, removed)
     if not access_complete(v):
         return
     urls = build_urls(v)
+    v["HUB_URL"], v["CARE_URL"], v["PHOTOS_URL"] = urls["hub"], urls["care"], urls.get("photos", "")
     v["COOKIE_DOMAIN"] = v["BASE_DOMAIN"] if v["NONNA_MODE"] == "public" else ""
     v["TABLET_PHOTOS_URL"] = urls.get("slideshow", "")
     v["TABLET_MEET_URL"] = urls["meet"] + "/" + v["JITSI_ROOM"] if "meet" in urls else ""
@@ -736,18 +723,27 @@ def configure():
     summary(v)
 
 
-def summary(v=None):
+def links(v):
+    """The links recap: printed by `summary` (and `INSTALL links`) and at the end of the install."""
     global T
-    v = v or read_env(ENV_FILE)
     T = TEXTS.get(v.get("NONNA_LANG", "en"), TEXTS["en"])
     urls = build_urls(v)
     say(f"\n=== {T['links']} ===")
     say(f"  {T['tablet_link']}:\n    {urls['hub']}/?key={v['TABLET_KEY']}")
+    say(f"  {T['admin_link']}:\n    {urls['hub']}/admin/")
     say(f"  {T['care_link']}:\n    {urls['care']}")
     if "photos" in urls:
         say(f"  {T['photos_link']}:\n    {urls['photos']}")
     if "meet" in urls:
         say(f"  {T['meet_link']}:\n    {urls['meet']}/{v['JITSI_ROOM']}")
+
+
+def summary(v=None):
+    global T
+    v = v or read_env(ENV_FILE)
+    T = TEXTS.get(v.get("NONNA_LANG", "en"), TEXTS["en"])
+    urls = build_urls(v)
+    links(v)
 
     if v["NONNA_MODE"] == "public":
         names = [u.replace("https://", "") for u in urls.values()]
@@ -846,9 +842,12 @@ def main(argv):
         bootstrap_homeassistant(v, build_urls(v))
     elif cmd == "upgrade-env":
         v = read_env(ENV_FILE)
+        before = dict(v)
         if upgrade_env(v):
-            write_env(v)
             print("  \u2714 Image versions: now the ones tested with this NonnaHub release (docker-compose.yml).")
+        derive(v)  # values added by newer releases (e.g. HUB_URL for the admin dashboard)
+        if v != before:
+            write_env(v)
         render_caddyfile(v, build_urls(v))
     elif cmd == "immich-album":
         immich_album()
@@ -861,9 +860,6 @@ def main(argv):
     elif cmd == "install":
         import steps
         return steps.cmd_install()
-    elif cmd == "gui":
-        import setup_web
-        return setup_web.main(argv[2:])
     elif cmd == "set" and len(argv) in (3, 4):
         cmd_set(argv[2], argv[3] if len(argv) == 4 else None)
     elif cmd == "url" and len(argv) == 3:

@@ -5,7 +5,6 @@
 #   ./INSTALL.sh caddy       (existing Caddy) copy NonnaHub's config to /etc/caddy and reload (= step proxy)
 #   ./INSTALL.sh step NAME   do or redo one setup step: basics, access, features, services, proxy,
 #                            homeassistant, photos, family
-#   ./INSTALL.sh gui [--local]  the same steps on a web page (only while it runs)
 #   ./INSTALL.sh ha-token    same as: step homeassistant
 #   ./INSTALL.sh immich-key  same as: step photos
 #   ./INSTALL.sh status      show containers, health and the setup checklist
@@ -125,7 +124,7 @@ start_stack() {
 # packages at start-up. So recreate the (stateless) hub and restart Home Assistant.
 apply_repo_changes() {
   bold "Applying the new NonnaHub files (hub page/API, Caddy config, Home Assistant package)"
-  compose up -d --force-recreate --no-deps hub >/dev/null
+  compose up -d --force-recreate --no-deps hub admin >/dev/null
   compose restart homeassistant >/dev/null
   # The edge Caddyfile was regenerated (wizard upgrade-env): give it to whichever Caddy serves it.
   if [[ ",$(env_get COMPOSE_PROFILES)," == *",edge,"* ]]; then
@@ -160,7 +159,7 @@ paste_ha_token() {
   read -r -p "  Token: " token || true
   if [[ -n "${token:-}" ]]; then
     wizard set HA_TOKEN "$token"
-    compose up -d hub >/dev/null
+    compose up -d hub admin >/dev/null
     ok "Token saved, the tablet will now show the family note."
   fi
 }
@@ -222,7 +221,7 @@ paste_immich_key() {
 # Create (or find) the "Tablet" album and point the slideshow at it. Safe to re-run.
 tablet_album() {
   wizard immich-album
-  compose up -d slideshow hub >/dev/null
+  compose up -d slideshow hub admin >/dev/null
 }
 
 # Existing Caddy on the host (PROXY_MODE=host): it runs as the `caddy` user, which usually
@@ -292,7 +291,6 @@ case "${1:-install}" in
   install)    install ;;
   caddy)      if host_python; then wizard step proxy; else host_caddy; fi ;;
   step)       need_host_python; shift; wizard step "$@" ;;
-  gui)        need_host_python; shift; wizard gui "$@" ;;
   ha-token)   ha_step ;;
   immich-key) photos_step ;;
   status)     compose ps; if host_python; then wizard status || true; else health; fi ;;

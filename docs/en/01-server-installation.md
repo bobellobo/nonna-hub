@@ -63,7 +63,7 @@ The installer checks Docker, then goes through these steps in order:
 | **proxy** | gives the config to Caddy (yours, or the bundled one) and checks every link over HTTPS |
 | **homeassistant**, **photos**, **family** | the accounts: see section 4 |
 
-It prints **your links** along the way. Keep the *tablet start URL* private: it contains the tablet key.
+It ends with **your links** (tablet start URL, admin dashboard, family/caregivers, photos, video room); `./INSTALL.sh links` prints them again. Keep the *tablet start URL* private: it contains the tablet key.
 
 Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secrets are kept. Each step can also be redone on its own, e.g. `./INSTALL.sh step access` to change the domain (then `step services` and `step proxy` to apply it). `./INSTALL.sh status` shows ✔ or ✘ for each step, with the reason.
 
@@ -71,28 +71,11 @@ Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secr
 >
 > **Without Python 3.9+** (`sudo apt install python3` on Debian/Ubuntu/Raspberry Pi OS), the questions run in a small container and a few steps ask you to do things by hand: they are mentioned below.
 
-### Finish in your browser (recommended)
-
-After the questions, the installer asks **"Continue in your browser?"**. Answer yes (the default) and it prints a link to the **setup page**, which you can open from a computer or a phone:
-
-| Mode | Link | Notes |
-|---|---|---|
-| Domain | `https://<your domain>/setup/<key>/` | Over NonnaHub's own HTTPS. With your own Caddy, the installer first gives it the new config (it asks for your password through `sudo` here, in the terminal). |
-| Home Wi-Fi | `http://<server IP>:8199/setup/<key>/` | The phone or computer must be on the same Wi-Fi. On Windows, allow Python when the firewall asks (private networks). |
-| Tailscale | `http://<server's Tailscale IP>:8199/setup/<key>/` | From any device on your tailnet. |
-
-The page looks like a small app: the **steps on the left** (on a phone: along the top), each marked ✔ when done or ! when something is missing, and the **selected step on the right** with all its questions at once. Choices are buttons or drop-down lists, and each answer is **checked as you type**: a green ✔ when it is fine, an orange ! with an explanation (e.g. a domain that doesn't point to this server yet), or a red ✕ to fix. The button at the bottom (**Save**, **Download and start**, **Create the account**…) applies the step; what the installer does shows underneath, and **Next step** takes you on. Do them from top to bottom: Services (downloads everything, a few minutes the first time), Links, then the accounts below. Messages for family members come with a **Copy** button.
-
-- **The link is private:** its random key is the only protection, and it changes each time the page starts. Don't share it.
-- **It only works while setup runs.** It stops when you press **Finish and close this page** (which shows your links), after 30 minutes without a visit, or with Ctrl-C in the terminal. Open it again any time with `./INSTALL.sh gui` (Windows: `INSTALL.bat gui`).
-- **The link doesn't open?** The installer tries the link itself in domain mode and says so if it fails (usually: Caddy doesn't have the new config yet: run `./INSTALL.sh step proxy`). In every mode, `./INSTALL.sh gui --local` listens on the server only; open it through an SSH tunnel (`ssh -L 8199:127.0.0.1:8199 you@your-server`, then the printed `http://127.0.0.1:8199/…` link).
-- Prefer the terminal? Answer **n** and the installer goes on there, as described below.
-
-## 4. Accounts (5 minutes, on the page or in the terminal)
+## 4. Accounts (5 minutes, in the terminal)
 
 **Home Assistant** (link "Family / caregivers"):
 
-The installer does this part on the setup page (step **Home Assistant**) or in the terminal, **without opening Home Assistant and without an SSH tunnel**:
+The installer does this part in the terminal, **without opening Home Assistant and without an SSH tunnel**:
 - **First install:** it asks for **your** name, a username and a password (at least 8 characters, typed twice and not shown). That creates the Home Assistant **owner account**, which you will use to manage NonnaHub (family members get their own accounts later). It also completes Home Assistant's welcome screens (time zone and language from the wizard).
 - **Home Assistant already has an owner** (e.g. re-installing, or a token that was deleted): it asks you to log in with that administrator account, including a two-factor code if you turned that on (leave it empty otherwise). Or choose **Paste a long-lived token** instead (in Home Assistant: your name > **Security** > **Long-lived access tokens**).
 
@@ -118,6 +101,12 @@ On a public domain, Immich's "create the first administrator" page is open to an
 
 Check everything with `./INSTALL.sh status`: each step shows ✔, or ✘ with the reason.
 
+### The admin dashboard
+Once installed, NonnaHub has an **admin dashboard** at `<tablet link>/admin/` (for example `https://example.com/admin/`; `./INSTALL.sh links` shows it). Log in with your Home Assistant **administrator** account (the one created during setup). It shows:
+- **Status:** whether the tablet is on, how many phones get the alerts, the family note and the photos in the tablet album, then the services in one line (opened, one by one, when one doesn't answer).
+- **Family:** the people your relative can call, with their phones. **Add a photo** to each one: it appears on the tablet's call screen, so your relative can recognise who they are calling. Each card also says whether the person can add photos to the tablet album, and below the list is a preview of the tablet's call screen. Untick **Can be called from the tablet** to remove someone's tile: they still get the calls to everyone and the emergency alerts. **Add a family member** creates their accounts (as the installer's family step does) and gives you the message to send them. Next to each phone, **Send a test** sends a notification to that phone only, to check it gets the alerts. The ↑ ↓ buttons (for people on the tablet) set the order of the tiles on the tablet's call screen. For a family member (not an administrator), behind **More**: **New password** sets a new password in Home Assistant and Immich and gives you the message to send them; **Remove** deletes their Home Assistant account and person and their phones (which stop getting alerts) and, if you tick it, their Immich account with the photos they added.
+- **Tablet:** change or remove the **family note** shown on the tablet, **ring the tablet** (when video calls are on), and **set up a tablet**: the start link and its **QR code**, to scan with a new or reset tablet's camera.
+
 Then go on to [tablet setup](02-tablet-setup.md). The family guide is [here](03-caregiver-guide.md).
 
 ## Everyday commands
@@ -127,7 +116,6 @@ Then go on to [tablet setup](02-tablet-setup.md). The family guide is [here](03-
 | `./INSTALL.sh status` | Container list, health checks and the setup checklist (✔ / ✘ per step, and why) |
 | `./INSTALL.sh step family` | Add a family member (accounts, album, message to send them) |
 | `./INSTALL.sh step NAME` | Redo one setup step (basics, access, features, services, proxy, homeassistant, photos, family): safe to repeat |
-| `./INSTALL.sh gui` (`--local`) | Open the setup page (the same steps in a browser), until you press Finish |
 | `./INSTALL.sh links` | Print the links again |
 | `./INSTALL.sh update` | Apply a NonnaHub update (after `git pull`) and restart |
 | `./INSTALL.sh logs [service]` | Live logs (e.g. `logs homeassistant`) |
@@ -152,7 +140,7 @@ Everything important is in the `data/` folder (photos, Home Assistant) and in Do
 | Symptom | Fix |
 |---|---|
 | "port is already allocated" | Another program uses that port. Change the matching `*_PORT` in `docker/.env` and re-run. |
-| Tablet says "not paired" | Open the full start URL (with `?key=…`) once on the tablet. |
+| Tablet says "This tablet is not set up yet" | Open the full start URL (with `?key=…`) once on the tablet. |
 | Family note never updates | The Home Assistant token is missing or was deleted: `./INSTALL.sh step homeassistant`. |
 | Video call connects but no sound/picture | UDP 10000 is not reachable: check the firewall/router, and that the public IP in the wizard is right. |
 | Home Assistant shows "400: Bad Request" | Reverse-proxy access isn't allowed yet: `./INSTALL.sh step homeassistant` allows it again. |

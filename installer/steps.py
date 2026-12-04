@@ -4,11 +4,11 @@ Used by `wizard.py step <name>` and `wizard.py status`. Every run() is safe to r
 what is already done. Steps talk to Docker, so they need the host's Python (not the container
 fallback of the launchers). Pure standard library.
 
-The user interface goes through a small `ui` object (say / ask / secret / ok / warn), so the
-planned web page can drive the same steps.
+The user interface goes through a small `ui` object (say / ask / secret / ok / warn).
 """
 
 import getpass
+import hashlib
 import ipaddress
 import json
 import os
@@ -38,6 +38,8 @@ TEXTS = {
         "ha_not_admin": "the token's account is not an administrator",
         "ha_proxy": "the care link is not allowed through the proxy yet",
         "ha_dashboard": "the NonnaHub dashboard is not the default yet",
+        "admin_down": "the admin dashboard does not answer (see: ./INSTALL.sh logs admin; restart it: ./INSTALL.sh step services)",
+        "ha_admin_stale": "the admin dashboard is not using the current Home Assistant token: redo this step (./INSTALL.sh step homeassistant)",
         "ha_waiting": "Waiting for Home Assistant",
         "ha_owner_intro": "Create the Home Assistant owner account (you, the person who manages NonnaHub).\n"
                           "  Family members get their own accounts later.",
@@ -67,6 +69,7 @@ TEXTS = {
         "ph_key_refused": "the Immich API key was refused",
         "ph_not_admin": "the key's account is not the Immich administrator",
         "ph_album": "the tablet album is not set up yet",
+        "ph_admin_stale": "the admin dashboard is not using the current Immich key or album: redo this step (./INSTALL.sh step photos)",
         "ph_waiting": "Waiting for Immich",
         "ph_admin_intro": "Create the Immich administrator account (you). It also manages the photos of\n"
                           "  family members, who get their own accounts later.",
@@ -123,10 +126,6 @@ TEXTS = {
         "px_title": "Links (Caddy serves them over HTTPS)",
         "apply_hint": "Saved. Apply it with: ./INSTALL.sh step services",
         "apply_hint_access": "Saved. Apply it with: ./INSTALL.sh step services, then ./INSTALL.sh step proxy",
-        "apply_hint_web": "Saved. Apply it: do the Services step below.",
-        "gui_offer": "Continue in your browser? (recommended: from a phone or a computer, with buttons for each step; 'n' continues here)",
-        "apply_hint_access_web": "Saved. Apply it: do the Services step, then the Links step, below.",
-        "px_sudo_web": "Giving the new config to your Caddy needs the server's password, which this page can't ask for. In the server's terminal, run: ./INSTALL.sh step proxy. Then press 'Check again' here.",
         "sv_pull": "Downloading images (the first time can take several minutes)",
         "sv_up": "Starting NonnaHub",
         "sv_port": "A port is already used by another program. Change the matching *_PORT in docker/.env, or stop the other program, then retry.",
@@ -154,7 +153,7 @@ TEXTS = {
         "later": "Run ./INSTALL.sh again when ready.",
         "all_done": "Done. Next: set up the tablet (docs/*/02-*). Add family members later with: ./INSTALL.sh step family",
         "step_done": "Step done.",
-        # forms (terminal and setup page)
+        # forms
         "run": "Run",
         "run_again": "Run again",
         "save": "Save",
@@ -176,7 +175,6 @@ TEXTS = {
         "px_intro": "Starts the bundled Caddy, which serves every link (over HTTPS with a domain or Tailscale), then checks each link.",
         "px_intro_host": "Gives NonnaHub's config to the Caddy already running on this server and reloads it, then checks each link.",
         "px_run": "Set up the links",
-        "px_import_web": "Then run this step again.",
         "ha_down_form": "Home Assistant is not answering yet. Do the Services step first; the button below waits up to 2 minutes for it.",
         "ha_create": "Create the account",
         "ha_method": "How to connect the installer to Home Assistant",
@@ -197,7 +195,6 @@ TEXTS = {
         "ph_paste_help": "In Immich: Account settings > API Keys > New API Key (all permissions).",
         "ph_login_submit": "Connect",
         "ph_all_set": "The administrator and the installer's API key are in place. Run again to check the tablet album.",
-        "fa_password_web": "Initial password (at least 8 characters)",
         "fa_password_help": "Easy to read aloud. They can change it in each app.",
         "fa_add_submit": "Add this person",
         "done": "done",
@@ -214,6 +211,8 @@ TEXTS = {
         "ha_not_admin": "le compte du jeton n'est pas administrateur",
         "ha_proxy": "le lien aidants n'est pas encore autorisé via le proxy",
         "ha_dashboard": "le tableau de bord NonnaHub n'est pas encore celui par défaut",
+        "admin_down": "le tableau de bord d'administration ne répond pas (voir : ./INSTALL.sh logs admin ; le relancer : ./INSTALL.sh step services)",
+        "ha_admin_stale": "le tableau de bord d'administration n'utilise pas le jeton Home Assistant actuel : refaites cette étape (./INSTALL.sh step homeassistant)",
         "ha_waiting": "Attente de Home Assistant",
         "ha_owner_intro": "Créez le compte propriétaire Home Assistant (vous, qui gérez NonnaHub).\n"
                           "  Les membres de la famille auront leur propre compte ensuite.",
@@ -243,6 +242,7 @@ TEXTS = {
         "ph_key_refused": "la clé API Immich est refusée",
         "ph_not_admin": "le compte de la clé n'est pas l'administrateur Immich",
         "ph_album": "l'album de la tablette n'est pas encore prêt",
+        "ph_admin_stale": "le tableau de bord d'administration n'utilise pas la clé ou l'album Immich actuels : refaites cette étape (./INSTALL.sh step photos)",
         "ph_waiting": "Attente d'Immich",
         "ph_admin_intro": "Créez le compte administrateur Immich (vous). Il gère aussi les photos de la\n"
                           "  famille, dont chaque membre aura son propre compte ensuite.",
@@ -299,10 +299,6 @@ TEXTS = {
         "px_title": "Liens (Caddy les sert en HTTPS)",
         "apply_hint": "Enregistré. Appliquez avec : ./INSTALL.sh step services",
         "apply_hint_access": "Enregistré. Appliquez avec : ./INSTALL.sh step services, puis ./INSTALL.sh step proxy",
-        "apply_hint_web": "Enregistré. Appliquez : faites l'étape Services ci-dessous.",
-        "gui_offer": "Continuer dans votre navigateur ? (conseillé : depuis un téléphone ou un ordinateur, avec un bouton par étape ; « n » continue ici)",
-        "apply_hint_access_web": "Enregistré. Appliquez : faites l'étape Services, puis l'étape Liens, ci-dessous.",
-        "px_sudo_web": "Donner la nouvelle config à votre Caddy demande le mot de passe du serveur, que cette page ne peut pas demander. Dans le terminal du serveur, lancez : ./INSTALL.sh step proxy. Puis appuyez ici sur « Vérifier à nouveau ».",
         "sv_pull": "Téléchargement des images (la première fois peut prendre plusieurs minutes)",
         "sv_up": "Démarrage de NonnaHub",
         "sv_port": "Un port est déjà utilisé par un autre programme. Changez le *_PORT correspondant dans docker/.env, ou arrêtez l'autre programme, puis réessayez.",
@@ -351,7 +347,6 @@ TEXTS = {
         "px_intro": "Démarre le Caddy fourni, qui sert tous les liens (en HTTPS avec un domaine ou Tailscale), puis vérifie chaque lien.",
         "px_intro_host": "Donne la config de NonnaHub au Caddy qui tourne déjà sur ce serveur et le recharge, puis vérifie chaque lien.",
         "px_run": "Mettre en place les liens",
-        "px_import_web": "Puis relancez cette étape.",
         "ha_down_form": "Home Assistant ne répond pas encore. Faites d'abord l'étape Services ; le bouton ci-dessous l'attend jusqu'à 2 minutes.",
         "ha_create": "Créer le compte",
         "ha_method": "Comment relier l'installateur à Home Assistant",
@@ -372,7 +367,6 @@ TEXTS = {
         "ph_paste_help": "Dans Immich : Paramètres du compte > Clés API > Nouvelle clé API (toutes les permissions).",
         "ph_login_submit": "Se connecter",
         "ph_all_set": "L'administrateur et la clé API de l'installateur sont en place. Relancez pour vérifier l'album de la tablette.",
-        "fa_password_web": "Mot de passe initial (au moins 8 caractères)",
         "fa_password_help": "Facile à lire à voix haute. Ils peuvent le changer dans chaque appli.",
         "fa_add_submit": "Ajouter cette personne",
         "done": "fait",
@@ -389,7 +383,6 @@ def texts(v):
 
 # --------------------------------------------------------------------------- terminal UI
 class TerminalUI:
-    web = False  # the setup page's WebUI (installer/setup_web.py) has web = True
 
     def __init__(self):
         self.errors = {}  # field -> message, from the last apply()
@@ -592,7 +585,7 @@ class ConfigStep(Step):
         for r in reasons:
             ui.warn(r)
         if not reasons and container_running(HA_CONTAINER):
-            ui.say("  " + texts(v)[self.hint + ("_web" if ui.web else "")])
+            ui.say("  " + texts(v)[self.hint])
         elif not reasons:
             ui.ok(texts(v)["saved"])
         return not reasons
@@ -744,6 +737,46 @@ class FeaturesStep(ConfigStep):
 
 
 # --------------------------------------------------------------------------- services
+def fingerprint(secret):
+    """Same as admin/server.py: a short one-way tag, to compare secrets without sending them."""
+    return hashlib.sha256(secret.encode()).hexdigest()[:12] if secret else ""
+
+
+def admin_health(v, tries=5):
+    """What the admin dashboard (admin/server.py, `api/health`) sees of Home Assistant and Immich,
+    asked through the hub's loopback port with the tablet key; None if it doesn't answer. Retried
+    a few seconds: a step may have just recreated the container."""
+    req = urllib.request.Request(f"http://127.0.0.1:{v.get('HUB_PORT') or 8100}/admin/api/health",
+                                 headers={"Cookie": f"nonna_key={v.get('TABLET_KEY', '')}"})
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code == 401:  # it has another tablet key: started before .env changed, so stale too
+                return {}
+            if i < tries - 1:
+                time.sleep(2)
+        except (OSError, ValueError):
+            if i < tries - 1:
+                time.sleep(2)
+    return None
+
+
+def admin_problems(v, state_key, fp_key, secret, stale_text, album=None):
+    """Reasons (texts) why the admin dashboard can't use the service with the current secrets.
+    The `admin` container reads them at start-up only, so a stale one means it was not recreated
+    after the secret changed (redoing the step does that)."""
+    t = texts(v)
+    h = admin_health(v)
+    if h is None:
+        return [t["admin_down"]]
+    stale = h.get(state_key) != "ok" or h.get(fp_key) != fingerprint(secret)
+    if album is not None and h.get("album") != fingerprint(album):
+        stale = True
+    return [t[stale_text]] if stale else []
+
+
 def http_code(url, timeout=5):
     try:
         with urllib.request.urlopen(url, timeout=timeout) as r:
@@ -767,6 +800,7 @@ class ServicesStep(Step):
         """(name, URL, seconds to wait at start-up)"""
         profiles = v.get("COMPOSE_PROFILES", "").split(",")
         out = [("Tablet hub", f"http://127.0.0.1:{v.get('HUB_PORT')}/config.json", 60),
+               ("Admin dashboard", f"http://127.0.0.1:{v.get('HUB_PORT')}/admin/", 60),
                ("Home Assistant", f"http://127.0.0.1:{v.get('HA_PORT')}/", 180)]
         if "photos" in profiles:
             out.append(("Immich (photos)", f"http://127.0.0.1:{v.get('PHOTOS_PORT')}/api/server/ping", 240))
@@ -932,12 +966,8 @@ class ProxyStep(Step):
         same = os.path.exists(dest) and open(dest, "rb").read() == src.read_bytes()
         if same and imported():
             return  # nothing to change: the links check follows
-        # The page can't type a sudo password; it goes on only if sudo needs none right now.
-        if ui.web and subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode != 0:
-            ui.warn(t["px_sudo_web"])
-            return
         if not same:
-            if not ui.web and not ui.ask_yes(t["px_copy"].format(dest=dest), True):
+            if not ui.ask_yes(t["px_copy"].format(dest=dest), True):
                 return
             if subprocess.run(["sudo", "install", "-m", "644", str(src), dest]).returncode != 0:
                 return
@@ -945,9 +975,6 @@ class ProxyStep(Step):
         while not imported():
             ui.warn(t["px_import"].format(main=main))
             ui.say(f"    import {dest}")
-            if ui.web:  # the page can't wait for an edit made elsewhere: run the step again after it
-                ui.say("  " + t["px_import_web"])
-                return
             if ui.ask(t["px_import_wait"]).strip() == "skip":
                 return
         validate = ["caddy", "validate", "--config", main, "--adapter", "caddyfile"]
@@ -1001,6 +1028,7 @@ class HomeAssistantStep(Step):
                 reasons.append(t["ha_proxy"])
             if not st["dashboard"]:
                 reasons.append(t["ha_dashboard"])
+            reasons += admin_problems(v, "ha", "ha_token", v.get("HA_TOKEN", ""), "ha_admin_stale")
         return not reasons, reasons
 
     def form(self, v, values=None):
@@ -1044,8 +1072,10 @@ class HomeAssistantStep(Step):
                 return False
             wizard.cmd_set("HA_TOKEN", token)
             v["HA_TOKEN"] = token
-            compose("up", "-d", "hub")  # the hub reads the token at start-up
             ui.ok(t["ha_token_ok"])
+        # Both read the token at start-up. A no-op when they already run with it; otherwise
+        # Compose recreates them (e.g. the admin container started before the token existed).
+        compose("up", "-d", "hub", "admin")
         # Only after the owner exists: until then HA's onboarding API needs no login, and
         # refusing proxied requests is what keeps it out of reach from the internet.
         env = {"HA_TOKEN": v["HA_TOKEN"]}
@@ -1184,7 +1214,11 @@ class PhotosStep(Step):
             return False, [t["ph_key_missing" if st["key"] == "missing" else "ph_key_refused"]]
         if not st["admin"]:
             return False, [t["ph_not_admin"]]
-        return (True, []) if st["album"] else (False, [t["ph_album"]])
+        if not st["album"]:
+            return False, [t["ph_album"]]
+        reasons = admin_problems(v, "photos", "immich_key", v.get("IMMICH_API_KEY", ""), "ph_admin_stale",
+                                 album=v.get("IMMICH_ALBUM_ID", ""))
+        return not reasons, reasons
 
     def wait_until_up(self, v, ui, timeout=240):
         end = time.time() + timeout
@@ -1233,7 +1267,7 @@ class PhotosStep(Step):
             v["IMMICH_API_KEY"] = key
             ui.ok(t["ph_key_ok"])
         wizard.immich_album()  # finds or creates the album and saves IMMICH_ALBUM_ID
-        compose("up", "-d", "slideshow", "hub")  # both read the key and album at start-up
+        compose("up", "-d", "slideshow", "hub", "admin")  # they read the key and album at start-up
         done, reasons = self.check(wizard.read_env(wizard.ENV_FILE))
         for r in reasons:
             ui.warn(r)
@@ -1408,9 +1442,9 @@ class FamilyStep(Step):
         if photos:
             fields.append(Field("email", t["fa_email"], "email", valid=is_email, normalize=lower, show_if=typed,
                                 live=True, term_check=True))
-        fields.append(Field("password", t["fa_password_web"], default=lambda vals: readable_password(),
+        fields.append(Field("password", t["fa_password"], default=lambda vals: readable_password(),
                             valid=lambda x: len(x) >= 8 and " " not in x, show_if=typed,
-                            term_label=t["fa_password"], help=t["fa_password_help"]))
+                            help=t["fa_password_help"]))
         return Form(fields, intro=t["fa_intro" if photos else "fa_intro_ha"], submit=t["fa_add_submit"])
 
     def validate(self, v, values, name):
@@ -1573,13 +1607,6 @@ def cmd_install():
     if not ui.ask_yes(t["start_now"], True):
         ui.say(t["later"])
         return 0
-    if ui.ask_yes(t["gui_offer"], True):
-        # The rest happens on the setup page. In domain mode it is reached through Caddy, so
-        # Caddy gets the config first (the sudo prompt, if any, stays here in the terminal).
-        if v.get("NONNA_MODE") == "public":
-            BY_NAME["proxy"].give_config(v, ui)
-        import setup_web
-        return setup_web.main([])
 
     def run(step):
         v = wizard.read_env(wizard.ENV_FILE)  # earlier steps may have saved new values
@@ -1594,6 +1621,7 @@ def cmd_install():
     for name in ("homeassistant", "photos", "family"):
         run(BY_NAME[name])
     cmd_status()
+    wizard.links(wizard.read_env(wizard.ENV_FILE))  # the recap, last, so it doesn't scroll away
     print(f"\n\033[1m{t['all_done']}\033[0m")
     return 0
 

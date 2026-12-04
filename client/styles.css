@@ -1,187 +1,307 @@
-:root {
-  --bg: #f6f3ee;
-  --card: #ffffff;
-  --text: #1b222c;
-  --muted: #526071;
-  --call: #1d6fa5;
-  --photos: #2b7a4b;
-  --messages: #b86b19;
-  --emergency: #b91c1c;
-  --border: #d9dee5;
+/* Tablet page. Tokens and shared components come from nonna.css (loaded first).
+   Everything is sized in rem and the root size follows the screen, so a 7" and a 10" tablet,
+   landscape or portrait, show the same screen: the note, then Video call and Photos side by side,
+   then Emergency as a full-width bar that is always visible without scrolling. */
+
+html {
+  font-size: clamp(16px, calc(0.55vw + 0.85vh + 6px), 24px);
 }
 
 * {
-  box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
 
-[hidden] { display: none !important; }
-
 body {
-  margin: 0;
-  min-height: 100vh;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: var(--bg);
-  color: var(--text);
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: 24px;
-  gap: 20px;
+  gap: var(--n-s4);
+  padding: var(--n-s4) var(--n-s5);
+  overflow: hidden;
 }
 
-header {
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* ---- header: greeting and clock */
+.top {
+  flex: none;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  background: var(--card);
-  border: 2px solid var(--border);
-  border-radius: 20px;
-  padding: 18px 24px;
+  gap: var(--n-s4);
+  padding: var(--n-s3) var(--n-s5);
+  box-shadow: none;
 }
 
 .greeting {
-  font-size: 2rem;
-  font-weight: 800;
   margin: 0;
+  font-size: var(--n-fs-2xl);
+  font-weight: 800;
+  line-height: 1.15;
 }
 
 .clock {
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: var(--muted);
   text-align: right;
+  font-size: var(--n-fs-xl);
+  font-weight: 750;
+  line-height: 1.15;
+  white-space: nowrap;
 }
 
 .clock .date {
-  font-size: 1.1rem;
+  font-size: var(--n-fs-md);
   font-weight: 600;
+  color: var(--n-muted);
 }
 
-.message-banner {
-  background: #fff8eb;
-  border: 2px solid #f0c987;
-  border-radius: 20px;
-  padding: 18px 24px;
-  font-size: 1.35rem;
-  line-height: 1.4;
+/* ---- no connection */
+.offline {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--n-s3);
+  margin: 0;
+  padding: var(--n-s3) var(--n-s5);
+  border-radius: var(--n-r-lg);
+  background: var(--n-bad-bg);
+  border: 2px solid var(--n-bad);
+  color: var(--n-bad);
+  font-size: var(--n-fs-lg);
+  font-weight: 700;
 }
 
-.message-banner strong {
-  display: block;
-  font-size: 1rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--messages);
-  margin-bottom: 6px;
+.offline .icon-svg { width: 1.6em; height: 1.6em; }
+
+/* ---- the family note: at most three lines here, the whole note from "Read more" */
+.note {
+  flex: none;
+  padding: var(--n-s3) var(--n-s5) var(--n-s4);
+  border-radius: var(--n-r-lg);
+  background: var(--n-note-bg);
+  border: 2px solid var(--n-note-line);
 }
 
-.message-banner .status {
-  display: block;
-  margin-top: 8px;
-  font-size: 0.95rem;
-  color: var(--muted);
+.note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--n-s4);
+  min-height: 2.4rem;
 }
 
+.note-title {
+  margin: 0;
+  font-size: var(--n-fs-lg);
+  font-weight: 800;
+  color: var(--n-note-ink);
+}
+
+.note-more { flex: none; min-height: 2.6rem; font-size: var(--n-fs-md); background: var(--n-surface); }
+
+.note-text {
+  margin: var(--n-s1) 0 0;
+  font-size: var(--n-fs-xl);
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+/* ---- the three buttons */
 .grid {
   flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: var(--n-s4);
 }
 
+.grid[data-main="1"] .tile:not(.btn-emergency) { grid-column: 1 / -1; }
+.grid[data-main="0"] { grid-template-rows: minmax(0, 1fr); }
+
 button.tile {
+  min-height: 0;
   border: none;
-  border-radius: 24px;
-  color: #ffffff;
+  border-radius: var(--n-r-lg);
+  color: var(--n-on-colour);
   font-family: inherit;
-  font-size: 2rem;
-  font-weight: 800;
-  padding: 28px 20px;
+  padding: var(--n-s3) var(--n-s4);
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  gap: var(--n-s2);
+  text-align: center;
+  box-shadow: var(--n-shadow-1);
   transition: transform 0.12s ease, filter 0.12s ease;
 }
 
 button.tile:active {
   transform: scale(0.98);
-  filter: brightness(0.94);
+  filter: brightness(0.92);
 }
 
-button.tile span.sub {
-  font-size: 1.1rem;
-  font-weight: 600;
-  opacity: 0.92;
+.tile-icon { width: 3.2rem; height: 3.2rem; stroke-width: 1.8; }
+.tile-title { font-size: var(--n-fs-2xl); font-weight: 800; line-height: 1.1; }
+.tile .sub { font-size: var(--n-fs-lg); font-weight: 600; }
+
+.btn-call { background: var(--n-call); }
+.btn-photos { background: var(--n-photos); }
+
+.btn-emergency {
+  grid-column: 1 / -1;
+  background: var(--n-emergency);
+  flex-direction: row !important;
+  gap: var(--n-s5) !important;
 }
 
-.btn-call { background: var(--call); }
-.btn-photos { background: var(--photos); }
-.btn-messages { background: var(--messages); }
-.btn-emergency { background: var(--emergency); }
+.btn-emergency .tile-text { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
 
-/* Incoming call: the family is ringing the tablet. */
-.ring-screen {
+/* Phones (a family member trying the page): one column, scrolls. */
+@media (max-width: 600px) {
+  body { height: auto; min-height: 100dvh; overflow: auto; padding: var(--n-s3); }
+  .greeting { font-size: var(--n-fs-xl); }
+  .grid, .grid[data-main] { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: minmax(8rem, auto); }
+  .grid .tile { grid-column: auto !important; }
+}
+
+/* ---- full-screen layers share this */
+.pick-screen, .ring-screen, .call-screen, .photos-screen, .unpaired-screen {
   position: fixed;
   inset: 0;
-  z-index: 45;
-  background: var(--call);
-  color: #ffffff;
+}
+
+/* ---- who to call (tile sizes set by app.js so every tile fits on one screen) */
+.pick-screen {
+  z-index: 42;
+  background: var(--n-bg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--n-s4);
+  padding: var(--n-s4) var(--n-s5);
+}
+
+.pick-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--n-s5);
+}
+
+.pick-head h2 {
+  margin: 0;
+  font-size: var(--n-fs-2xl);
+  font-weight: 800;
+}
+
+.pick-back .icon-svg { width: 1.3em; height: 1.3em; stroke-width: 2.6; }
+
+.pick-grid {
+  --face: 140px;
+  --name: 1.6rem;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  justify-content: center;
+  align-content: center;
+  gap: var(--n-s4);
+  overflow-y: auto;
+}
+
+.pick-tile {
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 32px;
-  padding: 32px;
+  gap: var(--n-s3);
+  padding: var(--n-s3);
+  border: 2px solid var(--n-line);
+  border-radius: var(--n-r-lg);
+  background: var(--n-surface);
+  color: var(--n-text);
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: var(--n-shadow-1);
+}
+
+.pick-tile:active { transform: scale(0.98); }
+
+.pick-face {
+  width: var(--face);
+  height: var(--face);
+  font-size: calc(var(--face) * 0.38);
+}
+
+.pick-name {
+  font-size: var(--name);
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ---- incoming call */
+.ring-screen {
+  z-index: 45;
+  background: var(--n-call);
+  color: var(--n-on-colour);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--n-s5);
+  padding: var(--n-s6);
   text-align: center;
 }
 
+.ring-icon { width: 4.5rem; height: 4.5rem; stroke-width: 1.6; animation: ring-shake 1.2s ease-in-out infinite; }
+
 .ring-screen h2 {
   margin: 0;
-  font-size: 2.6rem;
+  font-size: var(--n-fs-3xl);
   font-weight: 800;
 }
 
 .ring-answer {
-  width: min(100%, 640px);
-  padding: 48px 24px;
+  width: min(100%, 36rem);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--n-s4);
+  padding: 1.6rem var(--n-s5);
   border: none;
   border-radius: 28px;
-  background: var(--photos);
-  color: #ffffff;
+  background: var(--n-photos);
+  color: var(--n-on-colour);
   font-family: inherit;
-  font-size: 2.6rem;
+  font-size: var(--n-fs-3xl);
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
   animation: ring-pulse 1.2s ease-in-out infinite;
 }
 
-.ring-dismiss {
-  padding: 18px 40px;
-  border: 2px solid rgba(255, 255, 255, 0.7);
-  border-radius: 16px;
-  background: transparent;
-  color: #ffffff;
-  font-family: inherit;
-  font-size: 1.4rem;
-  font-weight: 700;
-  cursor: pointer;
-}
+.ring-answer .icon-svg { width: 1.2em; height: 1.2em; }
 
-@keyframes ring-pulse {
-  50% { transform: scale(1.04); }
-}
+/* Far from Answer, and quieter, so a shaky press doesn't hit it by mistake. */
+.ring-dismiss { margin-top: var(--n-s6); background: rgba(255, 255, 255, 0.9); border-color: transparent; }
 
-/* Full-screen video call (Jitsi frame + our own large Hang up button). */
+@keyframes ring-pulse { 50% { transform: scale(1.04); } }
+@keyframes ring-shake { 10%, 30% { transform: rotate(-12deg); } 20%, 40% { transform: rotate(12deg); } 50% { transform: none; } }
+
+/* ---- video call: Jitsi's frame, a status line and our own large Hang up button */
 .call-screen {
-  position: fixed;
-  inset: 0;
   z-index: 40;
   background: #0f172a;
   display: flex;
@@ -209,27 +329,86 @@ button.tile span.sub {
   display: flex;
   align-items: center;
   justify-content: center;
+  background: #0f172a;
   color: #ffffff;
-  font-size: 1.8rem;
+  font-size: var(--n-fs-xl);
   font-weight: 700;
   pointer-events: none;
 }
 
-.call-hangup {
-  margin: 16px;
-  padding: 24px;
-  border: none;
-  border-radius: 20px;
-  background: var(--emergency);
+.call-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--n-s4);
+  padding: var(--n-s3) var(--n-s4);
+}
+
+.call-status {
+  flex: 1 1 55%;
+  margin: 0;
   color: #ffffff;
+  font-size: var(--n-fs-lg);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.call-status:empty { display: none; }
+
+.call-hangup {
+  flex: 1 1 40%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--n-s3);
+  padding: var(--n-s4);
+  border: none;
+  border-radius: var(--n-r-lg);
+  background: var(--n-emergency);
+  color: var(--n-on-colour);
   font-family: inherit;
-  font-size: 2rem;
+  font-size: var(--n-fs-2xl);
   font-weight: 800;
   cursor: pointer;
 }
 
+.call-hangup .icon-svg { width: 1.3em; height: 1.3em; fill: currentColor; stroke: none; }
 .call-hangup:disabled { opacity: 0.6; }
 
+/* ---- photos: the slideshow fills the screen, Home stays on top of it */
+.photos-screen { z-index: 41; background: #000; }
+
+.photos-frame { width: 100%; height: 100%; border: 0; display: block; }
+
+.photos-home {
+  position: absolute;
+  top: var(--n-s4);
+  left: var(--n-s4);
+  background: rgba(255, 255, 255, 0.92);
+  border-color: transparent;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.photos-home .icon-svg { width: 1.3em; height: 1.3em; }
+
+/* ---- not paired */
+.unpaired-screen {
+  z-index: 60;
+  background: var(--n-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--n-s4);
+  padding: var(--n-s6);
+  text-align: center;
+}
+
+.unpaired-screen .icon-svg { width: 5rem; height: 5rem; color: var(--n-muted); stroke-width: 1.5; }
+.unpaired-screen h2 { margin: 0; font-size: var(--n-fs-3xl); }
+.unpaired-screen p { margin: 0; max-width: 34rem; font-size: var(--n-fs-xl); color: var(--n-muted); }
+
+/* ---- dialogs */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -237,65 +416,70 @@ button.tile span.sub {
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--n-s5);
   z-index: 50;
 }
 
 .modal-backdrop.open { display: flex; }
 
 .modal {
-  background: var(--card);
+  background: var(--n-surface);
   border-radius: 24px;
-  max-width: 640px;
+  max-width: 40rem;
   width: 100%;
-  padding: 28px;
-  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--n-s5) var(--n-s6) var(--n-s6);
+  box-shadow: var(--n-shadow-2);
 }
 
+.modal-icon { display: none; }
+
 .modal h2 {
-  margin: 0 0 14px;
-  font-size: 1.9rem;
+  margin: 0 0 var(--n-s3);
+  font-size: var(--n-fs-2xl);
+  line-height: 1.2;
 }
 
 .modal p {
-  font-size: 1.3rem;
-  line-height: 1.5;
-  color: var(--muted);
-  margin: 0 0 24px;
+  font-size: var(--n-fs-xl);
+  line-height: 1.4;
+  margin: 0 0 var(--n-s5);
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .modal-actions {
   display: flex;
-  gap: 16px;
+  gap: var(--n-s4);
   flex-wrap: wrap;
 }
 
-.modal-btn {
-  flex: 1;
-  min-width: 180px;
-  padding: 18px 22px;
-  font-size: 1.3rem;
-  font-weight: 700;
-  border-radius: 16px;
-  border: 2px solid transparent;
-  cursor: pointer;
+.modal-actions .btn { flex: 1; min-width: 11rem; }
+
+/* The emergency result fills the screen: green when the alert went out, red when it did not. */
+.modal-backdrop.full { padding: 0; }
+.modal-backdrop.full.ok { background: var(--n-ok); }
+.modal-backdrop.full.bad { background: var(--n-emergency); }
+
+.full .modal {
+  max-width: none;
+  height: 100%;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--n-on-colour);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--n-s6);
 }
 
-.modal-btn.primary {
-  background: var(--emergency);
-  color: #fff;
-}
-
-.modal-btn.secondary {
-  background: #eef2f6;
-  color: var(--text);
-  border-color: var(--border);
-}
-
-.modal-btn:disabled { opacity: 0.6; }
-
-@media (max-width: 640px) {
-  .grid { grid-template-columns: 1fr; }
-  button.tile { font-size: 1.6rem; padding: 20px; }
-}
+.full .modal-icon { display: block; width: 6rem; height: 6rem; stroke-width: 2.2; margin-bottom: var(--n-s4); }
+.full .modal h2 { font-size: var(--n-fs-3xl); }
+.full .modal p { max-width: 40rem; }
+.full .modal-actions { width: min(100%, 40rem); }
+.full .modal-actions .btn.quiet { background: rgba(255, 255, 255, 0.92); border-color: transparent; color: var(--n-text); }
+.full .modal-actions .btn.solid-danger { background: #ffffff; color: var(--n-emergency); border-color: #ffffff; }

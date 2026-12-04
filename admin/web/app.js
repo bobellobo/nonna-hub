@@ -2,6 +2,7 @@
 (function () {
   "use strict";
 
+  // A text is a string, or {one, other} for a count (picked by plural(), with Intl.PluralRules).
   const TEXTS = {
     en: {
       admin: "Admin", login_intro: "Log in with a Home Assistant administrator account (the one created during setup).",
@@ -11,25 +12,34 @@
       not_admin: "This account is not a Home Assistant administrator.",
       throttled: "Too many attempts. Try again in {s} seconds.", login_failed: "Home Assistant could not log you in right now.",
       unreachable: "Home Assistant or Immich did not answer. Is the server running? (./INSTALL.sh status)",
-      ha_token: "The installer's Home Assistant token was refused: run ./INSTALL.sh step homeassistant on the server.",
+      ha_token: "The installer's Home Assistant token was refused. On the server, run: ./INSTALL.sh step homeassistant",
       error: "Something went wrong ({e}).",
       logged_as: "Logged in as {name}", login_ok: "Logged in. Opening the dashboard…",
       status: "Status", family: "Family", refresh: "Refresh",
-      status_sub: "Checked {time}", services: "Services", overview: "At a glance",
-      svc_hub: "Tablet page and API", svc_homeassistant: "Home Assistant (alerts, notes, family app)",
+      status_sub: "Checked at {time}",
+      services_ok: { one: "The service is running", other: "All {n} services are running" },
+      services_bad: { one: "{n} service is not answering", other: "{n} services are not answering" },
+      svc_hub: "Tablet page", svc_homeassistant: "Home Assistant (alerts, notes, family app)",
       svc_photos: "Immich (family photos)", svc_slideshow: "Slideshow", svc_meet: "Video calls (Jitsi)",
       svc_ok: "Running", svc_down: "Not answering", svc_code: "Answered {code}",
-      tablet: "Tablet", tablet_seen: "Tablet online (last seen {ago})", tablet_never: "Tablet not seen since the dashboard started (the tablet checks in every minute)",
-      tablet_old: "Tablet last seen {ago}: is it on, and connected?",
-      ha_version: "Home Assistant {v}", ha_token_missing: "The dashboard has no Home Assistant token. On the server, run: ./INSTALL.sh step homeassistant (it also restarts the dashboard).",
-      ha_token_refused: "The Home Assistant token was refused: redo the Home Assistant setup step.",
-      people_line: "{n} family member(s), {t} on the tablet ({p} with a photo)", phones_line: "{n} phone(s) receive alerts",
-      no_phones: "No phone receives alerts yet: family members must log in to the Home Assistant app.",
-      note: "Family note: “{n}”", no_note: "No family note yet.", ringing: "The tablet is ringing right now.",
-      photos_line: "Immich {v}: {n} photo(s) in the tablet album", photos_off: "Photos are turned off.",
-      photos_key_missing: "The dashboard has no Immich key. On the server, run: ./INSTALL.sh step photos (it also restarts the dashboard).", photos_key_refused: "The Immich key was refused: redo the photos setup step.",
-      ago_s: "{n} s ago", ago_m: "{n} min ago", ago_h: "{n} h ago", ago_d: "{n} days ago",
-      family_sub: "The people Nonna can call. A photo makes them easy to recognise on the tablet.",
+      tablet: "Tablet", tablet_seen: "The tablet is on (last seen {ago})",
+      tablet_never: "The tablet hasn't checked in since the dashboard last restarted. It checks in every minute while it is on.",
+      tablet_old: "The tablet was last seen {ago}: is it on, and connected?",
+      ha_version: "Home Assistant {v}",
+      ha_token_missing: "The dashboard has no Home Assistant token. On the server, run: ./INSTALL.sh step homeassistant",
+      ha_token_refused: "The Home Assistant token was refused. On the server, run: ./INSTALL.sh step homeassistant",
+      people_line: { one: "{n} family member, {t} on the tablet's call screen ({p} with a photo)",
+        other: "{n} family members, {t} on the tablet's call screen ({p} with a photo)" },
+      phones_line: { one: "{n} phone gets the alerts", other: "{n} phones get the alerts" },
+      no_phones: "No phone gets the alerts yet: family members must log in to the Home Assistant app.",
+      note: "Family note: “{n}”", no_note: "No family note on the tablet.", ringing: "The tablet is ringing right now.",
+      photos_line: { one: "{n} photo in the tablet album", other: "{n} photos in the tablet album" },
+      photos_unreachable: "Immich did not answer: the photos can't be counted right now.",
+      photos_off: "Photos are turned off.",
+      photos_key_missing: "The dashboard has no Immich key. On the server, run: ./INSTALL.sh step photos",
+      photos_key_refused: "The Immich key was refused. On the server, run: ./INSTALL.sh step photos",
+      ago_s: "{n} s ago", ago_m: "{n} min ago", ago_h: "{n} h ago", ago_d: { one: "{n} day ago", other: "{n} days ago" },
+      family_sub: "Who Nonna can call from the tablet, and whose phone gets the alerts.",
       add_person: "Add a family member", add_intro_photos: "Creates their Home Assistant account (alerts and calls on their phone) and their Immich account (photos), and gives them the tablet album.",
       add_intro_ha: "Creates their Home Assistant account (alerts and calls on their phone).",
       f_name: "Name (as shown on the tablet)", f_username: "Home Assistant username", f_email: "Email (Immich login)",
@@ -40,44 +50,47 @@
       email_invalid: "Not a valid email address.", email_taken: "Already used in Immich.",
       password_invalid: "At least 8 characters, no spaces.", photos_down: "Immich did not answer: try again in a moment.",
       ha_failed: "Home Assistant refused to create the account.",
-      added_title: "{name} is added", added_ha: "Home Assistant account and person created",
+      added_title: "{name} has been added", added_ha: "Home Assistant account and person created",
       added_ha_noperson: "Home Assistant account created (but not the person: add one in Home Assistant > Settings > People)",
       added_immich: "Immich account created, with the tablet album", added_immich_failed: "Immich account NOT created ({d})",
       send_this: "Send this to {name} (by message, or read it to them):",
       message: "Hello {name}! Here is how to help {senior} with NonnaHub.\n1. Install the \"Home Assistant\" app. Server: {care}\n   Username: {username}   Password: {password}\n   Allow notifications: that is how you get {senior}'s alerts and calls.\n{photos}You can change your password in each app (your profile).",
       message_photos: "2. Install the \"Immich\" app. Server: {photos}\n   Email: {email}   Password: {password}\n   Add photos to the album \"{album}\": they appear on {senior}'s tablet.\n",
+      password_message: "Hello {name}! Your NonnaHub password has changed.\nHome Assistant app ({care}): username {username}, password {password}\n{photos}A phone that is already logged in stays logged in.",
+      password_message_photos: "Immich app ({photos}): email {email}, same password\n",
       nobody: "Nobody yet: add the first family member.",
-      preview_title: "What the tablet shows",
-      preview_help: "When Nonna presses Video call, the tablet asks who to call: everyone, or one of the people ticked \u201cCan be called from the tablet\u201d below. Calling one person alerts only their phones (or everyone, if they have no phone yet). Unticking someone only removes their tile: they still get the calls to everyone and the emergency alerts.",
-      preview_none: "Nobody is ticked: the Video call button calls the whole family straight away.",
+      preview_title: "The tablet's call screen",
+      preview_help: "When Nonna presses Video call, she picks a tile. Calling one person alerts only their phones; everyone still gets the emergency alerts.",
+      preview_none: "Nobody can be called on their own: the Video call button calls the whole family straight away.",
       everyone: "Everyone",
-      owner: "Owner", admin_badge: "Administrator", no_account: "No login: can't be called",
-      phones: "Phones: {list}", no_phone: "No phone yet: they must log in to the Home Assistant app and allow notifications. Until then, a call to them alerts everyone.",
-      on_tablet: "Can be called from the tablet", on_tablet_title: "Nonna can call this person on their own, from the tablet's call screen", add_photo: "Add a photo", change_photo: "Change photo", uploading: "Sending…",
+      owner: "Owner", admin_badge: "Administrator", no_account: "No login, so they can't be called from the tablet.",
+      no_phone: "No phone yet: until they log in to the Home Assistant app, a call to them alerts everyone.",
+      on_tablet: "Can be called from the tablet", on_tablet_title: "Nonna can call this person on their own, from the tablet's call screen",
+      add_photo: "Add a photo", change_photo: "Change photo", uploading: "Sending…",
       photo_failed: "The photo could not be saved ({e}).", photo_type: "Use a JPEG or PNG picture.",
-      loose_title: "Phones not linked to anyone", loose_help: "They get alerts for everyone, but not calls to one person.",
-      immich_title: "Photo accounts (Immich)", immich_down: "Immich did not answer.",
-      in_album: "Can add photos to the tablet album", not_in_album: "Not in the tablet album",
-      share_all: "Give everyone the tablet album", shared: "Done: {n} account(s) added to the album.",
-      immich_none: "No family account in Immich yet.",
-      tablet_sub: "What Nonna's tablet shows, and how to pair a tablet.",
-      note_title: "Family note", note_help: "Shown at the top of the tablet's home screen. The tablet looks for a new note every minute.",
-      note_label: "Note (one line)", note_save: "Show on the tablet", note_clear: "Remove the note",
+      loose_title: "Other phones", loose_help: "They get every alert and the calls to everyone. To call one of them on their own, log in to the Home Assistant app on it with that person's account.",
+      immich_title: "Photo accounts linked to nobody", immich_help: "Immich accounts whose name matches no one above.", immich_down: "Immich did not answer.",
+      in_album: "Can add photos to the tablet album", not_in_album: "Not in the tablet album yet",
+      share_all: "Give everyone the tablet album",
+      shared: { one: "Done: {n} account added to the album.", other: "Done: {n} accounts added to the album." },
+      tablet_sub: "What Nonna's tablet shows, and how to set up a tablet.",
+      note_title: "Family note", note_help: "Shown at the top of the tablet's home screen, within a minute.",
+      note_label: "Note", note_save: "Show on the tablet", note_clear: "Remove the note",
       note_saved: "Saved: the tablet shows it within a minute.", note_cleared: "Removed: the tablet stops showing it within a minute.",
       note_count: "{n} / {max} characters", note_long: "The note is too long (255 characters at most).",
-      ring_title: "Ring the tablet", ring_help: "The tablet rings and shows a big Answer button, for up to 3 minutes. When Nonna answers, the whole family is alerted to join the video call; without an answer, everyone is told.",
-      ring_on: "Ring now", ring_off: "Stop ringing", ring_is_on: "The tablet is ringing.", ring_is_off: "The tablet is not ringing.",
-      pair_title: "Pair a tablet", pair_help: "A tablet works once it has opened its start link. Use this to set up a new tablet, or one that was reset.",
+      ring_title: "Ring the tablet", ring_help: "The tablet rings with a big Answer button, for up to 3 minutes. When Nonna answers, the whole family is told to join the video call.",
+      ring_on: "Ring now", ring_off: "Stop ringing", ring_is_on: "Ringing now", ring_is_off: "Not ringing",
+      pair_title: "Set up a tablet", pair_help: "For a new tablet, or one that was reset.",
       pair_show: "Show the start link and QR code", pair_hide: "Hide",
-      pair_steps: "On the tablet, scan this QR code with the camera, or enter the link as Fully Kiosk's Start URL. Opening it once pairs the tablet.",
+      pair_steps: "On the tablet, scan this QR code with the camera, or enter the link as Fully Kiosk's start page (Start URL). Opening it once is enough.",
       pair_secret: "This link lets anyone use the tablet page (send alerts, see the note and photos): only put it on Nonna's tablet.",
       no_link: "No start link: the dashboard does not know the hub address or the tablet key. On the server, run: ./INSTALL.sh update",
       test_phone: "Send a test", test_sent: "Sent: check the phone.", phone_unknown: "Home Assistant could not reach this phone (is the app still logged in?).",
-      move_up: "Move up", move_down: "Move down", remove: "Remove", new_password: "New password",
+      move_up: "Move up", move_down: "Move down", more: "More", remove: "Remove", new_password: "New password",
       remove_title: "Remove {name}?", remove_help: "Their Home Assistant account and person are deleted, and their phones ({n}) stop getting alerts. Nonna can no longer call them.",
       remove_immich: "Also delete their photo account ({email}) and the photos they added. Immich waits a few days before deleting it for good (Administration > Users can restore it until then).",
-      remove_confirm: "Remove {name}", removed: "{name} is removed.",
-      removed_immich_failed: "{name} is removed from Home Assistant, but Immich did not delete their photo account: delete it in Immich (Administration > Users).",
+      remove_confirm: "Remove {name}", removed: "{name} has been removed.",
+      removed_immich_failed: "{name} has been removed from Home Assistant, but Immich did not delete their photo account: delete it in Immich (Administration > Users).",
       remove_admin: "Administrators are managed in Home Assistant (Settings > People).",
       password_title: "New password for {name}", password_help: "Replaces their password in Home Assistant{immich}. Phones already logged in stay logged in.",
       password_help_immich: " and in Immich ({email})", password_set: "Set this password", password_done: "New password set for {name}",
@@ -92,73 +105,85 @@
       not_admin: "Ce compte n'est pas administrateur de Home Assistant.",
       throttled: "Trop de tentatives. Réessayez dans {s} secondes.", login_failed: "Home Assistant ne peut pas vous connecter pour le moment.",
       unreachable: "Home Assistant ou Immich n'a pas répondu. Le serveur tourne-t-il ? (./INSTALL.sh status)",
-      ha_token: "Le jeton Home Assistant de l'installateur a été refusé : lancez ./INSTALL.sh step homeassistant sur le serveur.",
+      ha_token: "Le jeton Home Assistant de l'installateur a été refusé. Sur le serveur, lancez : ./INSTALL.sh step homeassistant",
       error: "Un problème est survenu ({e}).",
       logged_as: "Connecté : {name}", login_ok: "Connecté. Ouverture du tableau de bord…",
       status: "État", family: "Famille", refresh: "Actualiser",
-      status_sub: "Vérifié à {time}", services: "Services", overview: "En bref",
-      svc_hub: "Page et API de la tablette", svc_homeassistant: "Home Assistant (alertes, mots, appli de la famille)",
+      status_sub: "Vérifié à {time}",
+      services_ok: { one: "Le service fonctionne", other: "Les {n} services fonctionnent" },
+      services_bad: { one: "{n} service ne répond pas", other: "{n} services ne répondent pas" },
+      svc_hub: "Page de la tablette", svc_homeassistant: "Home Assistant (alertes, mot, appli de la famille)",
       svc_photos: "Immich (photos de famille)", svc_slideshow: "Diaporama", svc_meet: "Appels vidéo (Jitsi)",
       svc_ok: "En marche", svc_down: "Ne répond pas", svc_code: "Réponse {code}",
-      tablet: "Tablette", tablet_seen: "Tablette en ligne (vue {ago})", tablet_never: "Tablette pas vue depuis le démarrage du tableau de bord (la tablette se signale chaque minute)",
+      tablet: "Tablette", tablet_seen: "La tablette est allumée (vue {ago})",
+      tablet_never: "La tablette ne s'est pas signalée depuis le dernier redémarrage du tableau de bord. Allumée, elle se signale chaque minute.",
       tablet_old: "Tablette vue pour la dernière fois {ago} : est-elle allumée et connectée ?",
-      ha_version: "Home Assistant {v}", ha_token_missing: "Le tableau de bord n'a pas de jeton Home Assistant. Sur le serveur, lancez : ./INSTALL.sh step homeassistant (cela redémarre aussi le tableau de bord).",
-      ha_token_refused: "Le jeton Home Assistant a été refusé : refaites l'étape Home Assistant de l'installation.",
-      people_line: "{n} membre(s) de la famille, {t} sur la tablette ({p} avec une photo)", phones_line: "{n} téléphone(s) reçoivent les alertes",
+      ha_version: "Home Assistant {v}",
+      ha_token_missing: "Le tableau de bord n'a pas de jeton Home Assistant. Sur le serveur, lancez : ./INSTALL.sh step homeassistant",
+      ha_token_refused: "Le jeton Home Assistant a été refusé. Sur le serveur, lancez : ./INSTALL.sh step homeassistant",
+      people_line: { one: "{n} membre de la famille, {t} sur l'écran d'appel de la tablette ({p} avec une photo)",
+        other: "{n} membres de la famille, {t} sur l'écran d'appel de la tablette ({p} avec une photo)" },
+      phones_line: { one: "{n} téléphone reçoit les alertes", other: "{n} téléphones reçoivent les alertes" },
       no_phones: "Aucun téléphone ne reçoit encore les alertes : la famille doit se connecter à l'appli Home Assistant.",
-      note: "Mot de la famille : « {n} »", no_note: "Pas encore de mot de la famille.", ringing: "La tablette sonne en ce moment.",
-      photos_line: "Immich {v} : {n} photo(s) dans l'album de la tablette", photos_off: "Les photos sont désactivées.",
-      photos_key_missing: "Le tableau de bord n'a pas de clé Immich. Sur le serveur, lancez : ./INSTALL.sh step photos (cela redémarre aussi le tableau de bord).", photos_key_refused: "La clé Immich a été refusée : refaites l'étape photos de l'installation.",
-      ago_s: "il y a {n} s", ago_m: "il y a {n} min", ago_h: "il y a {n} h", ago_d: "il y a {n} jours",
-      family_sub: "Les personnes que Nonna peut appeler. Une photo permet de les reconnaître facilement sur la tablette.",
+      note: "Mot de la famille : « {n} »", no_note: "Pas de mot de la famille sur la tablette.", ringing: "La tablette sonne en ce moment.",
+      photos_line: { one: "{n} photo dans l'album de la tablette", other: "{n} photos dans l'album de la tablette" },
+      photos_unreachable: "Immich n'a pas répondu : impossible de compter les photos pour l'instant.",
+      photos_off: "Les photos sont désactivées.",
+      photos_key_missing: "Le tableau de bord n'a pas de clé Immich. Sur le serveur, lancez : ./INSTALL.sh step photos",
+      photos_key_refused: "La clé Immich a été refusée. Sur le serveur, lancez : ./INSTALL.sh step photos",
+      ago_s: "il y a {n} s", ago_m: "il y a {n} min", ago_h: "il y a {n} h", ago_d: { one: "il y a {n} jour", other: "il y a {n} jours" },
+      family_sub: "Qui Nonna peut appeler depuis la tablette, et quels téléphones reçoivent les alertes.",
       add_person: "Ajouter un membre de la famille", add_intro_photos: "Crée son compte Home Assistant (alertes et appels sur son téléphone) et son compte Immich (photos), et lui donne l'album de la tablette.",
       add_intro_ha: "Crée son compte Home Assistant (alertes et appels sur son téléphone).",
       f_name: "Prénom (affiché sur la tablette)", f_username: "Nom d'utilisateur Home Assistant", f_email: "E-mail (connexion Immich)",
-      f_password: "Mot de passe initial (les deux applis)", f_password_help: "Suggéré : facile à taper sur un téléphone. Il pourra le changer dans chaque appli.",
+      f_password: "Mot de passe initial (les deux applis)", f_password_help: "Proposé : facile à taper sur un téléphone. Il pourra être changé dans chaque appli.",
       add_submit: "Créer les comptes", cancel: "Annuler", close: "Fermer", copy: "Copier", copied: "Copié",
       name_invalid: "Saisissez un prénom (40 caractères au plus, sans guillemets ni accolades).",
       username_invalid: "Minuscules, chiffres et . _ - @ uniquement.", username_taken: "Déjà utilisé dans Home Assistant.",
       email_invalid: "Adresse e-mail invalide.", email_taken: "Déjà utilisée dans Immich.",
       password_invalid: "Au moins 8 caractères, sans espace.", photos_down: "Immich n'a pas répondu : réessayez dans un instant.",
       ha_failed: "Home Assistant a refusé de créer le compte.",
-      added_title: "{name} est ajouté(e)", added_ha: "Compte et personne Home Assistant créés",
+      added_title: "{name} fait maintenant partie de la famille", added_ha: "Compte et personne Home Assistant créés",
       added_ha_noperson: "Compte Home Assistant créé (mais pas la personne : ajoutez-la dans Home Assistant > Paramètres > Personnes)",
       added_immich: "Compte Immich créé, avec l'album de la tablette", added_immich_failed: "Compte Immich NON créé ({d})",
       send_this: "Envoyez ceci à {name} (par message, ou lisez-le-lui) :",
       message: "Bonjour {name} ! Voici comment aider {senior} avec NonnaHub.\n1. Installez l'application « Home Assistant ». Serveur : {care}\n   Nom d'utilisateur : {username}   Mot de passe : {password}\n   Autorisez les notifications : c'est ainsi que vous recevez les alertes et appels de {senior}.\n{photos}Vous pouvez changer votre mot de passe dans chaque application (votre profil).",
       message_photos: "2. Installez l'application « Immich ». Serveur : {photos}\n   E-mail : {email}   Mot de passe : {password}\n   Ajoutez des photos à l'album « {album} » : elles s'affichent sur la tablette de {senior}.\n",
+      password_message: "Bonjour {name} ! Votre mot de passe NonnaHub a changé.\nAppli Home Assistant ({care}) : nom d'utilisateur {username}, mot de passe {password}\n{photos}Un téléphone déjà connecté le reste.",
+      password_message_photos: "Appli Immich ({photos}) : e-mail {email}, même mot de passe\n",
       nobody: "Personne pour l'instant : ajoutez le premier membre de la famille.",
-      preview_title: "Ce que montre la tablette",
-      preview_help: "Quand Nonna appuie sur Appel vidéo, la tablette demande qui appeler : toute la famille, ou l'une des personnes cochées « Appelable depuis la tablette » ci-dessous. Appeler une personne ne prévient que ses téléphones (ou tout le monde, si elle n'a pas encore de téléphone). Décocher quelqu'un retire seulement sa vignette : il reçoit toujours les appels à toute la famille et les alertes d'urgence.",
-      preview_none: "Personne n'est coché : le bouton Appel vidéo appelle directement toute la famille.",
+      preview_title: "L'écran d'appel de la tablette",
+      preview_help: "Quand Nonna appuie sur Appel vidéo, elle choisit une vignette. Appeler une personne ne prévient que ses téléphones ; tout le monde reçoit toujours les alertes d'urgence.",
+      preview_none: "Personne n'est appelable seul : le bouton Appel vidéo appelle directement toute la famille.",
       everyone: "Toute la famille",
-      owner: "Propriétaire", admin_badge: "Administrateur", no_account: "Sans compte : ne peut pas être appelé(e)",
-      phones: "Téléphones : {list}", no_phone: "Pas encore de téléphone : il faut se connecter à l'appli Home Assistant et autoriser les notifications. D'ici là, un appel à cette personne prévient tout le monde.",
-      on_tablet: "Appelable depuis la tablette", on_tablet_title: "Nonna peut appeler cette personne seule, depuis l'écran d'appel de la tablette", add_photo: "Ajouter une photo", change_photo: "Changer la photo", uploading: "Envoi…",
+      owner: "Propriétaire", admin_badge: "Administrateur", no_account: "Sans compte, cette personne ne peut pas être appelée depuis la tablette.",
+      no_phone: "Pas encore de téléphone : tant que la personne ne s'est pas connectée à l'appli Home Assistant, l'appeler prévient tout le monde.",
+      on_tablet: "Appelable depuis la tablette", on_tablet_title: "Nonna peut appeler cette personne seule, depuis l'écran d'appel de la tablette",
+      add_photo: "Ajouter une photo", change_photo: "Changer la photo", uploading: "Envoi…",
       photo_failed: "La photo n'a pas pu être enregistrée ({e}).", photo_type: "Utilisez une image JPEG ou PNG.",
-      loose_title: "Téléphones liés à personne", loose_help: "Ils reçoivent les alertes pour tous, mais pas les appels à une personne.",
-      immich_title: "Comptes photos (Immich)", immich_down: "Immich n'a pas répondu.",
-      in_album: "Peut ajouter des photos à l'album de la tablette", not_in_album: "Pas dans l'album de la tablette",
-      share_all: "Donner l'album de la tablette à tous", shared: "C'est fait : {n} compte(s) ajouté(s) à l'album.",
-      immich_none: "Pas encore de compte famille dans Immich.",
-      tablet_sub: "Ce que montre la tablette de Nonna, et comment associer une tablette.",
-      note_title: "Mot de la famille", note_help: "Affiché en haut de l'écran d'accueil de la tablette. La tablette cherche un nouveau mot chaque minute.",
-      note_label: "Mot (une ligne)", note_save: "Afficher sur la tablette", note_clear: "Retirer le mot",
+      loose_title: "Autres téléphones", loose_help: "Ils reçoivent toutes les alertes et les appels à toute la famille. Pour appeler l'un d'eux seul, connectez-y l'appli Home Assistant avec le compte de la personne.",
+      immich_title: "Comptes photos reliés à personne", immich_help: "Des comptes Immich dont le nom ne correspond à personne ci-dessus.", immich_down: "Immich n'a pas répondu.",
+      in_album: "Peut ajouter des photos à l'album de la tablette", not_in_album: "Pas encore dans l'album de la tablette",
+      share_all: "Donner l'album de la tablette à tous",
+      shared: { one: "C'est fait : {n} compte ajouté à l'album.", other: "C'est fait : {n} comptes ajoutés à l'album." },
+      tablet_sub: "Ce que montre la tablette de Nonna, et comment installer une tablette.",
+      note_title: "Mot de la famille", note_help: "Affiché en haut de l'écran d'accueil de la tablette, d'ici une minute.",
+      note_label: "Mot", note_save: "Afficher sur la tablette", note_clear: "Retirer le mot",
       note_saved: "Enregistré : la tablette l'affiche d'ici une minute.", note_cleared: "Retiré : la tablette ne l'affiche plus d'ici une minute.",
       note_count: "{n} / {max} caractères", note_long: "Le mot est trop long (255 caractères au plus).",
-      ring_title: "Faire sonner la tablette", ring_help: "La tablette sonne et affiche un grand bouton Répondre, pendant 3 minutes au plus. Quand Nonna répond, toute la famille est prévenue pour rejoindre l'appel vidéo ; sans réponse, tout le monde est averti.",
-      ring_on: "Sonner maintenant", ring_off: "Arrêter la sonnerie", ring_is_on: "La tablette sonne.", ring_is_off: "La tablette ne sonne pas.",
-      pair_title: "Associer une tablette", pair_help: "Une tablette fonctionne dès qu'elle a ouvert son lien de démarrage. Utilisez-le pour une nouvelle tablette, ou une tablette réinitialisée.",
+      ring_title: "Faire sonner la tablette", ring_help: "La tablette sonne avec un grand bouton Répondre, pendant 3 minutes au plus. Quand Nonna répond, toute la famille est prévenue pour rejoindre l'appel vidéo.",
+      ring_on: "Sonner maintenant", ring_off: "Arrêter la sonnerie", ring_is_on: "Sonne en ce moment", ring_is_off: "Ne sonne pas",
+      pair_title: "Installer une tablette", pair_help: "Pour une nouvelle tablette, ou une tablette réinitialisée.",
       pair_show: "Afficher le lien de démarrage et le QR code", pair_hide: "Masquer",
-      pair_steps: "Sur la tablette, scannez ce QR code avec l'appareil photo, ou saisissez le lien comme Start URL de Fully Kiosk. L'ouvrir une fois associe la tablette.",
+      pair_steps: "Sur la tablette, scannez ce QR code avec l'appareil photo, ou saisissez le lien comme page de démarrage de Fully Kiosk (Start URL). L'ouvrir une fois suffit.",
       pair_secret: "Ce lien permet à n'importe qui d'utiliser la page de la tablette (envoyer des alertes, voir le mot et les photos) : ne le mettez que sur la tablette de Nonna.",
       no_link: "Pas de lien de démarrage : le tableau de bord ne connaît pas l'adresse du hub ou la clé de la tablette. Sur le serveur, lancez : ./INSTALL.sh update",
       test_phone: "Envoyer un test", test_sent: "Envoyé : regardez le téléphone.", phone_unknown: "Home Assistant n'a pas pu joindre ce téléphone (l'appli est-elle toujours connectée ?).",
-      move_up: "Monter", move_down: "Descendre", remove: "Retirer", new_password: "Nouveau mot de passe",
+      move_up: "Monter", move_down: "Descendre", more: "Plus", remove: "Retirer", new_password: "Nouveau mot de passe",
       remove_title: "Retirer {name} ?", remove_help: "Son compte et sa personne Home Assistant sont supprimés, et ses téléphones ({n}) ne reçoivent plus les alertes. Nonna ne peut plus l'appeler.",
-      remove_immich: "Supprimer aussi son compte photos ({email}) et les photos qu'il ou elle a ajoutées. Immich attend quelques jours avant de le supprimer définitivement (Administration > Utilisateurs permet de le restaurer d'ici là).",
-      remove_confirm: "Retirer {name}", removed: "{name} est retiré(e).",
-      removed_immich_failed: "{name} est retiré(e) de Home Assistant, mais Immich n'a pas supprimé son compte photos : supprimez-le dans Immich (Administration > Utilisateurs).",
+      remove_immich: "Supprimer aussi son compte photos ({email}) et les photos ajoutées avec. Immich attend quelques jours avant de le supprimer définitivement (on peut le restaurer d'ici là dans Administration > Utilisateurs).",
+      remove_confirm: "Retirer {name}", removed: "{name} ne fait plus partie de la famille.",
+      removed_immich_failed: "{name} a été retiré de Home Assistant, mais Immich n'a pas supprimé son compte photos : supprimez-le dans Immich (Administration > Utilisateurs).",
       remove_admin: "Les administrateurs se gèrent dans Home Assistant (Paramètres > Personnes).",
       password_title: "Nouveau mot de passe pour {name}", password_help: "Remplace son mot de passe dans Home Assistant{immich}. Les téléphones déjà connectés le restent.",
       password_help_immich: " et dans Immich ({email})", password_set: "Utiliser ce mot de passe", password_done: "Nouveau mot de passe pour {name}",
@@ -178,6 +203,41 @@
     return String(s).replace(/\{(\w+)\}/g, (m, k) => (vals && k in vals ? vals[k] : m));
   }
 
+  // A counted text: {one, other} picked for n by the language's plural rules.
+  function plural(key, n, vals) {
+    const s = t[key];
+    let form = "other";
+    try { form = new Intl.PluralRules(info.lang || "en").select(n); } catch (e) { /* old browser */ }
+    const text = typeof s === "string" ? s : s[form] || s.other;
+    return fmt(text, Object.assign({ n }, vals));
+  }
+
+  // Small line icons (24×24 paths), drawn as SVG elements: no icon font, nothing inline for the CSP.
+  const ICONS = {
+    status: ["M3 12h4l3-8 4 16 3-8h4"],
+    family: ["M12 4.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z", "M6.8 20v-1.2a5.2 5.2 0 0 1 10.4 0V20",
+      "M5 7.3a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z", "M19 7.3a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z",
+      "M1.5 19.5v-.7a3.6 3.6 0 0 1 4.6-3.5", "M22.5 19.5v-.7a3.6 3.6 0 0 0-4.6-3.5"],
+    tablet: ["M7.5 2.5h9a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 19V5a2.5 2.5 0 0 1 2.5-2.5z", "M11 18h2"],
+    phone: ["M8 2.5h8a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5z", "M11 18.5h2"],
+    up: ["M12 19V5", "M6 11l6-6 6 6"],
+    down: ["M12 5v14", "M6 13l6 6 6-6"],
+  };
+
+  function icon(name) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("class", "icon-svg");
+    svg.setAttribute("aria-hidden", "true");
+    ICONS[name].forEach((d) => {
+      const path = document.createElementNS(NS, "path");
+      path.setAttribute("d", d);
+      svg.appendChild(path);
+    });
+    return svg;
+  }
+
   function el(tag, cls, text) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -189,7 +249,7 @@
     if (seconds < 60) return fmt(t.ago_s, { n: seconds });
     if (seconds < 3600) return fmt(t.ago_m, { n: Math.round(seconds / 60) });
     if (seconds < 86400) return fmt(t.ago_h, { n: Math.round(seconds / 3600) });
-    return fmt(t.ago_d, { n: Math.round(seconds / 86400) });
+    return plural("ago_d", Math.round(seconds / 86400));
   }
 
   async function api(method, path, body, raw) {
@@ -267,17 +327,17 @@
   }
 
   // ------------------------------------------------------------------ navigation
-  const SECTIONS = [["status", "◉"], ["family", "♥"], ["tablet", "▣"]];
+  const SECTIONS = [["status", "status"], ["family", "family"], ["tablet", "tablet"]];
 
   function renderNav() {
     const ol = $("sections");
     ol.replaceChildren();
-    SECTIONS.forEach(([name, icon]) => {
+    SECTIONS.forEach(([name, iconName]) => {
       const li = el("li");
       const b = el("button", "navitem");
       b.type = "button";
       if (name === page) b.setAttribute("aria-current", "page");
-      b.append(el("span", "icon", icon), el("span", "name", t[name]));
+      b.append(icon(iconName), el("span", "name", t[name]));
       b.onclick = () => go(name);
       li.append(b);
       ol.append(li);
@@ -323,7 +383,10 @@
   }
 
   function renderStatus(s) {
-    $("status-sub").textContent = fmt(t.status_sub, { time: new Date().toLocaleTimeString() });
+    $("status-sub").textContent = fmt(t.status_sub, {
+      time: new Date().toLocaleTimeString(info.lang || "en", { hour: "2-digit", minute: "2-digit" })
+    });
+    // The services: one line while they all answer, opened (each one shown) when one doesn't.
     const ul = $("services");
     ul.replaceChildren();
     s.services.forEach((svc) => {
@@ -331,11 +394,16 @@
       li.append(el("span", "dot", svc.ok ? "✔" : "✕"));
       const body = el("div");
       body.append(el("strong", "", t["svc_" + svc.name] || svc.name),
-        el("small", "", svc.ok ? t.svc_ok + " · " + svc.ms + " ms"
+        el("small", "", svc.ok ? t.svc_ok
           : svc.code ? fmt(t.svc_code, { code: svc.code }) : t.svc_down));
       li.append(body);
       ul.append(li);
     });
+    const down = s.services.filter((svc) => !svc.ok).length;
+    const sum = $("services-sum");
+    sum.replaceChildren(el("span", "dot " + (down ? "bad" : "ok"), down ? "✕" : "✔"),
+      document.createTextNode(" " + (down ? plural("services_bad", down) : plural("services_ok", s.services.length))));
+    if (down) $("services-box").open = true;
 
     const facts = $("facts");
     facts.replaceChildren();
@@ -350,9 +418,9 @@
     else {
       if (h.version) facts.append(fact("ok", fmt(t.ha_version, { v: h.version })));
       if (h.people !== undefined) {
+        facts.append(h.phones ? fact("ok", plural("phones_line", h.phones)) : fact("bad", t.no_phones));
         facts.append(fact(h.on_tablet ? "ok" : "warn",
-          fmt(t.people_line, { n: h.people, t: h.on_tablet, p: h.with_photo })));
-        facts.append(h.phones ? fact("ok", fmt(t.phones_line, { n: h.phones })) : fact("bad", t.no_phones));
+          plural("people_line", h.people, { t: h.on_tablet, p: h.with_photo })));
       }
       if (h.ringing === "on") facts.append(fact("warn", t.ringing));
       const note = (h.note || "").trim();
@@ -364,8 +432,8 @@
     if (!p.enabled) facts.append(fact("warn", t.photos_off));
     else if (p.key === "missing") facts.append(fact("bad", t.photos_key_missing));
     else if (p.key === "refused") facts.append(fact("bad", t.photos_key_refused));
-    else facts.append(fact(p.album_photos ? "ok" : "warn",
-      fmt(t.photos_line, { v: p.version || "?", n: p.album_photos === undefined ? "?" : p.album_photos })));
+    else if (p.album_photos === undefined || p.album_photos === null) facts.append(fact("bad", t.photos_unreachable));
+    else facts.append(fact(p.album_photos ? "ok" : "warn", plural("photos_line", p.album_photos)));
   }
 
   // ------------------------------------------------------------------ family
@@ -386,6 +454,20 @@
     return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
   }
 
+  // A face: the person's photo, or their initials (the same component as the tablet's).
+  function face(p, cls) {
+    const f = el("span", "face " + cls);
+    if (p.photo) {
+      const img = el("img");
+      img.alt = "";
+      img.src = "api/family/" + encodeURIComponent(p.id) + "/photo?v=" + p.photo;
+      f.append(img);
+    } else {
+      f.textContent = initials(p.name);
+    }
+    return f;
+  }
+
   // A miniature of the tablet's "Who do you want to call?" screen, from the ticked people.
   function renderPreview() {
     const box = $("preview");
@@ -396,60 +478,47 @@
       return;
     }
     const row = el("div", "mini-tablet");
-    const tile = (name, face) => {
+    const tile = (name, f) => {
       const d = el("div", "mini-tile");
-      d.append(face, el("span", "", name));
+      d.append(f, el("span", "", name));
       return d;
     };
-    const fam = el("div", "mini-face everyone", "👪");
+    const fam = el("span", "face everyone");
+    fam.append(icon("family"));
     row.append(tile(t.everyone, fam));
-    shown.forEach((p) => {
-      const face = el("div", "mini-face");
-      if (p.photo) {
-        const img = el("img");
-        img.alt = "";
-        img.src = "api/family/" + encodeURIComponent(p.id) + "/photo?v=" + p.photo;
-        face.append(img);
-      } else {
-        face.textContent = initials(p.name);
-      }
-      row.append(tile(p.name, face));
-    });
+    shown.forEach((p) => row.append(tile(p.name, face(p, ""))));
     box.append(row);
   }
 
+  // One card per person: who they are, their phones and photo account, then what can be done:
+  // photo, on the tablet or not, the order on the tablet (only for people on it), and behind
+  // "More" the rarer, riskier actions (new password, remove).
   function renderFamily() {
-    renderPreview();
     const ul = $("people");
     ul.replaceChildren();
     const people = familyData.people || [];
     if (!people.length) ul.append(el("li", "muted", t.nobody));
     people.forEach((p, i) => {
       const li = el("li", "person" + (p.on_tablet ? "" : " off"));
-      const pic = el("div", "avatar");
-      if (p.photo) {
-        const img = el("img");
-        img.alt = "";
-        img.src = "api/family/" + encodeURIComponent(p.id) + "/photo?v=" + p.photo;
-        pic.append(img);
-      } else {
-        pic.textContent = initials(p.name);
-      }
       const main = el("div", "pmain");
       const title = el("div", "ptitle");
       title.append(el("strong", "", p.name));
       if (p.owner) title.append(el("span", "badge", t.owner));
       else if (p.admin) title.append(el("span", "badge", t.admin_badge));
       main.append(title);
-      if (p.username) main.append(el("small", "muted", p.username));
+      if (p.username) main.append(el("div", "pmeta", p.username));
       if (!p.account) main.append(el("p", "warnline", t.no_account));
       else if (p.phones.length) main.append(phoneList(p.phones));
       else main.append(el("p", "warnline", t.no_phone));
+      if (p.immich) main.append(el("p", p.immich.in_album === false ? "warnline" : "okline",
+        p.immich.in_album === false ? t.not_in_album : t.in_album));
 
       const actions = el("div", "pactions");
-      const photoBtn = el("button", "ghost small", p.photo ? t.change_photo : t.add_photo);
-      photoBtn.type = "button";
-      photoBtn.onclick = () => { photoTarget = { id: p.id, button: photoBtn }; $("photo-input").value = ""; $("photo-input").click(); };
+      const photoBtn = smallButton(p.photo ? t.change_photo : t.add_photo, () => {
+        photoTarget = { id: p.id, button: photoBtn };
+        $("photo-input").value = "";
+        $("photo-input").click();
+      });
       actions.append(photoBtn);
       if (p.account) {
         const lab = el("label", "switch");
@@ -462,8 +531,7 @@
             const r = await api("POST", "family/" + encodeURIComponent(p.id) + "/tablet", { show: cb.checked });
             if (!r.ok) throw new Error(errorText(r.data, r.status));
             p.on_tablet = cb.checked;
-            li.classList.toggle("off", !cb.checked);
-            renderPreview();
+            renderFamily();
           } catch (e) {
             cb.checked = !cb.checked;
             if (e.message !== "login") $("family-error").textContent = e.message;
@@ -474,21 +542,31 @@
         lab.title = t.on_tablet_title;
         lab.append(cb, el("span", "", t.on_tablet));
         actions.append(lab);
+        if (p.on_tablet) actions.append(orderButtons(people, i));
       }
-      actions.append(orderButtons(people, i));
+      li.append(face(p, "avatar"), main, actions);
+
       const box = el("div", "actbox");
       box.hidden = true;
-      if (!p.admin) {
-        const more = el("div", "more");
-        if (p.account) more.append(smallButton(t.new_password, () => openPassword(p, box)));
+      if (p.account && !p.admin) {
+        const row = el("div", "more-row");
+        row.hidden = true;
         const rm = smallButton(t.remove, () => openRemove(p, box));
-        rm.className = "danger small";
-        more.append(rm);
+        rm.className = "btn danger small";
+        row.append(smallButton(t.new_password, () => openPassword(p, box)), rm);
+        const more = smallButton(t.more + " ▾", () => {
+          row.hidden = !row.hidden;
+          more.setAttribute("aria-expanded", String(!row.hidden));
+          if (row.hidden) box.hidden = true;
+        });
+        more.setAttribute("aria-expanded", "false");
         actions.append(more);
+        li.append(row);
       }
-      li.append(pic, main, actions, box);
+      li.append(box);
       ul.append(li);
     });
+    renderPreview();
 
     const loose = $("loose");
     loose.replaceChildren();
@@ -497,41 +575,49 @@
       loose.append(phoneList(familyData.loose_phones));
     }
 
+    // Immich: the album status is in each person's card; listed here only the photo accounts
+    // that match nobody, and one button for whoever is not in the album yet.
     const im = $("immich");
     im.replaceChildren();
     const ph = familyData.photos || {};
-    if (ph.enabled) {
-      im.append(el("h2", "", t.immich_title));
-      if (!ph.reachable) {
-        im.append(el("p", "warnline", t.immich_down));
-      } else if (!(ph.users || []).length) {
-        im.append(el("p", "muted", t.immich_none));
-      } else {
-        const l = el("ul", "plain");
-        ph.users.forEach((u) => {
-          const li = el("li");
-          li.append(el("strong", "", u.name + " "), el("small", "muted", u.email + " · "),
-            el("small", u.in_album ? "okline" : "warnline", u.in_album ? t.in_album : t.not_in_album));
-          l.append(li);
-        });
-        im.append(l);
-        if (ph.users.some((u) => !u.in_album)) {
-          const b = el("button", "small", t.share_all);
-          b.type = "button";
-          b.onclick = async () => {
-            b.disabled = true;
-            const r = await api("POST", "family/share-album", {}).catch(() => null);
-            if (r && r.ok) loadFamily();
-            else { b.disabled = false; $("family-error").textContent = r ? errorText(r.data, r.status) : ""; }
-          };
-          im.append(b);
-        }
-      }
+    if (!ph.enabled) return;
+    if (!ph.reachable) {
+      im.append(el("p", "warnline", t.immich_down));
+      return;
+    }
+    const linked = new Set(people.filter((p) => p.immich).map((p) => p.immich.email));
+    const users = ph.users || [];
+    const others = users.filter((u) => !linked.has(u.email));
+    if (others.length) {
+      im.append(el("h2", "", t.immich_title), el("p", "muted", t.immich_help));
+      const l = el("ul", "plain");
+      others.forEach((u) => {
+        const li = el("li");
+        li.append(el("strong", "", u.name + " "), el("small", "muted", u.email + " · "),
+          el("small", u.in_album ? "okline" : "warnline", u.in_album ? t.in_album : t.not_in_album));
+        l.append(li);
+      });
+      im.append(l);
+    }
+    if (users.some((u) => !u.in_album)) {
+      const b = el("button", "btn small", t.share_all);
+      b.type = "button";
+      b.onclick = async () => {
+        b.disabled = true;
+        const r = await api("POST", "family/share-album", {}).catch(() => null);
+        if (r && r.ok) {
+          await loadFamily();
+          $("family-notice").textContent = plural("shared", r.data.shared || 0);
+        } else { b.disabled = false; $("family-error").textContent = r ? errorText(r.data, r.status) : ""; }
+      };
+      const p = el("div", "buttons");
+      p.append(b);
+      im.append(p);
     }
   }
 
   function smallButton(text, onclick) {
-    const b = el("button", "ghost small", text);
+    const b = el("button", "btn ghost small", text);
     b.type = "button";
     b.onclick = onclick;
     return b;
@@ -557,33 +643,44 @@
           b.disabled = false;
         }
       });
-      li.append(el("span", "", "📱 " + ph.name), b, note);
+      li.append(icon("phone"), el("span", "", ph.name), b, note);
       ul.append(li);
     });
     return ul;
   }
 
-  // Up / down: the order of the tiles on the tablet's call screen (and of this list).
+  // Up / down: the order of the tiles on the tablet's call screen. Only people on the tablet
+  // have arrows, and a move skips the others (they have no tile), so every press shows.
   function orderButtons(people, i) {
     const box = el("div", "order");
-    const move = async (delta) => {
-      const ids = people.map((x) => x.id);
-      [ids[i], ids[i + delta]] = [ids[i + delta], ids[i]];
+    const neighbour = (delta) => {
+      for (let j = i + delta; j >= 0 && j < people.length; j += delta) {
+        if (people[j].on_tablet) return j;
+      }
+      return -1;
+    };
+    const move = async (j) => {
+      const list = people.slice();
+      [list[i], list[j]] = [list[j], list[i]];
       try {
-        const r = await api("POST", "family/order", { order: ids });
+        const r = await api("POST", "family/order", { order: list.map((x) => x.id) });
         if (!r.ok) throw new Error(errorText(r.data, r.status));
-        [people[i], people[i + delta]] = [people[i + delta], people[i]];
+        [people[i], people[j]] = [people[j], people[i]];
         renderFamily();
       } catch (e) {
         if (e.message !== "login") $("family-error").textContent = e.message;
       }
     };
-    const up = smallButton("↑", () => move(-1));
-    const down = smallButton("↓", () => move(1));
+    const prev = neighbour(-1);
+    const next = neighbour(1);
+    const up = smallButton("", () => move(prev));
+    const down = smallButton("", () => move(next));
+    up.append(icon("up"));
+    down.append(icon("down"));
     up.title = up.ariaLabel = t.move_up;
     down.title = down.ariaLabel = t.move_down;
-    up.disabled = i === 0;
-    down.disabled = i === people.length - 1;
+    up.disabled = prev < 0;
+    down.disabled = next < 0;
     box.append(up, down);
     return box;
   }
@@ -601,7 +698,7 @@
       box.append(lab);
     }
     const err = el("p", "form-error");
-    const go = el("button", "danger", fmt(t.remove_confirm, { name: p.name }));
+    const go = el("button", "btn solid-danger", fmt(t.remove_confirm, { name: p.name }));
     go.type = "button";
     go.onclick = async () => {
       go.disabled = true;
@@ -621,6 +718,7 @@
     buttons.append(go, smallButton(t.cancel, () => { box.hidden = true; }));
     box.append(err, buttons);
     box.hidden = false;
+    box.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
   async function openPassword(p, box) {
@@ -631,13 +729,14 @@
     input.spellcheck = false;
     const extra = p.immich ? fmt(t.password_help_immich, { email: p.immich.email }) : "";
     const err = el("p", "form-error");
-    const go = el("button", "", t.password_set);
+    const go = el("button", "btn", t.password_set);
     go.type = "button";
     const buttons = el("div", "buttons");
     buttons.append(go, smallButton(t.cancel, () => { box.hidden = true; }));
     box.replaceChildren(el("h3", "", fmt(t.password_title, { name: p.name })),
       el("p", "muted", fmt(t.password_help, { immich: extra })), input, err, buttons);
     box.hidden = false;
+    box.scrollIntoView({ block: "nearest", behavior: "smooth" });
     const r = await api("POST", "family/suggest", { name: "" }).catch(() => null);
     if (r && r.ok && !input.value) input.value = r.data.password;
     input.focus();
@@ -649,7 +748,7 @@
         if (!res.ok) throw new Error(errorText(res.data, res.status));
         const d = res.data;
         const msg = el("div", "message");
-        const text = el("span", "", messageFor(d));
+        const text = el("span", "", messageFor(d, true));
         const copy = smallButton(t.copy, () => copyText(text, copy));
         msg.append(copy, text);
         const done = el("div", "buttons");
@@ -666,14 +765,15 @@
     };
   }
 
-  // The message to send a family member (new account or new password).
-  function messageFor(d) {
+  // The message to send a family member: the whole welcome for a new account, a short one for
+  // a new password.
+  function messageFor(d, passwordOnly) {
     const vals = {
       name: d.name.split(/\s+/)[0], senior: d.senior, care: d.care || "", username: d.username,
       password: d.password, email: d.email || "", photos: d.photos || "", album: d.album || ""
     };
-    vals.photos = d.immich ? fmt(t.message_photos, vals) : "";
-    return fmt(t.message, vals);
+    vals.photos = d.immich ? fmt(passwordOnly ? t.password_message_photos : t.message_photos, vals) : "";
+    return fmt(passwordOnly ? t.password_message : t.message, vals);
   }
 
   async function copyText(node, button) {
@@ -867,11 +967,13 @@
     $("note-input").maxLength = d.note_max || 255;
     noteCount();
     $("ring-box").hidden = !info.meet;
+    // One button: Ring now, or Stop ringing while it rings.
     const ringing = d.ringing === "on";
-    $("ring-state").className = ringing ? "warnline" : "muted";
+    $("ring-state").className = "badge " + (ringing ? "warn" : "");
     $("ring-state").textContent = ringing ? t.ring_is_on : t.ring_is_off;
-    $("ring-on").disabled = ringing;
-    $("ring-off").disabled = !ringing;
+    $("ring-on").hidden = ringing;
+    $("ring-off").hidden = !ringing;
+    $("ring-on").disabled = $("ring-off").disabled = false;
     $("pair-show").disabled = !d.link;
     if (!d.link) $("tablet-error").textContent = t.no_link;
   }

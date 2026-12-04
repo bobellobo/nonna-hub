@@ -77,9 +77,9 @@ def sample_people():
     return [
         person("marie", "Marie Rossi", "marie", admin=True, owner=True, phones=["Pixel 8"]),
         person("luca", "Luca Rossi", "luca", phones=["iPhone de Luca", "Old Galaxy S9"],
-               immich={"email": "luca@example.com"}),
-        person("sophie", "Sophie Martin", "sophie", immich={"email": "sophie@example.com"}),
-        person("paul", "Paul", "paul", photo=False, phones=["Moto G"], immich={"email": "paul@example.com"}),
+               immich={"email": "luca@example.com", "in_album": True}),
+        person("sophie", "Sophie Martin", "sophie", immich={"email": "sophie@example.com", "in_album": True}),
+        person("paul", "Paul", "paul", photo=False, phones=["Moto G"], immich={"email": "paul@example.com", "in_album": False}),
         person("jean", "Jean Bernard", "jean", photo=False, on_tablet=False, phones=["Jean's tablet"]),
         person("guest", "Visitor", "", photo=False, account=False),
     ]
@@ -107,6 +107,7 @@ TABLET = {
     "noservices": {"meet": False, "photos": False},
     "callfail": {"jitsi": "missing"},
     "callslow": {"jitsi": "slow"},
+    "callalone": {"jitsi": "alone"},
 }
 
 # Dashboard scenarios.
@@ -128,7 +129,7 @@ SCENARIO_HELP = {
     "tablet": {
         "default": "Family note, four people to call (three with a photo), 42 photos",
         "nonote": "No family note (fresh tablet, nothing cached)",
-        "stalenote": "Note removed in the dashboard, old note still cached on the tablet",
+        "stalenote": "Note removed in the dashboard, an old note cached on the tablet (replaced by the default text once the hub answers)",
         "longnote": "A note near the 255-character limit",
         "nocontacts": "Nobody ticked: Video call calls everyone at once",
         "nofaces": "People to call, none with a photo",
@@ -142,6 +143,7 @@ SCENARIO_HELP = {
         "noservices": "Neither video calls nor photos set up",
         "callfail": "Jitsi can't be reached (its script fails to load)",
         "callslow": "The call never connects",
+        "callalone": "The call connects but nobody joins (the no-answer line after a minute)",
     },
     "admin": {
         "default": "Logged in, sample family, everything up",
@@ -162,8 +164,8 @@ ACTIONS = {
         "picker": "Press Video call (the call picker, or the call itself with nobody ticked)",
         "call": "Video call to the first person (placeholder frame)",
         "call-everyone": "Video call to everyone",
-        "messages": "Press Messages",
-        "photos": "Press Photos (the slideshow placeholder, or No photos yet)",
+        "note": "Press Read more on the family note (with s=longnote)",
+        "photos": "Press Photos (the slideshow in its frame with Home, or No photos yet)",
         "emergency": "Press Emergency (the confirmation)",
         "emergency-send": "Press Emergency, then Yes (sent, or failed with s=alertfail / offline / unpaired)",
     },
@@ -326,7 +328,8 @@ def admin_family(sc, lang, senior):
             users = [] if sc["people"] == "owner" else [
                 {"id": "im-luca", "name": "Luca Rossi", "email": "luca@example.com", "in_album": True},
                 {"id": "im-sophie", "name": "Sophie Martin", "email": "sophie@example.com", "in_album": True},
-                {"id": "im-paul", "name": "Paul", "email": "paul@example.com", "in_album": False}]
+                {"id": "im-paul", "name": "Paul", "email": "paul@example.com", "in_album": False},
+                {"id": "im-giulia", "name": "Giulia", "email": "giulia@example.com", "in_album": True}]
             out["photos"] = {"enabled": True, "reachable": True, "album": album_name(lang, senior),
                              "album_ok": True, "users": users}
     return out
@@ -599,6 +602,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json(404, {"error": "not found"})
                 js = (PREVIEW / "external_api.js").read_text(encoding="utf-8")
                 js = js.replace("__JOIN_MS__", "-1" if sc["jitsi"] == "slow" else "1500")
+                js = js.replace("__PEER_MS__", "-1" if sc["jitsi"] == "alone" else "3000")
                 return self.send(200, js.encode(), "text/javascript; charset=utf-8")
             if path.startswith("/api/"):
                 return tablet_api(self, method, path, sc, lang)

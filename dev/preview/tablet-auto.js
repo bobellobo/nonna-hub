@@ -34,7 +34,7 @@
     picker: async () => { $("tile-call").click(); },
     call: () => call(1),
     "call-everyone": () => call(0),
-    messages: async () => { $("tile-messages").click(); },
+    note: async () => { await until(() => !$("note-more").hidden); $("note-more").click(); },
     photos: async () => { $("tile-photos").click(); },
     emergency: async () => { $("tile-emergency").click(); },
     "emergency-send": async () => {

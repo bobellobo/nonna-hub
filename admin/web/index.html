@@ -7,12 +7,14 @@
   <meta name="robots" content="noindex">
   <title>NonnaHub admin</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <!-- The shared design system, served by the hub (this page always runs under it, at /admin/). -->
+  <link rel="stylesheet" href="/nonna.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <!-- Login: a Home Assistant admin account -->
   <div class="login-wrap" id="login" hidden>
-    <form class="panel login" id="login-form" novalidate>
+    <form class="panel card login" id="login-form" novalidate>
       <div class="brand light">
         <span class="logo" aria-hidden="true">N</span>
         <div><strong>NonnaHub</strong><small data-t="admin"></small></div>
@@ -28,7 +30,7 @@
       </div>
       <p class="form-error" id="lg-error" role="alert"></p>
       <p class="login-ok" id="lg-ok" role="status" hidden></p>
-      <button type="submit" id="lg-submit" data-t="login"></button>
+      <button type="submit" class="btn" id="lg-submit" data-t="login"></button>
     </form>
   </div>
 
@@ -41,28 +43,29 @@
       <nav aria-label="Sections"><ol id="sections"></ol></nav>
       <div class="nav-foot">
         <p class="who" id="who"></p>
-        <button type="button" id="logout" class="ghost" data-t="logout"></button>
+        <button type="button" id="logout" class="btn ghost" data-t="logout"></button>
       </div>
     </aside>
 
     <main class="main">
-      <!-- Status -->
-      <section class="panel" id="page-status" hidden>
+      <!-- Status: what matters first, the services in one line while they are all fine -->
+      <section class="panel card" id="page-status" hidden>
         <header class="panel-head">
           <div><h1 data-t="status"></h1><p class="sub" id="status-sub"></p></div>
-          <button type="button" class="ghost small" id="status-refresh" data-t="refresh"></button>
+          <button type="button" class="btn ghost small" id="status-refresh" data-t="refresh"></button>
         </header>
-        <h2 data-t="services"></h2>
-        <ul class="tiles" id="services"></ul>
-        <h2 data-t="overview"></h2>
         <ul class="facts" id="facts"></ul>
+        <details class="services" id="services-box">
+          <summary id="services-sum"></summary>
+          <ul class="tiles" id="services"></ul>
+        </details>
       </section>
 
       <!-- Family -->
-      <section class="panel" id="page-family" hidden>
+      <section class="panel card" id="page-family" hidden>
         <header class="panel-head">
           <div><h1 data-t="family"></h1><p class="sub" data-t="family_sub"></p></div>
-          <button type="button" id="add-open" data-t="add_person"></button>
+          <button type="button" class="btn" id="add-open" data-t="add_person"></button>
         </header>
         <p class="form-error" id="family-error" role="alert"></p>
         <p class="okline" id="family-notice" role="status"></p>
@@ -93,8 +96,8 @@
           </div>
           <p class="form-error" id="add-error" role="alert"></p>
           <div class="buttons">
-            <button type="submit" id="add-submit" data-t="add_submit"></button>
-            <button type="button" class="ghost" id="add-cancel" data-t="cancel"></button>
+            <button type="submit" class="btn" id="add-submit" data-t="add_submit"></button>
+            <button type="button" class="btn ghost" id="add-cancel" data-t="cancel"></button>
           </div>
         </form>
 
@@ -102,22 +105,22 @@
           <h2 id="add-result-title"></h2>
           <ul class="checks" id="add-result-checks"></ul>
           <p id="add-result-send"></p>
-          <div class="message"><button type="button" class="ghost small" id="copy-message" data-t="copy"></button><span id="add-message"></span></div>
-          <div class="buttons"><button type="button" class="ghost" id="add-result-close" data-t="close"></button></div>
+          <div class="message"><button type="button" class="btn ghost small" id="copy-message" data-t="copy"></button><span id="add-message"></span></div>
+          <div class="buttons"><button type="button" class="btn ghost" id="add-result-close" data-t="close"></button></div>
         </div>
 
-        <section class="preview" id="preview"></section>
         <ul class="people" id="people"></ul>
+        <section class="preview" id="preview"></section>
         <div id="loose"></div>
         <div id="immich"></div>
         <input type="file" id="photo-input" accept="image/*" hidden>
       </section>
 
       <!-- Tablet -->
-      <section class="panel" id="page-tablet" hidden>
+      <section class="panel card" id="page-tablet" hidden>
         <header class="panel-head">
           <div><h1 data-t="tablet"></h1><p class="sub" id="tablet-sub"></p></div>
-          <button type="button" class="ghost small" id="tablet-refresh" data-t="refresh"></button>
+          <button type="button" class="btn ghost small" id="tablet-refresh" data-t="refresh"></button>
         </header>
         <p class="form-error" id="tablet-error" role="alert"></p>
 
@@ -128,8 +131,8 @@
           <div class="control"><input type="text" id="note-input" maxlength="255"></div>
           <p class="help" id="note-count"></p>
           <div class="buttons">
-            <button type="submit" id="note-save" data-t="note_save"></button>
-            <button type="button" class="ghost" id="note-clear" data-t="note_clear"></button>
+            <button type="submit" class="btn" id="note-save" data-t="note_save"></button>
+            <button type="button" class="btn ghost" id="note-clear" data-t="note_clear"></button>
           </div>
           <p class="okline" id="note-ok" role="status"></p>
         </form>
@@ -137,23 +140,23 @@
         <div id="ring-box">
           <h2 data-t="ring_title"></h2>
           <p class="muted" data-t="ring_help"></p>
-          <p id="ring-state"></p>
-          <div class="buttons">
-            <button type="button" id="ring-on" data-t="ring_on"></button>
-            <button type="button" class="danger" id="ring-off" data-t="ring_off"></button>
+          <div class="ring-row">
+            <span class="badge" id="ring-state"></span>
+            <button type="button" class="btn" id="ring-on" data-t="ring_on"></button>
+            <button type="button" class="btn danger" id="ring-off" data-t="ring_off"></button>
           </div>
         </div>
 
         <h2 data-t="pair_title"></h2>
         <p class="muted" data-t="pair_help"></p>
-        <div class="buttons"><button type="button" class="ghost" id="pair-show" data-t="pair_show"></button></div>
+        <div class="buttons"><button type="button" class="btn ghost" id="pair-show" data-t="pair_show"></button></div>
         <div id="pair-box" class="pairbox" hidden>
           <img id="pair-qr" alt="" width="260" height="260">
           <div>
             <p data-t="pair_steps"></p>
-            <div class="message"><button type="button" class="ghost small" id="pair-copy" data-t="copy"></button><span id="pair-link"></span></div>
+            <div class="message"><button type="button" class="btn ghost small" id="pair-copy" data-t="copy"></button><span id="pair-link"></span></div>
             <p class="warnline" data-t="pair_secret"></p>
-            <div class="buttons"><button type="button" class="ghost small" id="pair-hide" data-t="pair_hide"></button></div>
+            <div class="buttons"><button type="button" class="btn ghost small" id="pair-hide" data-t="pair_hide"></button></div>
           </div>
         </div>
       </section>

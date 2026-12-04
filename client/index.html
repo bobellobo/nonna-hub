@@ -1,14 +1,30 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#f6f3ee" />
   <title>NonnaHub</title>
+  <link rel="stylesheet" href="nonna.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header>
+  <!-- Icons (drawn here: no icon font, nothing from a CDN). Used as <svg><use href="#i-…"/></svg>. -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2.5"/><path d="M16 10.5l6-4v11l-6-4z"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 15.5l-5-5L6.5 20"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.8 1.8H4.2z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/><path d="M12 2.5v2"/></symbol>
+    <symbol id="i-family" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3"/><circle cx="5" cy="9.5" r="2.2"/><circle cx="19" cy="9.5" r="2.2"/><path d="M6.8 20v-1.2a5.2 5.2 0 0 1 10.4 0V20"/><path d="M1.5 19.5v-.7a3.6 3.6 0 0 1 4.6-3.5"/><path d="M22.5 19.5v-.7a3.6 3.6 0 0 0-4.6-3.5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 4.5L7.5 12l7.5 7.5"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 3.5h3.5l2 5-2.4 1.6a11.5 11.5 0 0 0 5.8 5.8l1.6-2.4 5 2V19a2 2 0 0 1-2.2 2A17 17 0 0 1 3 5.7 2 2 0 0 1 5 3.5z"/></symbol>
+    <symbol id="i-hangup" viewBox="0 0 24 24"><path d="M2.5 14.5c5.3-4.7 13.7-4.7 19 0l-2.3 2.8-3.6-1.6v-2.6a12 12 0 0 0-7.2 0v2.6l-3.6 1.6z"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5l9.5 17h-19z"/><path d="M12 10v4.5"/><path d="M12 17.5v.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7"/></symbol>
+    <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M11 18h2"/></symbol>
+  </svg>
+
+  <header class="top card">
     <h1 class="greeting" id="greeting"></h1>
     <div class="clock">
       <div id="clock">--:--</div>
@@ -16,57 +32,94 @@
     </div>
   </header>
 
-  <section class="message-banner" aria-live="polite">
-    <strong data-i18n="noteTitle"></strong>
-    <span id="latest-message"></span>
-    <small class="status" id="status" hidden></small>
+  <!-- No connection: the emergency button may not get through. -->
+  <p class="offline" id="offline" role="alert" hidden>
+    <svg class="icon-svg"><use href="#i-warn"/></svg>
+    <span data-i18n="offline"></span>
+  </p>
+
+  <section class="note" aria-live="polite">
+    <div class="note-head">
+      <h2 class="note-title" data-i18n="noteTitle"></h2>
+      <button class="btn quiet note-more" id="note-more" type="button" data-i18n="noteMore" hidden></button>
+    </div>
+    <p class="note-text" id="latest-message"></p>
   </section>
 
-  <main class="grid">
+  <main class="grid" id="grid">
     <button class="tile btn-call" id="tile-call" type="button">
-      <span data-i18n="callTitle"></span>
+      <svg class="icon-svg tile-icon"><use href="#i-video"/></svg>
+      <span class="tile-title" data-i18n="callTitle"></span>
       <span class="sub" data-i18n="callSub"></span>
     </button>
 
     <button class="tile btn-photos" id="tile-photos" type="button">
-      <span data-i18n="photosTitle"></span>
+      <svg class="icon-svg tile-icon"><use href="#i-photo"/></svg>
+      <span class="tile-title" data-i18n="photosTitle"></span>
       <span class="sub" data-i18n="photosSub"></span>
     </button>
 
-    <button class="tile btn-messages" id="tile-messages" type="button">
-      <span data-i18n="messagesTitle"></span>
-      <span class="sub" data-i18n="messagesSub"></span>
-    </button>
-
     <button class="tile btn-emergency" id="tile-emergency" type="button">
-      <span data-i18n="emergencyTitle"></span>
-      <span class="sub" data-i18n="emergencySub"></span>
+      <svg class="icon-svg tile-icon"><use href="#i-bell"/></svg>
+      <span class="tile-text">
+        <span class="tile-title" data-i18n="emergencyTitle"></span>
+        <span class="sub" data-i18n="emergencySub"></span>
+      </span>
     </button>
   </main>
 
-  <!-- Who to call: a tile per family member (photo + name) and "Everyone". -->
+  <!-- Who to call: a tile per family member (photo + name) and "Everyone". Back stays at the top. -->
   <div class="pick-screen" id="pick-screen" hidden role="dialog" aria-labelledby="pick-title">
-    <h2 id="pick-title" data-i18n="pickTitle"></h2>
+    <div class="pick-head">
+      <button class="btn quiet big pick-back" id="pick-back" type="button">
+        <svg class="icon-svg"><use href="#i-back"/></svg><span data-i18n="back"></span>
+      </button>
+      <h2 id="pick-title" data-i18n="pickTitle"></h2>
+    </div>
     <div class="pick-grid" id="pick-grid"></div>
-    <button class="pick-back" id="pick-back" type="button" data-i18n="back"></button>
   </div>
 
   <div class="ring-screen" id="ring-screen" hidden role="alertdialog" aria-labelledby="ring-title">
+    <svg class="icon-svg ring-icon"><use href="#i-phone"/></svg>
     <h2 id="ring-title" data-i18n="ringTitle"></h2>
-    <button class="ring-answer" id="ring-answer" type="button" data-i18n="ringAnswer"></button>
-    <button class="ring-dismiss" id="ring-dismiss" type="button" data-i18n="ringDismiss"></button>
+    <button class="ring-answer" id="ring-answer" type="button">
+      <svg class="icon-svg"><use href="#i-video"/></svg><span data-i18n="ringAnswer"></span>
+    </button>
+    <button class="btn quiet big ring-dismiss" id="ring-dismiss" type="button" data-i18n="ringDismiss"></button>
   </div>
 
   <div class="call-screen" id="call-screen" hidden>
     <div class="call-stage">
       <div class="call-frame" id="call-frame"></div>
-      <p class="call-connecting" id="call-connecting" data-i18n="callConnecting"></p>
+      <p class="call-connecting" id="call-connecting"><span data-i18n="callConnecting"></span></p>
     </div>
-    <button class="call-hangup" id="call-hangup" type="button" data-i18n="hangUp"></button>
+    <div class="call-bar">
+      <p class="call-status" id="call-status" aria-live="polite"></p>
+      <button class="call-hangup" id="call-hangup" type="button">
+        <svg class="icon-svg"><use href="#i-hangup"/></svg><span data-i18n="hangUp"></span>
+      </button>
+    </div>
   </div>
 
+  <!-- The slideshow, in a frame on this page so the Home button can always bring Nonna back. -->
+  <div class="photos-screen" id="photos-screen" hidden>
+    <iframe class="photos-frame" id="photos-frame" title="Photos" referrerpolicy="no-referrer"></iframe>
+    <button class="btn quiet big photos-home" id="photos-home" type="button">
+      <svg class="icon-svg"><use href="#i-home"/></svg><span data-i18n="home"></span>
+    </button>
+  </div>
+
+  <!-- Not paired: nothing on this page can work, so say so instead of showing dead buttons. -->
+  <div class="unpaired-screen" id="unpaired-screen" hidden role="alert">
+    <svg class="icon-svg"><use href="#i-tablet"/></svg>
+    <h2 data-i18n="unpairedTitle"></h2>
+    <p data-i18n="unpairedBody"></p>
+  </div>
+
+  <!-- Dialogs; with a tone (.full.ok / .full.bad) the emergency result fills the screen. -->
   <div class="modal-backdrop" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal">
+      <svg class="icon-svg modal-icon" id="modal-icon"><use href="#i-check"/></svg>
       <h2 id="modal-title"></h2>
       <p id="modal-body"></p>
       <div class="modal-actions" id="modal-actions"></div>

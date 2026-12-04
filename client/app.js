@@ -2,9 +2,11 @@
   "use strict";
 
   const NOTE_REFRESH_MS = 60 * 1000;
+  const OFFLINE_RETRY_MS = 15 * 1000;
   const NOTE_CACHE_KEY = "nonna.latestNote";
   const CALL_LOAD_TIMEOUT_MS = 20 * 1000;
   const CALL_MAX_MS = 2 * 60 * 60 * 1000;
+  const CALL_NO_ANSWER_MS = 60 * 1000;
   const RING_POLL_MS = 5 * 1000;
   const PHOTOS_CHECK_TIMEOUT_MS = 4 * 1000;
   const CONTACTS_TIMEOUT_MS = 2500;
@@ -17,9 +19,21 @@
   let t = window.NONNA_I18N.en;
 
   const $ = (id) => document.getElementById(id);
+  const SVG = "http://www.w3.org/2000/svg";
 
   function storage(fn) {
     try { return fn(window.localStorage); } catch (e) { return null; }
+  }
+
+  // An icon from the sprite in index.html.
+  function icon(name) {
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("class", "icon-svg");
+    svg.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS(SVG, "use");
+    use.setAttribute("href", "#i-" + name);
+    svg.appendChild(use);
+    return svg;
   }
 
   // --- Pairing -------------------------------------------------------------
@@ -44,8 +58,10 @@
   }
 
   // --- Rendering -----------------------------------------------------------
-  function format(str) {
-    return str.replace("{name}", config.seniorName ? " " + config.seniorName : "");
+  function format(str, vals) {
+    return str
+      .replace("{name}", config.seniorName ? " " + config.seniorName : "")
+      .replace(/\{(\w+)\}/g, (m, k) => (vals && k in vals ? vals[k] : m));
   }
 
   function applyTranslations() {
@@ -55,60 +71,98 @@
     });
   }
 
+  function timeNow() {
+    return new Date().toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" });
+  }
+
   function updateClock() {
     const now = new Date();
     const h = now.getHours();
-    $("clock").textContent = now.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" });
+    $("clock").textContent = timeNow();
     $("date").textContent = now.toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "long" });
     $("greeting").textContent = format(h < 12 ? t.morning : h < 18 ? t.afternoon : t.evening);
   }
 
-  function setStatus(text) {
-    $("status").textContent = text || "";
-    $("status").hidden = !text;
+  // Only the buttons for what is set up; Emergency is always there.
+  function showTiles() {
+    $("tile-call").hidden = !config.meetUrl;
+    $("tile-photos").hidden = !config.photosUrl;
+    $("grid").dataset.main = String((config.meetUrl ? 1 : 0) + (config.photosUrl ? 1 : 0));
+  }
+
+  // --- Connection state ----------------------------------------------------
+  // Unpaired: a full screen saying so (nothing here can work). Offline: a red line saying the
+  // emergency button may not get through, checked again every 15 s until the hub answers.
+  let offlineTimer = null;
+
+  function setConnection(state) {
+    $("unpaired-screen").hidden = state !== "unpaired";
+    $("offline").hidden = state !== "offline";
+    clearTimeout(offlineTimer);
+    if (state === "offline") offlineTimer = setTimeout(refreshNote, OFFLINE_RETRY_MS);
   }
 
   // --- Modal ---------------------------------------------------------------
-  function openModal(title, body, buttons) {
+  // tone: undefined (a dialog), "ok" or "bad" (fills the screen: the emergency result).
+  function openModal(title, body, buttons, tone) {
     $("modal-title").textContent = title;
     $("modal-body").textContent = body;
+    $("modal").className = "modal-backdrop open" + (tone ? " full " + tone : "");
+    $("modal-icon").firstElementChild.setAttribute("href", tone === "bad" ? "#i-warn" : "#i-check");
     const actions = $("modal-actions");
     actions.replaceChildren();
     buttons.forEach((btn) => {
       const el = document.createElement("button");
       el.type = "button";
-      el.className = "modal-btn " + (btn.variant || "secondary");
+      el.className = "btn big modal-btn " + (btn.variant === "primary" ? "primary solid-danger" : "quiet");
       el.textContent = btn.label;
       el.onclick = () => btn.onClick(el);
       actions.appendChild(el);
     });
-    $("modal").classList.add("open");
   }
 
   function closeModal() {
-    $("modal").classList.remove("open");
+    $("modal").className = "modal-backdrop";
   }
 
   // --- Family note (Home Assistant input_text via the hub) -----------------
+  function showNote(text) {
+    const el = $("latest-message");
+    el.textContent = text;
+    // Three lines at most on the home screen; the whole note from "Read more".
+    $("note-more").hidden = true;
+    $("note-more").hidden = el.scrollHeight <= el.clientHeight + 2;
+  }
+
   async function refreshNote() {
     try {
       const res = await fetch("api/note", { cache: "no-store", credentials: "same-origin" });
       if (res.status === 401) {
         const body = await res.json().catch(() => ({}));
-        setStatus(body.error === "unpaired" ? t.unpaired : t.noteOffline);
+        setConnection(body.error === "unpaired" ? "unpaired" : "offline");
         return;
       }
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       const note = (data.state || "").trim();
-      if (note && note !== "unknown" && note !== "unavailable") {
-        $("latest-message").textContent = note;
+      if (note === "unknown" || note === "unavailable") {
+        // Home Assistant is starting: keep what is shown.
+      } else if (note) {
+        showNote(note);
         storage((s) => s.setItem(NOTE_CACHE_KEY, note));
+      } else {
+        // The family removed the note.
+        showNote(t.noteDefault);
+        storage((s) => s.removeItem(NOTE_CACHE_KEY));
       }
-      setStatus("");
+      setConnection("ok");
     } catch (e) {
-      setStatus(t.noteOffline);
+      setConnection("offline");
     }
+  }
+
+  function openNote() {
+    openModal(t.noteTitle, $("latest-message").textContent, [{ label: t.close, onClick: closeModal }]);
   }
 
   // --- Incoming calls (the family "rings" the tablet from Home Assistant) ---
@@ -180,7 +234,7 @@
   async function checkIncoming() {
     try {
       const res = await fetch("api/incoming", { cache: "no-store", credentials: "same-origin" });
-      if (!res.ok) return; // unpaired or offline: the note banner already says so
+      if (!res.ok) return; // unpaired or offline: the note check already says so
       const data = await res.json();
       const id = data.last_changed || "on";
       if (data.state === "on" && !call && id !== dismissedRing) {
@@ -197,7 +251,8 @@
     dismissedRing = ringing; // don't ring again after hanging up if HA hasn't cleared it yet
     stopRinging();
     closePicker();
-    openVideoCall();
+    closePhotos();
+    openVideoCall(null, true);
   }
 
   function dismissRing() {
@@ -205,16 +260,12 @@
     stopRinging();
   }
 
-  // --- Tiles ---------------------------------------------------------------
-  function notAvailable() {
-    openModal(t.unavailableTitle, t.unavailableBody, [{ label: t.ok, onClick: closeModal }]);
-  }
-
   // --- Video call (Jitsi embedded in this page) ----------------------------
   // The call runs in a full-screen frame through Jitsi's IFrame API, so the tablet never leaves
-  // the hub: when the call ends (our Hang up button, Jitsi's own, or the time limit) the home
-  // screen is simply shown again.
-  let call = null; // { api, timer } while the call screen is open
+  // the hub: when the call ends (our Hang up button, Jitsi closing, or the time limit) the home
+  // screen is simply shown again. Jitsi's own toolbar has no hang-up: ours is the only one.
+  // Under the call, a line says who is being called until someone joins.
+  let call = null; // { api, timer, others, waitTimer, who } while the call screen is open
   let jitsiScript = null;
 
   function loadJitsiApi(origin) {
@@ -236,15 +287,34 @@
     return Promise.race([jitsiScript, timeout]);
   }
 
+  function callStatus(text) {
+    $("call-status").textContent = text || "";
+  }
+
+  // Nobody else in the call: "Calling Luca…", then after a minute "no answer yet".
+  function waitForOthers(c, left) {
+    clearTimeout(c.waitTimer);
+    if (left) {
+      callStatus(t.callAllLeft);
+      return;
+    }
+    callStatus(c.who ? format(t.callCallingOne, { who: c.who }) : t.callCallingAll);
+    c.waitTimer = setTimeout(() => {
+      if (call === c && c.others === 0) callStatus(c.who ? format(t.callNoAnswerOne, { who: c.who }) : t.callNoAnswerAll);
+    }, CALL_NO_ANSWER_MS);
+  }
+
   function endCall() {
     if (!call) return;
     const c = call;
     call = null;
     clearTimeout(c.timer);
+    clearTimeout(c.waitTimer);
     if (c.api) {
       try { c.api.dispose(); } catch (e) { /* frame already gone */ }
     }
     $("call-frame").replaceChildren();
+    callStatus("");
     $("call-screen").hidden = true;
   }
 
@@ -284,20 +354,22 @@
     return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
   }
 
-  function pickTile(label, photo, onPick, extraClass) {
+  function pickTile(label, photo, onPick, everyone) {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "pick-tile" + (extraClass ? " " + extraClass : "");
+    b.className = "pick-tile" + (everyone ? " everyone" : "");
     const face = document.createElement("span");
-    face.className = "pick-face";
-    if (photo) {
+    face.className = "face pick-face" + (everyone ? " everyone" : "");
+    if (everyone) {
+      face.appendChild(icon("family"));
+    } else if (photo) {
       const img = document.createElement("img");
       img.alt = "";
       img.src = photo;
       img.onerror = () => { img.remove(); face.textContent = initials(label); };
       face.appendChild(img);
     } else {
-      face.textContent = extraClass === "everyone" ? "👪" : initials(label);
+      face.textContent = initials(label);
     }
     const name = document.createElement("span");
     name.className = "pick-name";
@@ -305,6 +377,36 @@
     b.append(face, name);
     b.onclick = onPick;
     return b;
+  }
+
+  // Size the tiles so they all fit under the title, as large as possible; only a very long list
+  // (tiles smaller than ~9 rem) scrolls.
+  function layoutPicker() {
+    const grid = $("pick-grid");
+    const n = grid.children.length;
+    if (!n || $("pick-screen").hidden) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const gap = parseFloat(getComputedStyle(grid).rowGap) || rem;
+    const W = grid.clientWidth;
+    const H = grid.clientHeight;
+    const maxSide = 22 * rem;
+    let best = null;
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols);
+      const w = Math.min(maxSide, (W - gap * (cols - 1)) / cols);
+      const h = Math.min(maxSide, (H - gap * (rows - 1)) / rows);
+      const score = Math.min(w, h * 1.15);
+      if (!best || score > best.score + 0.5) best = { cols, rows, w, h, score };
+    }
+    const minSide = 9 * rem;
+    const scroll = best.h < minSide;
+    const h = scroll ? minSide : best.h;
+    grid.style.gridTemplateColumns = "repeat(" + best.cols + ", " + Math.floor(best.w) + "px)";
+    grid.style.gridTemplateRows = scroll ? "" : "repeat(" + best.rows + ", " + Math.floor(h) + "px)";
+    grid.style.gridAutoRows = scroll ? Math.floor(h) + "px" : "";
+    grid.style.alignContent = scroll ? "start" : ""; // centred, the first row would be cut off
+    grid.style.setProperty("--face", Math.floor(Math.min(best.w * 0.62, h * 0.58)) + "px");
+    grid.style.setProperty("--name", Math.max(1.05, Math.min(1.9, h / rem * 0.12)).toFixed(2) + "rem");
   }
 
   function closePicker() {
@@ -315,30 +417,30 @@
   function openPicker(list) {
     const grid = $("pick-grid");
     grid.replaceChildren();
-    grid.appendChild(pickTile(t.everyone, null, () => { closePicker(); openVideoCall(); }, "everyone"));
+    grid.appendChild(pickTile(t.everyone, null, () => { closePicker(); openVideoCall(); }, true));
     list.forEach((c) => {
-      grid.appendChild(pickTile(c.name, c.photo, () => { closePicker(); openVideoCall(c.entity_id); }));
+      grid.appendChild(pickTile(c.name, c.photo, () => { closePicker(); openVideoCall(c); }));
     });
-    grid.dataset.count = String(list.length + 1);
     $("pick-screen").hidden = false;
+    layoutPicker();
     // Forgotten open: back to the home screen.
     clearTimeout(pickTimer);
     pickTimer = setTimeout(closePicker, PICK_IDLE_MS);
   }
 
   async function onCallTile() {
-    if (!config.meetUrl) return notAvailable();
+    if (!config.meetUrl) return;
     const fresh = Date.now() - contacts.at < CONTACTS_FRESH_MS;
     const list = fresh ? contacts.list : await loadContacts(CONTACTS_TIMEOUT_MS);
     if (!list.length) return openVideoCall();
     openPicker(list);
   }
 
-  async function openVideoCall(person) {
-    if (!config.meetUrl) return notAvailable();
-    if (call) return; // already on the call screen
+  // person: a contact ({entity_id, name}) or nothing (everyone); answering: the family rang.
+  async function openVideoCall(person, answering) {
+    if (!config.meetUrl || call) return;
     let meet;
-    try { meet = new URL(config.meetUrl); } catch (e) { return notAvailable(); }
+    try { meet = new URL(config.meetUrl); } catch (e) { return; }
     const room = decodeURIComponent(meet.pathname.replace(/^\/+/, ""));
 
     // Let the family know: everyone, or only the person picked (fire-and-forget; must not
@@ -348,13 +450,14 @@
       keepalive: true,
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(typeof person === "string" ? { person } : {})
+      body: JSON.stringify(person ? { person: person.entity_id } : {})
     }).catch(() => {});
 
-    const c = { api: null, timer: null };
+    const c = { api: null, timer: null, waitTimer: null, others: 0, seen: false, who: person ? person.name : "" };
     call = c;
     $("call-connecting").hidden = false;
     $("call-hangup").disabled = false;
+    callStatus(answering ? t.callJoining : "");
     $("call-screen").hidden = false;
 
     try {
@@ -383,16 +486,34 @@
         startWithVideoMuted: false,
         readOnlyName: true,
         disableInviteFunctions: true,
-        toolbarButtons: ["microphone", "camera", "hangup"]
+        toolbarButtons: ["microphone", "camera"]
       }
     });
-    c.api.addListener("videoConferenceJoined", () => { $("call-connecting").hidden = true; });
+    c.api.addListener("videoConferenceJoined", () => {
+      $("call-connecting").hidden = true;
+      let n = 0;
+      try { n = Math.max(0, (c.api.getNumberOfParticipants() || 1) - 1); } catch (e) { /* older API */ }
+      c.others = Math.max(c.others, n);
+      if (c.others === 0) waitForOthers(c);
+      else callStatus("");
+    });
+    c.api.addListener("participantJoined", () => {
+      c.others += 1;
+      c.seen = true;
+      clearTimeout(c.waitTimer);
+      callStatus("");
+    });
+    c.api.addListener("participantLeft", () => {
+      c.others = Math.max(0, c.others - 1);
+      if (c.others === 0) waitForOthers(c, c.seen);
+    });
     c.api.addListener("videoConferenceLeft", endCall);
     c.api.addListener("readyToClose", endCall);
     // Never leave a forgotten call running (camera and microphone on) for hours.
     c.timer = setTimeout(hangUp, CALL_MAX_MS);
   }
 
+  // --- Photos (the slideshow in a frame, with a Home button) ---------------
   // Ask the hub how many photos the tablet album holds, so an empty album shows a friendly
   // message instead of the slideshow's "Error retrieving asset". Any doubt (error, timeout,
   // album not set up yet) opens the slideshow as before: never block photos on this check.
@@ -413,18 +534,22 @@
   }
 
   async function openPhotos() {
-    if (!config.photosUrl) return notAvailable();
+    if (!config.photosUrl) return;
     if (await albumIsEmpty()) {
       openModal(t.noPhotosTitle, t.noPhotosBody, [{ label: t.ok, onClick: closeModal }]);
       return;
     }
-    window.location.href = config.photosUrl;
+    $("photos-frame").src = config.photosUrl;
+    $("photos-screen").hidden = false;
   }
 
-  function openMessages() {
-    openModal(t.messagesModalTitle, $("latest-message").textContent, [{ label: t.close, onClick: closeModal }]);
+  function closePhotos() {
+    $("photos-screen").hidden = true;
+    $("photos-frame").removeAttribute("src");
+    $("photos-frame").src = "about:blank"; // stops the slideshow
   }
 
+  // --- Emergency ------------------------------------------------------------
   async function sendEmergency(button) {
     button.disabled = true;
     button.textContent = t.sending;
@@ -439,14 +564,15 @@
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error === "unpaired" ? "unpaired" : "HTTP " + res.status);
       }
-      openModal(t.emergencySentTitle, t.emergencySentBody, [{ label: t.ok, onClick: closeModal }]);
+      openModal(t.emergencySentTitle, format(t.emergencySentBody, { time: timeNow() }),
+        [{ label: t.backHome, onClick: closeModal }], "ok");
     } catch (e) {
       // Never pretend the alert went out. If the tablet isn't paired, say so: retrying won't help.
-      const reason = e.message === "unpaired" ? "\n\n" + t.unpaired : "";
+      const reason = e.message === "unpaired" ? "\n\n" + t.unpairedBody : "";
       openModal(t.emergencyFailedTitle, t.emergencyFailedBody + reason, [
         { label: t.retry, variant: "primary", onClick: sendEmergency },
-        { label: t.close, onClick: closeModal }
-      ]);
+        { label: t.backHome, onClick: closeModal }
+      ], "bad");
     }
   }
 
@@ -472,17 +598,23 @@
     await loadConfig();
     pairFromUrl();
     applyTranslations();
+    showTiles();
 
-    $("latest-message").textContent = storage((s) => s.getItem(NOTE_CACHE_KEY)) || t.noteDefault;
+    showNote(storage((s) => s.getItem(NOTE_CACHE_KEY)) || t.noteDefault);
+    $("note-more").onclick = openNote;
     $("tile-call").onclick = onCallTile;
     $("pick-back").onclick = closePicker;
     $("tile-photos").onclick = openPhotos;
-    $("tile-messages").onclick = openMessages;
+    $("photos-home").onclick = closePhotos;
     $("tile-emergency").onclick = openEmergency;
     $("call-hangup").onclick = hangUp;
     $("ring-answer").onclick = answerRing;
     $("ring-dismiss").onclick = dismissRing;
     document.addEventListener("pointerdown", unlockAudio, { capture: true });
+    window.addEventListener("resize", () => {
+      showNote($("latest-message").textContent);
+      layoutPicker();
+    });
 
     updateClock();
     setInterval(updateClock, 15 * 1000);

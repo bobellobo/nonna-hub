@@ -1,0 +1,33 @@
+/* Preview only: the state menu and the placeholder call and slideshow pages. */
+body { margin: 0; font-family: system-ui, sans-serif; }
+
+.menu { max-width: 70rem; margin: 0 auto; padding: 1.5rem; color: #222; line-height: 1.45; }
+.menu h1 { margin: 0 0 .25rem; }
+.menu header p { color: #555; margin: 0 0 1rem; }
+.menu .opts { display: flex; flex-wrap: wrap; gap: 1rem 2rem; padding: .75rem 1rem; background: #f3f1ec; border-radius: 8px; }
+.menu main { display: grid; grid-template-columns: repeat(auto-fit, minmax(30rem, 1fr)); gap: 1.5rem; }
+.menu table { border-collapse: collapse; width: 100%; }
+.menu td { padding: .35rem .5rem; border-bottom: 1px solid #e5e2da; vertical-align: top; font-size: .92rem; }
+.menu td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; }
+.menu code { background: #f3f1ec; padding: 0 .25rem; border-radius: 3px; }
+
+.meet { background: #1d1f24; color: #fff; height: 100vh; overflow: hidden; position: relative; }
+.meet-remote { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem; font-size: 1.5rem; }
+.meet-face { width: 9rem; height: 9rem; border-radius: 50%; background: #5f8f7a; }
+.meet-self { position: absolute; right: 1rem; top: 1rem; width: 9rem; height: 6rem; background: #3a3d45; border-radius: 6px; }
+.meet-tag { position: absolute; left: 1rem; top: .5rem; color: #aab; font-size: .85rem; margin: 0; }
+.meet-bar { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); display: flex; gap: .75rem; background: #2a2d34; padding: .5rem; border-radius: 8px; }
+.meet-btn { width: 3rem; height: 3rem; display: grid; place-content: center; border-radius: 6px; background: #3a3d45; color: #fff; font-size: 1.3rem; border: 0; }
+.meet-end { background: #c62828; cursor: pointer; }
+
+.slides { height: 100vh; overflow: hidden; background: #000; }
+.slide { position: absolute; inset: 0; transition: background 1s; }
+.slide-a { background: linear-gradient(135deg, #e9b872, #9a5b3c); }
+.slide-b { background: linear-gradient(160deg, #8fc1d4, #3d6f8a); }
+.slide-c { background: linear-gradient(120deg, #a8c686, #4f7a3a); }
+.slide-tag { position: absolute; left: 1rem; bottom: .5rem; margin: 0; color: #fff; font-size: .85rem; text-shadow: 0 1px 2px #000; }
+
+.sizes { background: #3b3f47; min-height: 100vh; }
+.size-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem .75rem; background: #24272d; color: #ddd; font-size: .9rem; }
+.device { margin: 12px auto; overflow: hidden; box-shadow: 0 0 0 6px #111, 0 10px 30px rgba(0,0,0,.5); border-radius: 6px; background: #fff; }
+.device iframe { border: 0; display: block; transform-origin: 0 0; background: #fff; }

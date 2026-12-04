@@ -141,7 +141,7 @@
 
         <div id="ring-box">
           <h2 data-t="ring_title"></h2>
-          <p class="muted" data-t="ring_help"></p>
+          <p class="muted" id="ring-help"></p>
           <div class="ring-row">
             <span class="badge" id="ring-state"></span>
             <button type="button" class="btn" id="ring-on" data-t="ring_on"></button>
@@ -161,6 +161,43 @@
             <div class="buttons"><button type="button" class="btn ghost small" id="pair-hide" data-t="pair_hide"></button></div>
           </div>
         </div>
+      </section>
+
+      <!-- Settings: what the tablet shows (stored by the dashboard, on top of the setup's .env) -->
+      <section class="panel card" id="page-settings" hidden>
+        <header class="panel-head">
+          <div><h1 data-t="settings"></h1><p class="sub" data-t="settings_sub"></p></div>
+        </header>
+        <form id="settings-form" class="inline-form settings" novalidate autocomplete="off">
+          <h2><label for="set-name" data-t="set_name"></label></h2>
+          <div class="control"><input type="text" id="set-name" maxlength="40"></div>
+          <p class="help" id="set-name-help"></p>
+
+          <h2><label for="set-lang" data-t="set_lang"></label></h2>
+          <select id="set-lang"></select>
+          <p class="help" data-t="set_lang_help"></p>
+
+          <h2 data-t="set_buttons"></h2>
+          <div class="switches">
+            <label class="switch"><input type="checkbox" id="set-call"><span data-t="set_call"></span> <span class="muted" id="set-call-off"></span></label>
+            <label class="switch"><input type="checkbox" id="set-photos"><span data-t="set_photos"></span> <span class="muted" id="set-photos-off"></span></label>
+          </div>
+          <p class="help" data-t="set_buttons_help"></p>
+
+          <h2><label for="set-note-size" data-t="set_note_size"></label></h2>
+          <select id="set-note-size"></select>
+
+          <div id="set-ring-box">
+            <h2><label for="set-ring" data-t="set_ring"></label></h2>
+            <select id="set-ring"></select>
+            <p class="help" data-t="set_ring_help"></p>
+            <p class="warnline" id="set-ring-note"></p>
+          </div>
+
+          <div class="buttons"><button type="submit" class="btn" id="settings-save" data-t="settings_save"></button></div>
+          <p class="form-error" id="settings-error" role="alert"></p>
+          <p class="okline" id="settings-ok" role="status"></p>
+        </form>
       </section>
 
     </main>

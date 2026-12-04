@@ -1,8 +1,8 @@
 """NonnaHub admin dashboard: monitor the hub, manage the family and their photos.
 
 Runs in the `admin` container (docker-compose.yml) and is reached at <hub URL>/admin/ through the
-hub's Caddy (docker/hub/Caddyfile). It also serves two cookie-gated tablet endpoints,
-/api/contacts and /api/hello. Stdlib only.
+hub's Caddy (docker/hub/Caddyfile). It also serves the cookie-gated tablet endpoints
+/api/contacts, /api/settings and /api/hello. Stdlib only.
 
 Login: a Home Assistant admin account (HA's own login flow; the HA session is revoked at once).
 The dashboard then keeps its own session cookie and does its work with HA_TOKEN / IMMICH_API_KEY.
@@ -26,6 +26,7 @@ from pathlib import Path
 import family
 import ha
 import qr
+import settings
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 FILES = {  # the only files served
@@ -232,7 +233,22 @@ def api_tablet():
         out["note"] = ""
     seen = S.tablet_seen
     out["ago"] = int(time.time() - seen) if seen else None
+    if env("ENABLE_MEET") == "1":
+        out["ring_minutes"] = settings.ring_minutes() or settings.RING_DEFAULT
     return out
+
+
+def api_save_settings(body):
+    values, errors = settings.validate(body)
+    if errors:
+        return 422, {"errors": errors}
+    if "ring_minutes" in body and env("ENABLE_MEET") == "1":
+        if settings.ring_minutes() is None:
+            return 422, {"errors": {"ring_minutes": "ring_restart"}}
+        settings.set_ring_minutes(int(body["ring_minutes"]))
+    settings.save(values)
+    log("settings changed")
+    return 200, settings.for_dashboard()
 
 
 def api_note(body):
@@ -276,7 +292,7 @@ def api_password(pid, body):
     except PermissionError:
         return 403, {"error": "password_admin"}
     out = {"name": name, "username": username, "password": password, "care": env("CARE_URL"),
-           "senior": env("SENIOR_NAME") or "Nonna"}
+           "senior": settings.senior()}
     if family.photos_on():
         im = family.immich_family()
         match = family.immich_match(im, name or "")
@@ -340,7 +356,7 @@ def api_add(body):
         except ha.HaError as e:
             return 422, {"errors": {"": "ha_failed"}, "detail": str(e)[:200]}
     result = {"name": name, "username": username, "password": password, "person": person_ok,
-              "care": env("CARE_URL"), "senior": env("SENIOR_NAME") or "Nonna"}
+              "care": env("CARE_URL"), "senior": settings.senior()}
     if photos:
         ok, detail = family.add_immich_user(name, email, password)
         result.update(email=email, photos=env("PHOTOS_URL"), album=im["album"], immich=ok,
@@ -479,6 +495,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(204)
         if path == "/api/contacts" and method == "GET":
             return self.send(200, tablet_contacts())
+        if path == "/api/settings" and method == "GET":
+            return self.send(200, settings.for_tablet())
         parts = path.strip("/").split("/")  # api / contacts / <id> / photo
         if method == "GET" and len(parts) == 4 and parts[1] == "contacts" and parts[3] == "photo":
             known = {c["id"] for c in tablet_contacts()}
@@ -501,7 +519,7 @@ class Handler(BaseHTTPRequestHandler):
         if rest == "session" and method == "GET":
             s = S.session(token)
             return self.send(200, {"user": s["name"] if s else None, "lang": env("NONNA_LANG") or "en",
-                                   "senior": env("SENIOR_NAME"), "photos": env("ENABLE_PHOTOS") == "1",
+                                   "senior": settings.senior(), "photos": env("ENABLE_PHOTOS") == "1",
                                    "meet": env("ENABLE_MEET") == "1", "hub": env("HUB_URL"),
                                    "care": env("CARE_URL")})
         if rest == "login" and method == "POST":
@@ -542,11 +560,16 @@ class Handler(BaseHTTPRequestHandler):
             entity = str(body.get("entity", ""))
             if not re.fullmatch(r"device_tracker\.[a-z0-9_]+", entity):
                 return self.send(422, {"error": "phone_unknown"})
-            ok = family.test_phone(entity, str(body.get("lang", "")))
+            ok = family.test_phone(entity, str(body.get("lang", "")), settings.senior())
             log("test alert sent" if ok else "test alert failed")
             return self.send(200 if ok else 422, {"ok": True} if ok else {"error": "phone_unknown"})
         if rest == "tablet" and method == "GET":
             return self.send(200, api_tablet())
+        if rest == "settings" and method == "GET":
+            return self.send(200, settings.for_dashboard())
+        if rest == "settings" and method == "POST":
+            code, res = api_save_settings(self.json_body())
+            return self.send(code, res)
         if rest == "tablet/qr.svg" and method == "GET":
             link = start_link()
             if not link:

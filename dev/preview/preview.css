@@ -18,7 +18,7 @@ body { margin: 0; font-family: system-ui, sans-serif; }
 .meet-tag { position: absolute; left: 1rem; top: .5rem; color: #aab; font-size: .85rem; margin: 0; }
 .meet-bar { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); display: flex; gap: .75rem; background: #2a2d34; padding: .5rem; border-radius: 8px; }
 .meet-btn { width: 3rem; height: 3rem; display: grid; place-content: center; border-radius: 6px; background: #3a3d45; color: #fff; font-size: 1.3rem; border: 0; }
-.meet-end { background: #c62828; cursor: pointer; }
+.meet-remote[hidden] { display: none; }
 
 .slides { height: 100vh; overflow: hidden; background: #000; }
 .slide { position: absolute; inset: 0; transition: background 1s; }

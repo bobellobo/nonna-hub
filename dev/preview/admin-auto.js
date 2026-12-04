@@ -54,6 +54,13 @@
       .find((li) => li.querySelector(".ptitle strong").textContent === name));
   }
 
+  // New password and Remove sit behind the card's "More" button.
+  function more(li) {
+    const row = li.querySelector(".more-row");
+    if (row.hidden) li.querySelector(".pactions button[aria-expanded]").click();
+    return row;
+  }
+
   async function addForm() {
     await familyPage();
     $("add-open").click();
@@ -87,22 +94,22 @@
       await pause(300);
       $("add-submit").click();
     },
-    password: async () => { (await row("Luca Rossi")).querySelector(".more button").click(); },
+    password: async () => { more(await row("Luca Rossi")).querySelector("button").click(); },
     "password-done": async () => {
       const li = await row("Luca Rossi");
-      li.querySelector(".more button").click();
+      more(li).querySelector("button").click();
       const input = await until(() => { const i = li.querySelector(".actbox input"); return i && i.value && i; });
       li.querySelector(".actbox .buttons button:not(.ghost)").click();
       return input;
     },
-    remove: async () => { (await row("Luca Rossi")).querySelector(".more .danger").click(); },
+    remove: async () => { more(await row("Luca Rossi")).querySelector(".danger").click(); },
     removed: async () => {
       const li = await row("Luca Rossi");
-      li.querySelector(".more .danger").click();
+      more(li).querySelector(".danger").click();
       const box = await until(() => !li.querySelector(".actbox").hidden && li.querySelector(".actbox"));
       const cb = box.querySelector("input[type=checkbox]");
       if (cb) cb.checked = true;
-      box.querySelector("button.danger").click();
+      box.querySelector("button.solid-danger").click();
     },
     test: async () => {
       await familyPage();

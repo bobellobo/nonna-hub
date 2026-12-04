@@ -208,9 +208,9 @@ def api_family():
     if family.photos_on():
         im = family.immich_family()
         out["photos"] = {"enabled": True, "reachable": im is not None, **({k: im[k] for k in ("album", "album_ok", "users")} if im else {})}
-        for p in people:  # their photo account, offered when removing them or resetting a password
-            match = family.immich_match(im, p["name"])
-            p["immich"] = {"email": match["email"]} if match else None
+        for p in people:  # their photo account (shown in their card, offered when removing them
+            match = family.immich_match(im, p["name"])  # or resetting a password)
+            p["immich"] = {"email": match["email"], "in_album": match["in_album"]} if match else None
     return out
 
 

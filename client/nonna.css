@@ -1,0 +1,173 @@
+/* NonnaHub design system: the tokens and components shared by the tablet page (client/) and the
+   admin dashboard (admin/web/). One file, no build step. The hub serves it at /nonna.css (it serves
+   client/); the dashboard always runs under the hub at /admin/, so it loads the same /nonna.css from
+   the same origin (its CSP's style-src 'self' allows it). Page-specific layout stays in
+   client/styles.css and admin/web/style.css, which only use these tokens.
+
+   Themes: light by default, dark when the system asks for it, except on pages whose <html> has
+   data-theme="light" (the tablet: the same high-contrast look day and night). */
+
+:root {
+  /* ---- colours (light) */
+  --n-bg: #f6f3ee;          /* warm paper */
+  --n-surface: #ffffff;     /* cards, dialogs */
+  --n-surface-2: #eeeae3;   /* quiet fills: secondary buttons, inputs, inner boxes */
+  --n-text: #1b222c;
+  --n-muted: #4c5766;       /* 7:1 on white: secondary text stays readable */
+  --n-line: #d6d0c6;
+  --n-accent: #1a5f9e;      /* brand and primary actions; also the video call */
+  --n-accent-text: #ffffff;
+  --n-call: #1a5f9e;
+  --n-photos: #276f44;
+  --n-emergency: #b3261e;
+  --n-ok: #1e7d36;
+  --n-warn: #8a5800;
+  --n-bad: #b3261e;
+  --n-ok-bg: #e5f3e8;
+  --n-warn-bg: #fff3d6;
+  --n-bad-bg: #fde8e6;
+  --n-note-bg: #fff7e6;     /* the family note */
+  --n-note-line: #e6bf78;
+  --n-note-ink: #6f4306;
+  --n-on-colour: #ffffff;   /* text on call / photos / emergency / ok fills */
+  --n-focus: #1a5f9e;
+  --n-shadow-1: 0 1px 2px rgba(0, 0, 0, .05), 0 6px 18px rgba(0, 0, 0, .07);
+  --n-shadow-2: 0 20px 45px rgba(0, 0, 0, .25);
+
+  /* ---- type: sizes are rem, so a page scales everything by its root font size */
+  --n-font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", sans-serif;
+  --n-fs-xs: .8125rem;
+  --n-fs-sm: .9rem;
+  --n-fs-md: 1rem;
+  --n-fs-lg: 1.25rem;
+  --n-fs-xl: 1.6rem;
+  --n-fs-2xl: 2rem;
+  --n-fs-3xl: 2.6rem;
+  --n-lh: 1.45;
+
+  /* ---- spacing, radius, sizes */
+  --n-s1: .25rem;
+  --n-s2: .5rem;
+  --n-s3: .75rem;
+  --n-s4: 1rem;
+  --n-s5: 1.5rem;
+  --n-s6: 2rem;
+  --n-s7: 3rem;
+  --n-r-sm: 8px;
+  --n-r-md: 12px;
+  --n-r-lg: 20px;
+  --n-r-pill: 999px;
+  --n-target: 48px;         /* smallest touch target */
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --n-bg: #15171c;
+    --n-surface: #1e2128;
+    --n-surface-2: #272b34;
+    --n-text: #ecedf0;
+    --n-muted: #aab0bb;
+    --n-line: #363a46;
+    --n-accent: #6aa5ff;
+    --n-accent-text: #0b1220;
+    --n-ok: #5cc874;
+    --n-warn: #e5b84a;
+    --n-bad: #ff7d72;
+    --n-ok-bg: #17301f;
+    --n-warn-bg: #33290f;
+    --n-bad-bg: #3a1916;
+    --n-note-bg: #2e2614;
+    --n-note-line: #6b5523;
+    --n-note-ink: #f0cf8a;
+    --n-focus: #6aa5ff;
+    --n-shadow-1: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+    color-scheme: dark;
+  }
+}
+
+/* ---- base */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--n-bg);
+  color: var(--n-text);
+  font-family: var(--n-font);
+  line-height: var(--n-lh);
+}
+:focus-visible { outline: 3px solid var(--n-focus); outline-offset: 2px; }
+.icon-svg { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- buttons: .btn = primary; .ghost, .quiet, .danger, .solid-danger, .go = variants;
+   .small / .big = sizes */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--n-s2);
+  min-height: var(--n-target); padding: .45rem 1.3rem;
+  font: inherit; font-weight: 650; line-height: 1.2; text-align: center; text-decoration: none;
+  color: var(--n-accent-text); background: var(--n-accent);
+  border: 2px solid var(--n-accent); border-radius: var(--n-r-md);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.btn:active { filter: brightness(.94); }
+.btn:disabled { opacity: .45; cursor: default; filter: none; }
+.btn.ghost { background: transparent; color: var(--n-accent); }
+.btn.quiet { background: var(--n-surface-2); color: var(--n-text); border-color: var(--n-line); }
+.btn.danger { background: transparent; color: var(--n-bad); border-color: var(--n-bad); }
+.btn.solid-danger { background: var(--n-emergency); color: var(--n-on-colour); border-color: var(--n-emergency); }
+.btn.go { background: var(--n-photos); color: var(--n-on-colour); border-color: var(--n-photos); }
+.btn.small { min-height: 36px; padding: .2rem .8rem; font-size: var(--n-fs-sm); }
+.btn.big { min-height: 72px; padding: .8rem 2rem; font-size: var(--n-fs-xl); font-weight: 800; border-radius: var(--n-r-lg); }
+
+/* ---- cards and boxes */
+.card {
+  background: var(--n-surface); border: 1px solid var(--n-line); border-radius: var(--n-r-lg);
+  box-shadow: var(--n-shadow-1);
+}
+
+/* ---- fields */
+.flabel { display: block; font-weight: 650; margin-bottom: var(--n-s1); }
+input[type=text], input[type=email], input[type=password], select {
+  font: inherit; color: var(--n-text); background: var(--n-surface-2);
+  min-height: var(--n-target); padding: .55rem .75rem;
+  border: 1.5px solid var(--n-line); border-radius: var(--n-r-md);
+}
+.help { margin: var(--n-s1) 0 0; font-size: var(--n-fs-sm); color: var(--n-muted); }
+
+/* ---- status: a coloured line, a round state dot, a badge */
+.okline { color: var(--n-ok); }
+.warnline { color: var(--n-warn); }
+.badline { color: var(--n-bad); }
+.okline:empty, .warnline:empty, .badline:empty { display: none; }
+.dot {
+  flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: .85rem; font-weight: 800; color: #fff; background: var(--n-warn);
+}
+.dot.ok, .ok > .dot { background: var(--n-ok); }
+.dot.bad, .bad > .dot { background: var(--n-bad); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .dot { color: #10131a; }
+}
+.badge {
+  display: inline-block; padding: .1rem .55rem; border-radius: var(--n-r-pill);
+  font-size: var(--n-fs-xs); font-weight: 700; line-height: 1.5;
+  background: var(--n-surface-2); color: var(--n-muted); border: 1px solid var(--n-line);
+}
+.badge.ok { background: var(--n-ok-bg); color: var(--n-ok); border-color: transparent; }
+.badge.warn { background: var(--n-warn-bg); color: var(--n-warn); border-color: transparent; }
+.badge.bad { background: var(--n-bad-bg); color: var(--n-bad); border-color: transparent; }
+
+/* ---- faces: a person's photo or initials in a circle (tablet picker, dashboard) */
+.face {
+  display: grid; place-items: center; overflow: hidden; border-radius: 50%;
+  background: var(--n-call); color: var(--n-on-colour); font-weight: 800;
+}
+.face img { width: 100%; height: 100%; object-fit: cover; }
+.face.everyone { background: var(--n-photos); }
+.face .icon-svg { width: 62%; height: 62%; stroke-width: 1.6; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

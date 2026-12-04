@@ -22,7 +22,7 @@ Home Assistant s'ouvre sur le tableau de bord **NonnaHub** (aussi dans son menu 
 Vous êtes prévenu quand :
 - 🚨 le bouton **Urgence** est confirmé : appelez tout de suite ;
 - 📞 le bouton **Appel vidéo** est pressé : la notification contient le lien de la salle, rejoignez-la ;
-- ✅ la tablette a répondu à votre sonnerie, ou 📵 elle a sonné 3 minutes sans réponse (avec un bouton **Rappeler**).
+- ✅ la tablette a répondu à votre sonnerie, ou 📵 elle a sonné sans réponse (3 minutes par défaut) (avec un bouton **Rappeler**).
 
 Pour éviter une rafale d'alertes, une deuxième notification d'appel vidéo dans les 30 secondes est ignorée.
 
@@ -44,7 +44,7 @@ La tablette n'affiche que les photos de cet album. Vous pouvez renommer l'album,
 - **Pour appeler la tablette (la faire sonner) :**
   1. Ouvrez le lien de la salle vidéo (`./INSTALL.sh links` l'affiche).
   2. Sur le tableau de bord **NonnaHub** de Home Assistant, activez **Faire sonner la tablette**. Le tableau de bord a aussi un lien **Rejoindre la salle vidéo**.
-  3. La tablette sonne et affiche un grand bouton **Répondre**. Quand votre proche répond, vous recevez une notification ✅ et il vous rejoint. Sans réponse au bout de 3 minutes, la sonnerie s'arrête et vous recevez une notification 📵.
+  3. La tablette sonne et affiche un grand bouton **Répondre**. Quand votre proche répond, vous recevez une notification ✅ et il vous rejoint. Sans réponse au bout de quelques minutes (3 par défaut), la sonnerie s'arrête et vous recevez une notification 📵.
 - Sur ordinateur, tout navigateur récent fonctionne. Sur téléphone, utilisez le navigateur ou l'appli Jitsi Meet avec l'adresse du serveur.
 
 ## Quand l'alerte d'urgence arrive

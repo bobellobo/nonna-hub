@@ -113,6 +113,11 @@ body {
   overflow: hidden;
 }
 
+/* Note size (dashboard's Settings). "Very large" shows two lines, so the note never takes more
+   room than "Large" and Emergency stays on screen; the rest is behind Read more. */
+html[data-note-size="large"] .note-text { font-size: var(--n-fs-2xl); }
+html[data-note-size="larger"] .note-text { font-size: var(--n-fs-3xl); -webkit-line-clamp: 2; line-clamp: 2; }
+
 /* ---- the three buttons */
 .grid {
   flex: 1;

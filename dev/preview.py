@@ -89,7 +89,8 @@ MANY = ["Marie", "Luca", "Sophie", "Paul", "Emma", "Hugo", "Chiara", "Léonard D
 
 # Tablet scenarios: what /config.json and /api/* answer. Unset keys take DEFAULT_TABLET's.
 DEFAULT_TABLET = {"note": "default", "contacts": "family", "ringing": False, "api": "ok", "emergency": 200,
-                  "album": 42, "meet": True, "photos": True, "jitsi": "ok", "cache": None}
+                  "album": 42, "meet": True, "photos": True, "jitsi": "ok", "cache": None,
+                  "show_call": True, "note_size": "normal", "tablet_lang": ""}
 TABLET = {
     "default": {},
     "nonote": {"note": ""},
@@ -108,11 +109,16 @@ TABLET = {
     "callfail": {"jitsi": "missing"},
     "callslow": {"jitsi": "slow"},
     "callalone": {"jitsi": "alone"},
+    "largenote": {"note_size": "large", "note": "long"},
+    "largestnote": {"note_size": "larger", "note": "long"},
+    "nocallbutton": {"show_call": False},
+    "frtablet": {"tablet_lang": "fr"},
 }
 
 # Dashboard scenarios.
 DEFAULT_ADMIN = {"session": True, "people": "family", "immich": "up", "tablet_ago": 35, "ha_token": "ok",
-                 "immich_key": "ok", "photos": True, "meet": True, "ringing": False, "note": True, "link": True}
+                 "immich_key": "ok", "photos": True, "meet": True, "ringing": False, "note": True, "link": True,
+                 "ring_minutes": 3}
 ADMIN = {
     "default": {},
     "login": {"session": False},
@@ -123,6 +129,7 @@ ADMIN = {
     "nophotos": {"photos": False, "meet": False},
     "ringing": {"ringing": True},
     "nolink": {"link": False},
+    "oldha": {"ring_minutes": None},
 }
 
 SCENARIO_HELP = {
@@ -144,6 +151,10 @@ SCENARIO_HELP = {
         "callfail": "Jitsi can't be reached (its script fails to load)",
         "callslow": "The call never connects",
         "callalone": "The call connects but nobody joins (the no-answer line after a minute)",
+        "largenote": "Dashboard setting: family note in large text (a long note)",
+        "largestnote": "Dashboard setting: family note in very large text, two lines (a long note)",
+        "nocallbutton": "Dashboard setting: Video call button hidden (ringing still works)",
+        "frtablet": "Dashboard setting: tablet in French, whatever the setup language",
     },
     "admin": {
         "default": "Logged in, sample family, everything up",
@@ -155,6 +166,7 @@ SCENARIO_HELP = {
         "nophotos": "Photos and video calls turned off",
         "ringing": "The tablet is ringing",
         "nolink": "No start link (hub address unknown)",
+        "oldha": "Home Assistant without the ring-duration setting (package not reloaded yet)",
     },
 }
 
@@ -257,6 +269,9 @@ def tablet_api(h, method, path, sc, lang):
         return h.send(200, avatar(m.group(1)), "image/png")
     if path == "/api/hello" and method == "POST":
         return h.send(204, b"", "text/plain")
+    if path == "/api/settings" and method == "GET":
+        return h.json(200, {"seniorName": "", "lang": sc["tablet_lang"], "showCall": sc["show_call"],
+                            "showPhotos": True, "noteSize": sc["note_size"]})
     if path == "/api/emergency" and method == "POST":
         time.sleep(0.8)  # long enough to see "Sending…"
         return h.send(sc["emergency"], b"", "text/plain")
@@ -442,7 +457,7 @@ def admin_api(h, method, rest, sc, lang, senior):
         link = f"{origin}/?key={TABLET_KEY}" if sc["link"] else ""
         return h.json(200, {"link": link, "note": NOTES[lang] if sc["note"] else "",
                             "ringing": "on" if sc["ringing"] else "off", "note_max": family.NOTE_MAX,
-                            "ago": sc["tablet_ago"]})
+                            "ago": sc["tablet_ago"], "ring_minutes": sc["ring_minutes"] or 3})
     if rest == "tablet/qr.svg" and method == "GET":
         if not sc["link"]:
             return h.json(404, {"error": "no_link"})
@@ -455,6 +470,27 @@ def admin_api(h, method, rest, sc, lang, senior):
         return h.json(200, {"note": note})
     if rest == "tablet/ring" and method == "POST":
         return h.json(200, {"ringing": "on" if h.body_json().get("on") else "off"})
+    if rest == "settings" and method in ("GET", "POST"):
+        values = {"senior_name": "", "tablet_lang": "", "show_call": True, "show_photos": True, "note_size": "normal"}
+        minutes = sc["ring_minutes"] if sc["meet"] else None
+        if method == "POST":  # checked like admin/settings.py, then answered as saved (nothing is stored)
+            b = h.body_json()
+            name = " ".join(str(b.get("senior_name") or "").split())
+            if name and not family.is_name(name):
+                return h.json(422, {"errors": {"senior_name": "name_invalid"}})
+            if b.get("note_size", "normal") not in ("normal", "large", "larger") or \
+                    b.get("tablet_lang", "") not in ("", "en", "fr"):
+                return h.json(422, {"errors": {"": "invalid"}})
+            if "ring_minutes" in b and not (isinstance(b["ring_minutes"], int) and 1 <= b["ring_minutes"] <= 10):
+                return h.json(422, {"errors": {"ring_minutes": "invalid"}})
+            values.update(senior_name=name, tablet_lang=b.get("tablet_lang", ""), note_size=b.get("note_size", "normal"))
+            for k in ("show_call", "show_photos"):
+                if k in b:
+                    values[k] = bool(b[k])
+            minutes = b.get("ring_minutes", minutes)
+        return h.json(200, {"values": values, "setup": {"senior_name": senior, "lang": lang},
+                            "meet": sc["meet"], "photos": sc["photos"], "ring_max": 10, "ring_minutes": minutes,
+                            "senior": values["senior_name"] or senior})
 
     parts = rest.split("/")
     if len(parts) == 3 and parts[0] == "family":

@@ -4,13 +4,12 @@
 
 **Un hub gratuit, auto-hébergé et sans abonnement qui transforme une tablette ordinaire en écran d'accueil simple pour un proche âgé**, avec un espace pour que la famille garde le lien.
 
-Sur la tablette, quatre grands boutons :
+Sur la tablette, le dernier mot de la famille et trois grands boutons :
 
 | | |
 |---|---|
-| **Appel vidéo** | Un appui rejoint la salle vidéo de la famille, et la famille reçoit une notification. |
-| **Photos** | Diaporama plein écran des photos envoyées par la famille. |
-| **Messages** | Le dernier mot de la famille, toujours affiché sur l'accueil. |
+| **Appel vidéo** | Choisir qui appeler (ou toute la famille) ; son téléphone reçoit une notification qui ouvre l'appel. |
+| **Photos** | Diaporama plein écran des photos ajoutées par la famille, avec un grand bouton Accueil. |
 | **Urgence** | Demande confirmation, puis alerte les téléphones de la famille. |
 
 Sous le capot : [Caddy](https://caddyserver.com) (serveur web et HTTPS), [Home Assistant](https://www.home-assistant.io) (messages, alertes, notifications), [Immich](https://immich.app) + [immich-kiosk](https://github.com/damongolding/immich-kiosk) (photos) et [Jitsi Meet](https://jitsi.org) (vidéo). Tout tourne dans Docker sur votre propre matériel : mini-PC/NUC à la maison, vieux portable ou petit VPS.
@@ -25,7 +24,7 @@ cd nonna-hub
 ./INSTALL.sh          # Windows : double-cliquez sur INSTALL.bat
 ```
 
-L'assistant pose quelques questions simples, puis vous laisse terminer sur une **page d'installation** dans votre navigateur (depuis un téléphone ou un ordinateur) ou dans le terminal. Il propose trois façons de se connecter :
+L'installateur pose quelques questions simples dans le terminal et fait le reste lui-même. Il propose trois façons de se connecter :
 
 | Mode | Pour qui | Appels vidéo |
 |---|---|---|

@@ -1,0 +1,637 @@
+"""NonnaHub admin dashboard: monitor the hub, manage the family and their photos.
+
+Runs in the `admin` container (docker-compose.yml) and is reached at <hub URL>/admin/ through the
+hub's Caddy (docker/hub/Caddyfile). It also serves two cookie-gated tablet endpoints,
+/api/contacts and /api/hello. Stdlib only.
+
+Login: a Home Assistant admin account (HA's own login flow; the HA session is revoked at once).
+The dashboard then keeps its own session cookie and does its work with HA_TOKEN / IMMICH_API_KEY.
+It never logs request paths, passwords or tokens.
+"""
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import sys
+import threading
+import time
+import traceback
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import family
+import ha
+import qr
+
+WEB_DIR = Path(__file__).resolve().parent / "web"
+FILES = {  # the only files served
+    "": ("index.html", "text/html; charset=utf-8"),
+    "app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "style.css": ("style.css", "text/css; charset=utf-8"),
+    "favicon.svg": ("favicon.svg", "image/svg+xml"),
+}
+SESSION_HOURS = 12
+COOKIE = "nonna_admin"
+MAX_PHOTO = 8 * 1024 * 1024
+CSP = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; "
+       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+env = family.env
+ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")  # HA person IDs
+
+
+def log(msg):
+    print(time.strftime("%Y-%m-%d %H:%M:%S ") + msg, file=sys.stderr, flush=True)
+
+
+# ---------------------------------------------------------------- state
+class State:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.sessions = {}  # token -> {"name", "expires"}
+        self.failures = []  # times of failed logins (throttling)
+        self.tablet_seen = None  # last /api/hello from the paired tablet
+        self.contacts_cache = (0.0, None)
+
+    def new_session(self, name):
+        token = secrets.token_urlsafe(32)
+        with self.lock:
+            now = time.time()
+            self.sessions = {k: s for k, s in self.sessions.items() if s["expires"] > now}
+            self.sessions[token] = {"name": name, "expires": now + SESSION_HOURS * 3600}
+        return token
+
+    def session(self, token):
+        if not token:
+            return None
+        with self.lock:
+            for k, s in self.sessions.items():
+                if hmac.compare_digest(k, token) and s["expires"] > time.time():
+                    s["expires"] = time.time() + SESSION_HOURS * 3600  # sliding
+                    return s
+        return None
+
+    def end(self, token):
+        with self.lock:
+            self.sessions.pop(token, None)
+
+    def throttled(self):
+        """Seconds to wait before the next login attempt (none for the first 5 failures in 10 minutes)."""
+        with self.lock:
+            now = time.time()
+            self.failures = [t for t in self.failures if now - t < 600]
+            if len(self.failures) < 5:
+                return 0
+            wait = min(60, 5 * 2 ** (len(self.failures) - 5)) - (now - self.failures[-1])
+            return max(0, int(wait) + 1)
+
+    def failed(self):
+        with self.lock:
+            self.failures.append(time.time())
+
+
+S = State()
+
+
+def cookies(header):
+    out = {}
+    for part in (header or "").split(";"):
+        k, _, v = part.strip().partition("=")
+        if k:
+            out[k] = v
+    return out
+
+
+def tablet_paired(handler):
+    key = env("TABLET_KEY")
+    got = cookies(handler.headers.get("Cookie")).get("nonna_key", "")
+    return bool(key) and hmac.compare_digest(got.encode(), key.encode())
+
+
+# ---------------------------------------------------------------- API
+def api_status():
+    """Everything the Status page shows, gathered in parallel."""
+    checks = family.service_checks()
+    out = {"services": [], "ha": {}, "photos": {}, "tablet": {}}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        codes = list(pool.map(lambda c: family.http_code(c[1]), checks))
+        ha_future = pool.submit(ha_summary)
+        im_future = pool.submit(immich_summary) if env("ENABLE_PHOTOS") == "1" else None
+        out["ha"] = ha_future.result()
+        out["photos"] = im_future.result() if im_future else {"enabled": False}
+    for (name, _, ok), (code, ms) in zip(checks, codes):
+        out["services"].append({"name": name, "ok": ok(code), "code": code, "ms": ms})
+    seen = S.tablet_seen
+    out["tablet"] = {"last_seen": seen, "ago": int(time.time() - seen) if seen else None}
+    return out
+
+
+def ha_summary():
+    token = env("HA_TOKEN")
+    if not token:
+        return {"token": "missing"}
+    out = {"token": "ok"}
+    try:
+        code, cfg = ha.http("GET", "/api/config", token=token, timeout=5)
+        if code == 401:
+            return {"token": "refused"}
+        if code == 200 and isinstance(cfg, dict):
+            out["version"] = cfg.get("version")
+        for key, entity in (("note", "input_text.nonna_latest_note"),
+                            ("ringing", "input_boolean.nonnahub_incoming_call")):
+            code, st = ha.http("GET", f"/api/states/{entity}", token=token, timeout=5)
+            out[key] = st.get("state") if code == 200 and isinstance(st, dict) else None
+        with ha.Ws(token, timeout=8) as ws:
+            people, loose, _ = family.people(ws)
+        out["people"] = len(people)
+        out["phones"] = sum(len(p["phones"]) for p in people) + len(loose)
+        out["on_tablet"] = sum(1 for p in people if p["on_tablet"])
+        out["with_photo"] = sum(1 for p in people if p["on_tablet"] and p["photo"])
+    except (OSError, ha.HaError, ha.TokenRefused, ValueError) as e:
+        out["error"] = type(e).__name__
+    return out
+
+
+def fingerprint(secret):
+    """A short, one-way tag of a secret: lets the installer check that this container runs with
+    the current token/key from docker/.env without either side revealing it."""
+    return hashlib.sha256(secret.encode()).hexdigest()[:12] if secret else ""
+
+
+def api_health():
+    """For the installer's checks (installer/steps.py): can the dashboard use Home Assistant and
+    Immich, and with which secrets? States: ok, missing, refused, down (photos: also off)."""
+    out = {"ha": "missing", "photos": "off", "ha_token": fingerprint(env("HA_TOKEN")),
+           "immich_key": fingerprint(env("IMMICH_API_KEY")), "album": fingerprint(env("IMMICH_ALBUM_ID"))}
+    if env("HA_TOKEN"):
+        try:
+            code, _ = ha.http("GET", "/api/", token=env("HA_TOKEN"), timeout=5)
+            out["ha"] = "ok" if code == 200 else "refused" if code in (401, 403) else "down"
+        except OSError:
+            out["ha"] = "down"
+    if env("ENABLE_PHOTOS") == "1":
+        if not env("IMMICH_API_KEY"):
+            out["photos"] = "missing"
+        else:
+            try:
+                code, _ = family.immich("GET", "/users/me", timeout=5)
+            except OSError:
+                code = None
+            out["photos"] = "ok" if code == 200 else "refused" if code in (401, 403) else "down"
+    return out
+
+
+def immich_summary():
+    if not env("IMMICH_API_KEY"):
+        return {"enabled": True, "key": "missing"}
+    out = {"enabled": True, "key": "ok"}
+    code, ver = family.immich("GET", "/server/version", timeout=5)
+    if code == 200 and isinstance(ver, dict):
+        out["version"] = f"v{ver.get('major')}.{ver.get('minor')}.{ver.get('patch')}"
+    album = env("IMMICH_ALBUM_ID")
+    if album:
+        code, buckets = family.immich("GET", f"/timeline/buckets?albumId={album}", timeout=5)
+        if code == 200 and isinstance(buckets, list):
+            out["album_photos"] = sum(b.get("count", 0) for b in buckets if isinstance(b, dict))
+        elif code in (401, 403):
+            out["key"] = "refused"
+    return out
+
+
+def api_family():
+    with ha.Ws(env("HA_TOKEN")) as ws:
+        people, loose, _ = family.people(ws)
+    out = {"people": people, "loose_phones": loose, "photos": {"enabled": env("ENABLE_PHOTOS") == "1"}}
+    if family.photos_on():
+        im = family.immich_family()
+        out["photos"] = {"enabled": True, "reachable": im is not None, **({k: im[k] for k in ("album", "album_ok", "users")} if im else {})}
+        for p in people:  # their photo account (shown in their card, offered when removing them
+            match = family.immich_match(im, p["name"])  # or resetting a password)
+            p["immich"] = {"email": match["email"], "in_album": match["in_album"]} if match else None
+    return out
+
+
+def start_link():
+    hub, key = env("HUB_URL").rstrip("/"), env("TABLET_KEY")
+    return f"{hub}/?key={key}" if hub and key else ""
+
+
+def api_tablet():
+    """The Tablet page: the start link (it carries the tablet key: dashboard admins only), the
+    family note and whether the tablet is ringing."""
+    out = {"link": start_link(), "note": None, "ringing": None, "note_max": family.NOTE_MAX}
+    for key, entity in (("note", family.NOTE_ENTITY), ("ringing", family.RING_ENTITY)):
+        code, st = ha.http("GET", f"/api/states/{entity}", token=env("HA_TOKEN"), timeout=5)
+        if code == 401:
+            raise ha.TokenRefused()
+        out[key] = st.get("state") if code == 200 and isinstance(st, dict) else None
+    if out["note"] in ("unknown", "unavailable"):
+        out["note"] = ""
+    seen = S.tablet_seen
+    out["ago"] = int(time.time() - seen) if seen else None
+    return out
+
+
+def api_note(body):
+    note = " ".join(str(body.get("note", "")).split())  # one line, as the tablet shows it
+    if len(note) > family.NOTE_MAX:
+        return 422, {"error": "note_long"}
+    family.set_note(note)
+    log("family note changed")
+    return 200, {"note": note}
+
+
+def api_remove(pid, body):
+    """Remove a family member (HA user, person, phones) and, if asked, their Immich account."""
+    im_user = im_down = None
+    if body.get("immich") and family.photos_on():
+        with ha.Ws(env("HA_TOKEN")) as ws:
+            person, _ = family._person_and_user(ws, pid)
+        im = family.immich_family()
+        im_down = im is None
+        im_user = family.immich_match(im, person.get("name") or "")
+    try:
+        phones = family.remove_person(pid)
+    except PermissionError:
+        return 403, {"error": "remove_admin"}
+    # immich: True deleted, False asked but not done (the page says to do it in Immich), None not asked
+    out = {"phones": phones, "immich": False if im_down else None}
+    if im_user:
+        out["immich"] = family.remove_immich_user(im_user["id"])
+    log("family member removed")
+    S.contacts_cache = (0.0, None)
+    return 200, out
+
+
+def api_password(pid, body):
+    """New password for a family member, in Home Assistant and in their Immich account."""
+    password = str(body.get("password", "")) or family.readable_password()
+    if len(password) < 8 or " " in password:
+        return 422, {"error": "password_invalid"}
+    try:
+        name, username = family.reset_ha_password(pid, password)
+    except PermissionError:
+        return 403, {"error": "password_admin"}
+    out = {"name": name, "username": username, "password": password, "care": env("CARE_URL"),
+           "senior": env("SENIOR_NAME") or "Nonna"}
+    if family.photos_on():
+        im = family.immich_family()
+        match = family.immich_match(im, name or "")
+        if match:
+            out.update(email=match["email"], photos=env("PHOTOS_URL"), album=im["album"],
+                       immich=family.set_immich_password(match["id"], password))
+    log("family member password reset")
+    return 200, out
+
+
+def api_check(body):
+    """Live check of one field of the add-a-person form: ok / bad + code."""
+    field, value = body.get("field"), str(body.get("value", ""))
+    if field == "username":
+        value = value.strip().casefold()
+        if not family.is_username(value):
+            return {"state": "bad", "code": "username_invalid"}
+        with ha.Ws(env("HA_TOKEN")) as ws:
+            _, _, usernames = family.people(ws)
+        return {"state": "bad", "code": "username_taken"} if value in usernames else {"state": "ok"}
+    if field == "email":
+        value = value.strip().lower()
+        if not family.EMAIL_RE.match(value):
+            return {"state": "bad", "code": "email_invalid"}
+        im = family.immich_family() if family.photos_on() else None
+        return {"state": "bad", "code": "email_taken"} if im and value in im["emails"] else {"state": "ok"}
+    return {"state": "ok"}
+
+
+def api_add(body):
+    """Add a family member: HA user + person; Immich user with the tablet album."""
+    name = str(body.get("name", "")).strip()
+    username = str(body.get("username", "")).strip().casefold() or family.slug(name)
+    email = str(body.get("email", "")).strip().lower()
+    password = str(body.get("password", "")) or family.readable_password()
+    errors = {}
+    if not family.is_name(name):
+        errors["name"] = "name_invalid"
+    if not family.is_username(username):
+        errors["username"] = "username_invalid"
+    if len(password) < 8 or " " in password:
+        errors["password"] = "password_invalid"
+    photos = family.photos_on()
+    im = None
+    if photos:
+        if not family.EMAIL_RE.match(email):
+            errors["email"] = "email_invalid"
+        else:
+            im = family.immich_family()
+            if im is None:
+                errors[""] = "photos_down"
+            elif email in im["emails"]:
+                errors["email"] = "email_taken"
+    if errors:
+        return 422, {"errors": errors}
+    with ha.Ws(env("HA_TOKEN")) as ws:
+        try:
+            _, person_ok = family.add_ha_person(ws, name, username, password)
+        except ValueError:
+            return 422, {"errors": {"username": "username_taken"}}
+        except ha.HaError as e:
+            return 422, {"errors": {"": "ha_failed"}, "detail": str(e)[:200]}
+    result = {"name": name, "username": username, "password": password, "person": person_ok,
+              "care": env("CARE_URL"), "senior": env("SENIOR_NAME") or "Nonna"}
+    if photos:
+        ok, detail = family.add_immich_user(name, email, password)
+        result.update(email=email, photos=env("PHOTOS_URL"), album=im["album"], immich=ok,
+                      immich_detail=detail if not ok else "")
+    log("family member added")
+    S.contacts_cache = (0.0, None)
+    return 200, result
+
+
+def api_share_all():
+    im = family.immich_family()
+    if im is None:
+        return 503, {"error": "photos_down"}
+    missing = [u["id"] for u in im["users"] if not u["in_album"]]
+    return (200, {"shared": len(missing)}) if family.share_album(missing) else (502, {"error": "share_failed"})
+
+
+def tablet_contacts():
+    """Cached a few seconds: the tablet asks on every press of the Call button."""
+    at, data = S.contacts_cache
+    if data is None or time.time() - at > 15:
+        data = family.contacts()
+        S.contacts_cache = (time.time(), data)
+    return data
+
+
+# ---------------------------------------------------------------- HTTP
+class Handler(BaseHTTPRequestHandler):
+    server_version = "NonnaHub-admin"
+    sys_version = ""
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):  # never log paths (they could carry IDs) or anything else
+        pass
+
+    # -- replies
+    def send(self, code, body=b"", ctype="application/json", headers=None):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False).encode()
+        elif isinstance(body, str):
+            body = body.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
+        if not (headers or {}).get("Cache-Control"):
+            self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def read_body(self):
+        """Read the whole body up front, so a refused request never leaves bytes on the
+        keep-alive connection (they would be parsed as the next request). False if too large."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0 or n > MAX_PHOTO or self.headers.get("Transfer-Encoding"):
+            self.close_connection = True
+            self._body = b""
+            return False
+        self._body = self.rfile.read(n) if n else b""
+        return True
+
+    def body(self, limit=64 * 1024):
+        if len(self._body) > limit:
+            raise ValueError("too large")
+        return self._body
+
+    def json_body(self):
+        try:
+            data = json.loads(self.body() or b"{}")
+            return data if isinstance(data, dict) else {}
+        except ValueError:
+            return {}
+
+    def session_cookie(self, token, max_age):
+        attrs = [f"{COOKIE}={token}", "Path=/admin", "HttpOnly", "SameSite=Strict", f"Max-Age={max_age}"]
+        if env("NONNA_MODE") != "lan":
+            attrs.append("Secure")
+        return "; ".join(attrs)
+
+    # -- routing
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        self.route("GET")
+
+    def do_POST(self):
+        self.route("POST")
+
+    def do_PUT(self):
+        self.route("PUT")
+
+    def route(self, method):
+        path = self.path.split("?", 1)[0]
+        if not self.read_body():
+            return self.send(413, {"error": "photo_size"})
+        try:
+            if path.startswith("/api/"):
+                return self.tablet(method, path)
+            if path == "/admin":
+                return self.send(308, b"", headers={"Location": "/admin/"})
+            if not path.startswith("/admin/"):
+                return self.send(404, {"error": "not found"})
+            rest = path[len("/admin/"):]
+            if method == "GET" and rest in FILES:
+                name, ctype = FILES[rest]
+                headers = {"Content-Security-Policy": CSP, "X-Frame-Options": "DENY"}
+                return self.send(200, (WEB_DIR / name).read_bytes(), ctype, headers)
+            if rest.startswith("api/"):
+                return self.admin_api(method, rest[4:])
+            self.send(404, {"error": "not found"})
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except ha.TokenRefused:
+            self.send(503, {"error": "ha_token" if env("HA_TOKEN") else "ha_token_missing"})
+        except (OSError, ha.HaError) as e:
+            log(f"error: {type(e).__name__}: {e}"[:300])
+            self.send(503, {"error": "unreachable"})
+        except Exception:
+            traceback.print_exc()
+            self.send(500, {"error": "internal"})
+
+    def tablet(self, method, path):
+        """The paired tablet's endpoints (the hub also checks the cookie before proxying)."""
+        if not tablet_paired(self):
+            return self.send(401, {"error": "unpaired"})
+        if path == "/api/hello" and method == "POST":
+            S.tablet_seen = time.time()
+            return self.send(204)
+        if path == "/api/contacts" and method == "GET":
+            return self.send(200, tablet_contacts())
+        parts = path.strip("/").split("/")  # api / contacts / <id> / photo
+        if method == "GET" and len(parts) == 4 and parts[1] == "contacts" and parts[3] == "photo":
+            known = {c["id"] for c in tablet_contacts()}
+            if parts[2] in known:
+                return self.photo(parts[2], 256)
+        self.send(404, {"error": "not found"})
+
+    def photo(self, person_id, size):
+        image_id = family.photo_id(person_id)
+        data, ctype = family.image(image_id, size) if image_id else (None, None)
+        if not data:
+            return self.send(404, {"error": "no photo"})
+        self.send(200, data, ctype, {"Cache-Control": "private, max-age=300"})
+
+    def admin_api(self, method, rest):
+        token = cookies(self.headers.get("Cookie")).get(COOKIE)
+        if method != "GET" and self.headers.get("X-NonnaHub") != "1":
+            return self.send(404, {"error": "not found"})  # not our page (no CORS preflight is ever answered)
+
+        if rest == "session" and method == "GET":
+            s = S.session(token)
+            return self.send(200, {"user": s["name"] if s else None, "lang": env("NONNA_LANG") or "en",
+                                   "senior": env("SENIOR_NAME"), "photos": env("ENABLE_PHOTOS") == "1",
+                                   "meet": env("ENABLE_MEET") == "1", "hub": env("HUB_URL"),
+                                   "care": env("CARE_URL")})
+        if rest == "login" and method == "POST":
+            return self.login()
+        if rest == "logout" and method == "POST":
+            S.end(token or "")
+            return self.send(200, {"ok": True}, headers={"Set-Cookie": self.session_cookie("", 0)})
+
+        if rest == "health" and method == "GET" and (tablet_paired(self) or S.session(token)):
+            return self.send(200, api_health())
+        if not S.session(token):
+            return self.send(401, {"error": "login"})
+        if rest == "status" and method == "GET":
+            return self.send(200, api_status())
+        if rest == "family" and method == "GET":
+            return self.send(200, api_family())
+        if rest == "family" and method == "POST":
+            code, res = api_add(self.json_body())
+            return self.send(code, res)
+        if rest == "family/check" and method == "POST":
+            return self.send(200, api_check(self.json_body()))
+        if rest == "family/suggest" and method == "POST":
+            body = self.json_body()
+            return self.send(200, {"username": family.slug(str(body.get("name", ""))),
+                                   "password": family.readable_password()})
+        if rest == "family/share-album" and method == "POST":
+            code, res = api_share_all()
+            return self.send(code, res)
+        if rest == "family/order" and method == "POST":
+            order = self.json_body().get("order")
+            if not isinstance(order, list) or not all(isinstance(x, str) and ID_RE.fullmatch(x) for x in order):
+                return self.send(422, {"error": "invalid"})
+            family.set_order(order[:500])
+            S.contacts_cache = (0.0, None)
+            return self.send(200, {"ok": True})
+        if rest == "family/phone-test" and method == "POST":
+            entity = str(self.json_body().get("entity", ""))
+            if not re.fullmatch(r"device_tracker\.[a-z0-9_]+", entity):
+                return self.send(422, {"error": "phone_unknown"})
+            ok = family.test_phone(entity)
+            log("test alert sent" if ok else "test alert failed")
+            return self.send(200 if ok else 422, {"ok": True} if ok else {"error": "phone_unknown"})
+        if rest == "tablet" and method == "GET":
+            return self.send(200, api_tablet())
+        if rest == "tablet/qr.svg" and method == "GET":
+            link = start_link()
+            if not link:
+                return self.send(404, {"error": "no_link"})
+            return self.send(200, qr.svg(link), "image/svg+xml",
+                             {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
+        if rest == "tablet/note" and method == "POST":
+            code, res = api_note(self.json_body())
+            return self.send(code, res)
+        if rest == "tablet/ring" and method == "POST":
+            on = bool(self.json_body().get("on"))
+            family.ring(on)
+            log("tablet ringing from the dashboard" if on else "tablet ringing stopped from the dashboard")
+            return self.send(200, {"ringing": "on" if on else "off"})
+        parts = rest.split("/")  # family / <person id> / photo|tablet|remove|password
+        if len(parts) == 3 and parts[0] == "family" and ID_RE.fullmatch(parts[1]):
+            pid, what = parts[1], parts[2]
+            if what == "photo" and method == "GET":
+                return self.photo(pid, 512)
+            if what == "photo" and method == "PUT":
+                ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip()
+                if ctype not in ("image/jpeg", "image/png"):
+                    return self.send(415, {"error": "photo_type"})
+                try:
+                    data = self.body(MAX_PHOTO)
+                except ValueError:
+                    return self.send(413, {"error": "photo_size"})
+                try:
+                    family.set_photo(pid, data, ctype)
+                except LookupError:
+                    return self.send(404, {"error": "not found"})
+                S.contacts_cache = (0.0, None)
+                return self.send(200, {"ok": True})
+            if what == "tablet" and method == "POST":
+                family.set_hidden(pid, not bool(self.json_body().get("show")))
+                S.contacts_cache = (0.0, None)
+                return self.send(200, {"ok": True})
+            if what in ("remove", "password") and method == "POST":
+                try:
+                    code, res = (api_remove if what == "remove" else api_password)(pid, self.json_body())
+                except LookupError:
+                    return self.send(404, {"error": "not found"})
+                return self.send(code, res)
+        self.send(404, {"error": "not found"})
+
+    def login(self):
+        wait = S.throttled()
+        if wait:
+            return self.send(429, {"error": "throttled", "wait": wait})
+        body = self.json_body()
+        username = str(body.get("username", "")).strip().casefold()
+        password = str(body.get("password", ""))
+        code = str(body.get("code", "")).strip() or None
+        if not username or not password:
+            return self.send(422, {"error": "invalid_auth"})
+        try:
+            access, refresh = ha.login(username, password, code)
+        except ha.LoginError as e:
+            if e.code in ("invalid_auth", "invalid_code"):
+                S.failed()
+                log("failed dashboard login")
+            return self.send(401 if e.code != "login_failed" else 503, {"error": e.code})
+        try:
+            with ha.Ws(access) as ws:
+                me = ws.call("auth/current_user")
+        finally:
+            ha.revoke(refresh)  # the dashboard keeps its own session, not HA's
+        if not me.get("is_admin"):
+            S.failed()
+            return self.send(403, {"error": "not_admin"})
+        token = S.new_session(me.get("name") or username)
+        log("dashboard login")
+        self.send(200, {"user": me.get("name") or username},
+                  headers={"Set-Cookie": self.session_cookie(token, SESSION_HOURS * 3600)})
+
+
+def main():
+    port = int(os.environ.get("ADMIN_PORT_INTERNAL", "8000"))
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    server.daemon_threads = True
+    log(f"NonnaHub admin dashboard listening on port {port}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

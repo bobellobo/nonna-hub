@@ -17,7 +17,7 @@ Home Assistant s'ouvre sur le tableau de bord **NonnaHub** (aussi dans son menu 
 1. Installez l'appli **Home Assistant** ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) et connectez-vous avec le lien aidants, le nom d'utilisateur et le mot de passe du message de l'administrateur.
 2. Autorisez les notifications quand l'appli le demande. C'est tout : chaque téléphone connecté à l'appli reçoit les alertes automatiquement, livrées tout de suite même téléphone en veille. Elles apparaissent aussi dans le panneau **Notifications** de Home Assistant.
    Pour exclure un téléphone, ou ajouter d'autres moyens d'alerte, l'administrateur modifie **Paramètres > Automatisations et scènes > Scripts > « NonnaHub – Alert family »**.
-3. Testez avec le bouton **Urgence** de la tablette. Prévenez tout le monde avant !
+3. Demandez à l'administrateur d'appuyer sur **Envoyer un test** à côté de votre téléphone (tableau de bord d'administration, page **Famille**) : seul votre téléphone le reçoit. Pour un test complet, utilisez le bouton **Urgence** de la tablette, mais prévenez tout le monde avant !
 
 Vous êtes prévenu quand :
 - 🚨 le bouton **Urgence** est confirmé : appelez tout de suite ;
@@ -40,7 +40,7 @@ Un compte créé à la main dans Immich (**Administration > Utilisateurs**) reç
 La tablette n'affiche que les photos de cet album. Vous pouvez renommer l'album, le diaporama le suit. S'il est supprimé, `./INSTALL.sh update` en crée un nouveau.
 
 ## Appels vidéo
-- **Quand la tablette vous appelle :** vous recevez la notification 📞, ouvrez le lien.
+- **Quand la tablette vous appelle :** vous recevez la notification 📞 : touchez-la (ou ouvrez le lien) pour rejoindre l'appel. Quand votre proche appuie sur **Appel vidéo**, la tablette affiche les membres de la famille avec leur photo, et **Toute la famille**. Si elle vous choisit, seuls vos téléphones sont prévenus ; **Toute la famille** prévient tout le monde. Une personne dont le téléphone n'est pas encore configuré ne peut pas être appelée seule : un appel vers elle prévient tout le monde.
 - **Pour appeler la tablette (la faire sonner) :**
   1. Ouvrez le lien de la salle vidéo (`./INSTALL.sh links` l'affiche).
   2. Sur le tableau de bord **NonnaHub** de Home Assistant, activez **Faire sonner la tablette**. Le tableau de bord a aussi un lien **Rejoindre la salle vidéo**.

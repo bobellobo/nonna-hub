@@ -18,6 +18,12 @@
 		respond `{"lang":"{$NONNA_LANG}","seniorName":"{$SENIOR_NAME}","meetUrl":"{$TABLET_MEET_URL}","photosUrl":"{$TABLET_PHOTOS_URL}","cookieDomain":"{$COOKIE_DOMAIN}"}` 200
 	}
 
+	# Admin dashboard (admin/server.py, the `admin` container). It has its own login.
+	@admin path /admin /admin/*
+	handle @admin {
+		reverse_proxy admin:8000
+	}
+
 	handle /api/* {
 		header Cache-Control no-store
 		route {
@@ -65,6 +71,15 @@
 				reverse_proxy immich-server:2283 {
 					header_up x-api-key "{$IMMICH_API_KEY}"
 					header_up -Cookie
+					header_up -X-Forwarded-For
+				}
+			}
+
+			# The family members the tablet can call (names and photos), and the tablet's "I'm
+			# online" signal for the dashboard: served by the admin container.
+			@admin_api path /api/contacts /api/contacts/* /api/hello
+			handle @admin_api {
+				reverse_proxy admin:8000 {
 					header_up -X-Forwarded-For
 				}
 			}

@@ -251,9 +251,10 @@ button.tile:active {
   overflow-wrap: anywhere;
 }
 
-/* ---- incoming call */
+/* ---- incoming call: above every other screen and dialog (photos, a call being picked, the
+   emergency result…), so a ring is never hidden; only "not paired" (60) covers it. */
 .ring-screen {
-  z-index: 45;
+  z-index: 55;
   background: var(--n-call);
   color: var(--n-on-colour);
   display: flex;

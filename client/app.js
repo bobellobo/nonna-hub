@@ -167,8 +167,9 @@
 
   // --- Incoming calls (the family "rings" the tablet from Home Assistant) ---
   // The hub exposes input_boolean.nonnahub_incoming_call. While it is on, a full-screen
-  // "Answer" screen rings. Answering opens the call; the call-started webhook then clears the
-  // flag in Home Assistant. "Not now" only hides this ring (identified by last_changed).
+  // "Answer" screen rings, on top of whatever is shown (photos, a dialog, the emergency result).
+  // Answering opens the call; the call-started webhook then clears the flag in Home Assistant.
+  // "Not now" only hides this ring (identified by last_changed).
   let ringing = null;      // last_changed of the ring being shown
   let dismissedRing = null;
   let ringAudio = null;
@@ -250,6 +251,7 @@
   function answerRing() {
     dismissedRing = ringing; // don't ring again after hanging up if HA hasn't cleared it yet
     stopRinging();
+    closeModal(); // e.g. the emergency result: the call takes the whole screen
     closePicker();
     closePhotos();
     openVideoCall(null, true);

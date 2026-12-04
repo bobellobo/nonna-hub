@@ -538,10 +538,11 @@ class Handler(BaseHTTPRequestHandler):
             S.contacts_cache = (0.0, None)
             return self.send(200, {"ok": True})
         if rest == "family/phone-test" and method == "POST":
-            entity = str(self.json_body().get("entity", ""))
+            body = self.json_body()
+            entity = str(body.get("entity", ""))
             if not re.fullmatch(r"device_tracker\.[a-z0-9_]+", entity):
                 return self.send(422, {"error": "phone_unknown"})
-            ok = family.test_phone(entity)
+            ok = family.test_phone(entity, str(body.get("lang", "")))
             log("test alert sent" if ok else "test alert failed")
             return self.send(200 if ok else 422, {"ok": True} if ok else {"error": "phone_unknown"})
         if rest == "tablet" and method == "GET":

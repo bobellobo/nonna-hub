@@ -170,6 +170,7 @@
 
   function openNote() {
     openModal(t.noteTitle, $("latest-message").textContent, [{ label: t.close, onClick: closeModal }]);
+    $("modal").classList.add("is-note"); // its text follows the note size; closeModal resets it
   }
 
   // --- Incoming calls (the family "rings" the tablet from Home Assistant) ---

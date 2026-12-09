@@ -340,6 +340,8 @@
       try { localStorage.setItem(LANG_KEY, lang); } catch (e) { /* private mode: this visit only */ }
     }
     translate();
+    // Messages already shown were written in the old language: clear them.
+    document.querySelectorAll('[role="status"], [role="alert"]').forEach((e) => { e.textContent = ""; });
     document.querySelectorAll(".lang-select").forEach((sel) => { sel.value = lang; });
     if (!$("app").hidden) startApp(); // redraw the open page in the new language
   }
@@ -1196,6 +1198,11 @@
     const chosen = savedLang();
     setLang(TEXTS[chosen] ? chosen : info.lang);
     $("login-form").addEventListener("submit", submitLogin);
+    // A link or a typed address with another #page, while the dashboard is already open.
+    window.addEventListener("hashchange", () => {
+      const wanted = location.hash.slice(1);
+      if (!$("app").hidden && wanted !== page && SECTIONS.some(([n]) => n === wanted)) go(wanted);
+    });
     $("logout").onclick = async () => { await api("POST", "logout", {}).catch(() => {}); location.reload(); };
     $("status-refresh").onclick = loadStatus;
     $("add-open").onclick = openAdd;

@@ -112,7 +112,10 @@
 		}
 	}
 
+	# The tablet page's files: the browser checks with the server each time (a 304 while unchanged),
+	# so after an update it never runs an old app.js with a new styles.css.
 	handle {
+		header Cache-Control no-cache
 		root * /srv
 		file_server
 	}

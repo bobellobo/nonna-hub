@@ -117,6 +117,10 @@ body {
    room than "Large" and Emergency stays on screen; the rest is behind Read more. */
 html[data-note-size="large"] .note-text { font-size: var(--n-fs-2xl); }
 html[data-note-size="larger"] .note-text { font-size: var(--n-fs-3xl); -webkit-line-clamp: 2; line-clamp: 2; }
+/* The whole note (Read more) at least as big as on the home screen. */
+html[data-note-size="large"] .is-note .modal p { font-size: var(--n-fs-2xl); }
+html[data-note-size="larger"] .is-note .modal p { font-size: var(--n-fs-3xl); }
+html[data-note-size] .is-note .modal { max-width: 52rem; }
 
 /* ---- the three buttons */
 .grid {

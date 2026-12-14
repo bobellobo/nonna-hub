@@ -2,10 +2,12 @@
 # NonnaHub installer for Linux / macOS.
 #
 #   ./INSTALL.sh             first install, or re-configure + restart
-#   ./INSTALL.sh caddy       (existing Caddy) copy NonnaHub's config to /etc/caddy and reload
-#   ./INSTALL.sh ha-token    paste the Home Assistant token (enables the family note)
-#   ./INSTALL.sh immich-key  paste the Immich API key (enables the tablet slideshow)
-#   ./INSTALL.sh status      show containers and health
+#   ./INSTALL.sh caddy       (existing Caddy) copy NonnaHub's config to /etc/caddy and reload (= step proxy)
+#   ./INSTALL.sh step NAME   do or redo one setup step: basics, access, features, services, proxy,
+#                            homeassistant, photos, family
+#   ./INSTALL.sh ha-token    same as: step homeassistant
+#   ./INSTALL.sh immich-key  same as: step photos
+#   ./INSTALL.sh status      show containers, health and the setup checklist
 #   ./INSTALL.sh update      pull new images and restart
 #   ./INSTALL.sh links       print the access links again
 #   ./INSTALL.sh logs [svc]  follow logs
@@ -45,8 +47,10 @@ check_prereqs() {
 }
 
 # ------------------------------------------------------------------ wizard runner
+host_python() { command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null; }
+
 wizard() {
-  if command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null; then
+  if host_python; then
     NONNA_HOST_OS="$(uname -s | tr '[:upper:]' '[:lower:]')" python3 "$ROOT/installer/wizard.py" "$@"
   else
     # immich-album talks to the Immich API: join the Immich container's network to reach it.
@@ -119,9 +123,15 @@ start_stack() {
 # old copy, and `up -d` doesn't recreate an unchanged container. Home Assistant only reads its
 # packages at start-up. So recreate the (stateless) hub and restart Home Assistant.
 apply_repo_changes() {
-  bold "Applying the new NonnaHub files (hub page/API and Home Assistant package)"
-  compose up -d --force-recreate --no-deps hub >/dev/null
+  bold "Applying the new NonnaHub files (hub page/API, Caddy config, Home Assistant package)"
+  compose up -d --force-recreate --no-deps hub admin >/dev/null
   compose restart homeassistant >/dev/null
+  # The edge Caddyfile was regenerated (wizard upgrade-env): give it to whichever Caddy serves it.
+  if [[ ",$(env_get COMPOSE_PROFILES)," == *",edge,"* ]]; then
+    compose up -d --force-recreate --no-deps edge >/dev/null
+  elif [[ "$(env_get PROXY_MODE)" == "host" ]] && ! cmp -s "$DOCKER_DIR/caddy/generated/edge.Caddyfile" "$HOST_CADDY_COPY"; then
+    host_caddy
+  fi
 }
 
 # Admin calls to Home Assistant (installer/ha_api.py runs inside its container, with HA's own
@@ -132,25 +142,66 @@ ha_api() {
     python3 - "$@" < "$ROOT/installer/ha_api.py" || true
 }
 
+# Home Assistant's reverse-proxy setting (UI-only since HA 2026.8), done over its API: stored,
+# checked through the care link, then confirmed. A no-op when it is already in place.
+ha_proxy() { ha_api reverse-proxy "$(wizard url care | tr -d '\r')"; }
+
 paste_ha_token() {
   echo
   bold "Home Assistant token"
-  echo "  The caregiver link shows '400: Bad Request' until reverse-proxy access is allowed (one time)."
+  echo "  The caregiver link answers '400: Bad Request' until this is done: the installer then allows it."
   echo "  1. Open Home Assistant DIRECTLY, not through the link:"
   echo "       from your computer: ssh -L 8123:127.0.0.1:$(env_get HA_PORT) $(id -un)@<this-server>"
   echo "       then browse to http://localhost:8123 (or open that address on this machine if it has a screen)."
   echo "  2. Create the owner account."
-  echo "  3. Settings > System > Network > HTTP server: enable 'Use X-Forwarded-For', add trusted proxies"
-  echo "     127.0.0.1, ::1, 172.16.0.0/12, save, then CONFIRM the new settings within 5 minutes."
-  echo "  4. Click your name (bottom-left) > Security > Long-lived access tokens > Create token."
-  echo "  5. Paste it here (or press Enter to do it later with ./INSTALL.sh ha-token)."
+  echo "  3. Click your name (bottom-left) > Security > Long-lived access tokens > Create token."
+  echo "  4. Paste it here (or press Enter to do it later with ./INSTALL.sh ha-token)."
   read -r -p "  Token: " token || true
   if [[ -n "${token:-}" ]]; then
     wizard set HA_TOKEN "$token"
-    compose up -d hub >/dev/null
+    compose up -d hub admin >/dev/null
     ok "Token saved, the tablet will now show the family note."
-    ha_api default-dashboard
   fi
+}
+
+# The Home Assistant step (installer/steps.py): creates the owner account through HA's
+# onboarding API, or logs in to an existing one, to get the token; then the reverse-proxy
+# setting and the dashboard. Steps talk to Docker, so they need the host's Python; without it,
+# fall back to pasting a token by hand.
+ha_step() {
+  if host_python; then
+    wizard step homeassistant || true
+  else
+    [[ -z "$(env_get HA_TOKEN)" ]] && paste_ha_token
+    ha_proxy; ha_api default-dashboard
+  fi
+}
+
+# The photos step (installer/steps.py): creates the Immich admin account, or logs in to it, to
+# get the API key; then the tablet album. Without the host's Python, paste the key by hand.
+photos_step() {
+  [[ ",$(env_get COMPOSE_PROFILES)," == *",photos,"* ]] || return 0
+  if host_python; then
+    wizard step photos || true
+  elif [[ -z "$(env_get IMMICH_API_KEY)" ]]; then
+    paste_immich_key
+  else
+    tablet_album
+  fi
+}
+
+# The family step (installer/steps.py): a Home Assistant and an Immich account per person, the
+# tablet album shared with them, and a message to send them. Redo it to add people later.
+family_step() {
+  if host_python; then
+    wizard step family || true
+  else
+    warn "Add the family's accounts by hand in Home Assistant and Immich (docs/*/03-*)."
+  fi
+}
+
+need_host_python() {
+  host_python || die "This needs Python 3.9 or newer on this machine: sudo apt install python3"
 }
 
 paste_immich_key() {
@@ -170,7 +221,7 @@ paste_immich_key() {
 # Create (or find) the "Tablet" album and point the slideshow at it. Safe to re-run.
 tablet_album() {
   wizard immich-album
-  compose up -d slideshow hub >/dev/null
+  compose up -d slideshow hub admin >/dev/null
 }
 
 # Existing Caddy on the host (PROXY_MODE=host): it runs as the `caddy` user, which usually
@@ -212,6 +263,13 @@ host_caddy() {
 install() {
   check_prereqs
   echo
+  # With the host's Python, the whole installation runs as steps (installer/steps.py).
+  if host_python; then
+    wizard install
+    return
+  fi
+  # Fallback: the questions in a container, the rest here.
+  warn "Python 3.9+ was not found: some steps will ask you to do things by hand (sudo apt install python3 avoids that)."
   wizard configure
   read -r -p "Start NonnaHub now? / Démarrer maintenant ? [Y/n] " go || true
   [[ "${go:-y}" =~ ^[nN] ]] && { echo "Run ./INSTALL.sh again when ready."; exit 0; }
@@ -220,27 +278,28 @@ install() {
   wizard summary
   # The links above only work once the host's Caddy serves the generated file.
   [[ "$(env_get PROXY_MODE)" == "host" ]] && host_caddy
-  [[ -z "$(env_get HA_TOKEN)" ]] && paste_ha_token
-  if [[ ",$(env_get COMPOSE_PROFILES)," == *",photos,"* && -z "$(env_get IMMICH_API_KEY)" ]]; then
-    paste_immich_key
-  fi
+  ha_step
+  photos_step
+  family_step
   echo
-  bold "Done. Next: set up the tablet (docs/*/02-*) and the family (docs/*/03-*)."
+  bold "Done. Next: set up the tablet (docs/*/02-*). Add family members later with: ./INSTALL.sh step family"
 }
 
 [[ -f "$ENV_FILE" || "${1:-install}" == "install" ]] || die "Not configured yet. Run ./INSTALL.sh first."
 
 case "${1:-install}" in
   install)    install ;;
-  caddy)      host_caddy ;;
-  ha-token)   paste_ha_token ;;
-  immich-key) paste_immich_key ;;
-  status)     compose ps; health ;;
-  update)     check_prereqs; wizard ha-bootstrap; start_stack; apply_repo_changes; health
-              ha_api default-dashboard
-              [[ ",$(env_get COMPOSE_PROFILES)," == *",photos,"* ]] && tablet_album; true ;;
+  caddy)      if host_python; then wizard step proxy; else host_caddy; fi ;;
+  step)       need_host_python; shift; wizard step "$@" ;;
+  ha-token)   ha_step ;;
+  immich-key) photos_step ;;
+  status)     compose ps; if host_python; then wizard status || true; else health; fi ;;
+  update)     check_prereqs; wizard upgrade-env; wizard ha-bootstrap
+              if host_python; then wizard step services || true; else start_stack; fi
+              apply_repo_changes; host_python || health
+              ha_step; photos_step ;;
   links)      wizard summary ;;
   logs)       shift; compose logs -f --tail 100 "$@" ;;
   stop)       compose down ;;
-  *)          sed -n '2,13p' "$0"; exit 2 ;;
+  *)          sed -n '2,16p' "$0"; exit 2 ;;
 esac

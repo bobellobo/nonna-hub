@@ -33,7 +33,7 @@ sudo usermod -aG docker $USER   # puis déconnectez-vous et reconnectez-vous
    ```
    import /etc/caddy/nonnahub.Caddyfile
    ```
-   puis vérifie la configuration et recharge Caddy. **Supprimez les anciens blocs pour les mêmes noms** de votre Caddyfile : Caddy refuse un site défini deux fois. Après une relance manuelle de l'assistant, mettez la copie à jour avec `./INSTALL.sh caddy`.
+   puis vérifie la configuration et recharge Caddy. **Supprimez les anciens blocs pour les mêmes noms** de votre Caddyfile : Caddy refuse un site défini deux fois. Après un changement des réglages d'accès, mettez la copie à jour avec `./INSTALL.sh step proxy`.
 
 ### Mode Tailscale (Linux)
 1. Créez un compte gratuit sur [tailscale.com](https://tailscale.com) et [installez Tailscale](https://tailscale.com/download/linux) sur le serveur : `sudo tailscale up`.
@@ -52,51 +52,87 @@ cd nonna-hub
 ./INSTALL.sh        # Windows : INSTALL.bat
 ```
 
-L'assistant :
-1. vérifie Docker,
-2. demande la langue, le prénom de la personne âgée, le fuseau horaire, le mode de connexion et les services à activer,
-3. écrit `docker/.env` (avec des secrets aléatoires), la configuration Caddy et les fichiers de départ de Home Assistant,
-4. télécharge et démarre tout, puis vérifie que chaque service répond,
-5. affiche **vos liens**. Gardez l'*adresse de démarrage de la tablette* privée : elle contient la clé de la tablette.
+L'installateur vérifie Docker, puis enchaîne ces étapes :
 
-Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs par défaut et les secrets sont conservés.
+| Étape | Ce qu'elle fait |
+|---|---|
+| **basics** | demande la langue, le prénom de la personne âgée et le fuseau horaire |
+| **access** | demande comment la famille se connecte (domaine, Tailscale ou Wi-Fi maison), vérifie le DNS du domaine |
+| **features** | demande les services à activer (photos, appels vidéo) et où ranger les données ; écrit `docker/.env` (avec des secrets aléatoires), la configuration Caddy et les fichiers de départ de Home Assistant |
+| **services** | télécharge et démarre tout, puis vérifie que chaque service répond |
+| **proxy** | donne la configuration à Caddy (le vôtre, ou celui fourni) et vérifie chaque lien en HTTPS |
+| **homeassistant**, **photos**, **family** | les comptes : voir la section 4 |
 
-> **Bientôt : la configuration dans le navigateur, sans SSH.** L'installateur posera bientôt ici seulement les premières questions (langue, mode de connexion, domaine), puis donnera un lien pour terminer tout le reste dans votre navigateur, depuis un ordinateur ou un téléphone :
-> - **mode domaine :** `https://<votre domaine>/setup/…`, via le HTTPS de NonnaHub ;
-> - **modes Wi-Fi maison et Tailscale :** l'adresse du serveur sur votre réseau.
+Il se termine par **vos liens** (adresse de démarrage de la tablette, tableau de bord d'administration, famille/aidants, photos, salle vidéo) ; `./INSTALL.sh links` les réaffiche. Gardez l'*adresse de démarrage de la tablette* privée : elle contient la clé de la tablette.
+
+Relancer `./INSTALL.sh` est sans risque : vos réponses deviennent les valeurs par défaut et les secrets sont conservés. Chaque étape peut aussi être refaite seule, ex. `./INSTALL.sh step access` pour changer de domaine (puis `step services` et `step proxy` pour l'appliquer). `./INSTALL.sh status` affiche ✔ ou ✘ pour chaque étape, avec la raison.
+
+> **Windows :** rien à installer à part Docker Desktop. Au premier lancement, `INSTALL.bat` télécharge le Python portable officiel de python.org (« embeddable »), environ 12 Mo, dans `installer\.python`, vérifie sa somme de contrôle et l'utilise pour les mêmes étapes que sous Linux. Rien n'est installé dans Windows et aucun droit administrateur n'est nécessaire. Si ce téléchargement échoue (pas d'internet, proxy qui bloque python.org), il se rabat sur un Python 3.9+ installé, ou sur les étapes à la main ci-dessous.
 >
-> Le lien ne fonctionne que pendant la configuration. L'étape Home Assistant ci-dessous deviendra alors automatique (sans tunnel SSH), et sous Windows l'installateur récupérera seul un Python portable. En attendant, suivez les étapes ci-dessous.
+> **Sans Python 3.9+** (`sudo apt install python3` sur Debian/Ubuntu/Raspberry Pi OS), les questions tournent dans un petit conteneur et quelques étapes vous demandent d'agir à la main : elles sont signalées plus bas.
 
-## 4. Terminer la configuration (5 minutes)
+## 4. Les comptes (5 minutes, dans le terminal)
 
 **Home Assistant** (lien « Famille / aidants ») :
 
-Tant que l'étape 3 ci-dessous n'est pas faite, le lien aidants répond **« 400: Bad Request »**. C'est normal : Home Assistant refuse les requêtes venant d'un reverse proxy tant que vous ne l'avez pas autorisé dans ses propres réglages, et depuis la version 2026.8 cela ne se fait que dans son interface, via une connexion *directe*.
+L'installateur fait cette partie dans le terminal, **sans ouvrir Home Assistant et sans tunnel SSH** :
+- **Première installation :** il demande **votre** nom, un nom d'utilisateur et un mot de passe (8 caractères minimum, saisi deux fois et non affiché). Cela crée le **compte propriétaire** Home Assistant, avec lequel vous gérerez NonnaHub (les membres de la famille auront leur propre compte ensuite). Il termine aussi les écrans d'accueil de Home Assistant (fuseau horaire et langue repris de l'assistant).
+- **Home Assistant a déjà un propriétaire** (réinstallation, ou jeton supprimé) : il vous demande de vous connecter avec ce compte administrateur, avec le code à deux facteurs si vous l'avez activé (sinon, laissez-le vide). Ou choisissez **Coller un jeton longue durée** (dans Home Assistant : votre nom > **Sécurité** > **Jetons d'accès longue durée**).
 
-1. Ouvrez Home Assistant **directement**, sans passer par le proxy :
-   - sur un VPS, depuis votre ordinateur : `ssh -L 8123:127.0.0.1:8123 vous@votre-serveur`, puis allez sur **http://localhost:8123** (gardez la fenêtre SSH ouverte jusqu'à ce que l'étape 3 soit **confirmée** : si elle se ferme avant, Home Assistant annule le réglage au bout de 5 minutes et le lien aidants affiche de nouveau « 400: Bad Request » ; refaites simplement l'étape 3) ;
-   - sur un serveur maison avec écran : ouvrez **http://localhost:8123** sur le serveur lui-même.
-2. Créez le compte propriétaire et terminez les étapes d'accueil.
-3. **Paramètres > Système > Réseau > Serveur HTTP :** activez **Utiliser X-Forwarded-For**, ajoutez les proxys de confiance `127.0.0.1`, `::1` et `172.16.0.0/12`, puis enregistrez. Home Assistant redémarre ; rechargez la page et **confirmez les nouveaux réglages dans les 5 minutes**, sinon ils sont annulés. Le lien aidants fonctionne alors.
-4. Cliquez sur votre nom (en bas à gauche) > **Sécurité** > **Jetons d'accès longue durée** > **Créer un jeton**, puis copiez-le.
-5. Collez-le quand l'installateur le demande, ou plus tard avec `./INSTALL.sh ha-token`.
+Il crée ensuite son propre jeton, autorise Home Assistant derrière le proxy de NonnaHub (Home Assistant redémarre, environ une minute), vérifie le lien aidants et confirme le réglage, puis fait du tableau de bord **NonnaHub** la page d'accueil de tous. Tant que ce n'est pas fait, le lien aidants répond « 400: Bad Request ». Votre mot de passe n'est enregistré nulle part, seulement le jeton, dans `docker/.env`.
 
-**Immich** (lien « Photos de famille ») :
-1. Ouvrez-le et créez le compte administrateur.
-2. **Paramètres du compte > Clés API > Nouvelle clé API** (gardez toutes les permissions cochées), puis copiez-la.
-3. Collez-la quand l'installateur la demande, ou plus tard avec `./INSTALL.sh immich-key`. L'installateur crée alors un album au nom de la personne (ex. **Photos pour Nonna**) dans ce compte : le diaporama n'affiche que les photos de cet album.
+Refaites-la quand vous voulez avec `./INSTALL.sh step homeassistant` ; elle ne fait que ce qui manque.
 
-Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md).
+> **Sans Python** (Linux sans Python 3.9+, ou Windows si le Python portable n'a pas pu être téléchargé) : l'installateur vous demande encore d'ouvrir Home Assistant directement (**http://localhost:8123** sur le serveur, ou `ssh -L 8123:127.0.0.1:8123 vous@votre-serveur` depuis votre ordinateur), de créer le compte propriétaire, puis de créer un jeton longue durée (votre nom > **Sécurité** > **Jetons d'accès longue durée**) et de le coller. Il règle ensuite lui-même le proxy et le tableau de bord.
+
+**Immich** (lien « Photos de famille »), de la même façon, **sans ouvrir Immich** :
+- **Première installation :** il demande votre nom, un e-mail (seulement pour se connecter ; Immich n'envoie aucun e-mail) et un mot de passe (8 caractères minimum, saisi deux fois). Cela crée l'**administrateur** Immich et passe les écrans d'accueil d'Immich : tous les réglages restent dans **Administration** dans Immich.
+- **Immich a déjà un administrateur :** il vous demande de vous connecter avec, ou choisissez **Coller une clé API** (dans Immich : **Paramètres du compte > Clés API > Nouvelle clé API**, toutes les permissions).
+
+Il crée ensuite sa propre clé API et un album au nom de la personne (ex. **Photos pour Nonna**) : le diaporama n'affiche que les photos de cet album. Refaites-la avec `./INSTALL.sh step photos`.
+
+Sur un domaine public, la page « créer le premier administrateur » d'Immich est ouverte à tous tant qu'aucun administrateur n'existe : le proxy de NonnaHub la refuse donc depuis l'extérieur, et l'installateur crée l'administrateur directement sur le serveur.
+
+> **Sans Python** (Linux sans Python 3.9+, ou Windows si le Python portable n'a pas pu être téléchargé) : ouvrez le lien photos, créez l'administrateur, créez une clé API (**Paramètres du compte > Clés API > Nouvelle clé API**, toutes les permissions) et collez-la quand l'installateur la demande.
+
+**Famille** (à refaire quand vous voulez avec `./INSTALL.sh step family`) : pour chaque personne, l'installateur demande son prénom, un nom d'utilisateur Home Assistant, un e-mail pour Immich et un mot de passe initial (Entrée garde celui proposé, facile à taper). Il crée les deux comptes (pas administrateurs), partage l'album de la tablette avec elle pour qu'elle puisse ajouter des photos, et affiche un message à lui envoyer avec les liens et ses identifiants. Il donne aussi accès à l'album aux comptes Immich créés à la main.
+
+> **Sans Python** (Linux sans Python 3.9+, ou Windows si le Python portable n'a pas pu être téléchargé) : créez les comptes de la famille à la main (Home Assistant : **Paramètres > Personnes > Ajouter une personne** ; Immich : **Administration > Utilisateurs**) et partagez l'album avec eux (ouvrez l'album > **Partager**).
+
+Vérifiez le tout avec `./INSTALL.sh status` : chaque étape affiche ✔, ou ✘ avec la raison.
+
+### Le tableau de bord d'administration
+Une fois installé, NonnaHub a un **tableau de bord d'administration** à `<lien de la tablette>/admin/` (par exemple `https://example.com/admin/` ; `./INSTALL.sh links` l'affiche). Connectez-vous avec votre compte **administrateur** Home Assistant (celui créé pendant l'installation). Il montre :
+- **État :** si la tablette est allumée, combien de téléphones reçoivent les alertes, le mot de la famille et les photos de l'album de la tablette, puis les services en une ligne (détaillés quand l'un d'eux ne répond pas).
+- **Famille :** les personnes que votre proche peut appeler, avec leurs téléphones. **Ajoutez une photo** à chacune : elle s'affiche sur l'écran d'appel de la tablette, pour que votre proche reconnaisse qui elle appelle. Chaque fiche indique aussi si la personne peut ajouter des photos à l'album de la tablette, et sous la liste se trouve un aperçu de l'écran d'appel de la tablette. Décochez **Joignable depuis la tablette** pour retirer la vignette de quelqu'un : il reçoit toujours les appels à toute la famille et les alertes d'urgence. **Ajouter un membre de la famille** crée ses comptes (comme l'étape famille de l'installateur) et vous donne le message à lui envoyer. À côté de chaque téléphone, **Envoyer un test** envoie une notification à ce seul téléphone, pour vérifier qu'il reçoit les alertes. Les boutons ↑ ↓ (pour les personnes sur la tablette) règlent l'ordre des vignettes sur l'écran d'appel de la tablette. Pour un membre de la famille (pas un administrateur), derrière **Plus** : **Nouveau mot de passe** change son mot de passe dans Home Assistant et Immich et vous donne le message à lui envoyer ; **Retirer** supprime son compte et sa personne Home Assistant et ses téléphones (qui ne reçoivent plus les alertes) et, si vous le cochez, son compte Immich avec les photos qu'il a ajoutées.
+- **Tablette :** changer ou retirer le **mot de la famille** affiché sur la tablette, **faire sonner la tablette** (si les appels vidéo sont activés), et **installer une tablette** : le lien de démarrage et son **QR code**, à scanner avec l'appareil photo d'une tablette neuve ou réinitialisée.
+- **Réglages :** ce que montre la tablette, sans relancer l'installateur : le **nom** dans la salutation et les appels vidéo (vide = le nom choisi à l'installation), la **langue de la tablette**, les **boutons** affichés (Appel vidéo, Photos ; le bouton Urgence est toujours là, et la famille peut toujours faire sonner la tablette sans le bouton Appel vidéo), la **taille du mot de la famille** et la **durée de la sonnerie** (de 1 à 10 minutes, 3 par défaut). La tablette applique un changement d'ici deux minutes, une fois revenue à l'écran d'accueil. Ces réglages sont gardés dans le dossier de données (`admin/settings.json`) ; la durée de la sonnerie est gardée dans Home Assistant.
+- **Langue :** le menu en bas de la navigation (et sur l'écran de connexion) passe le tableau de bord en français ou en anglais, pour ce navigateur seulement. Il démarre dans la langue de l'installation. La langue de la tablette se règle dans Réglages.
+
+Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md). Le guide de la famille est [ici](03-guide-aidants.md).
 
 ## Commandes du quotidien
 
 | Commande | Effet |
 |---|---|
-| `./INSTALL.sh status` | Liste des conteneurs et vérifications |
+| `./INSTALL.sh status` | Liste des conteneurs, vérifications et liste des étapes d'installation (✔ / ✘ par étape, et pourquoi) |
+| `./INSTALL.sh step family` | Ajouter un membre de la famille (comptes, album, message à lui envoyer) |
+| `./INSTALL.sh step NOM` | Refaire une étape (basics, access, features, services, proxy, homeassistant, photos, family) : sans risque |
 | `./INSTALL.sh links` | Réaffiche les liens |
-| `./INSTALL.sh update` | Télécharge les nouvelles versions et redémarre |
+| `./INSTALL.sh update` | Applique une mise à jour de NonnaHub (après `git pull`) et redémarre |
 | `./INSTALL.sh logs [service]` | Journaux en direct (ex. `logs homeassistant`) |
 | `./INSTALL.sh stop` | Arrête tout (les données sont conservées) |
+
+## Versions et mises à jour
+Chaque version de NonnaHub utilise des versions exactes de Home Assistant, Immich, Jitsi et du reste, testées ensemble. Une mise à jour ne télécharge jamais seule une version non testée.
+
+Pour mettre à jour : faites d'abord une sauvegarde (voir ci-dessous), puis
+```sh
+git pull
+./INSTALL.sh update
+```
+
+Pour essayer une version plus récente d'un seul service, indiquez-la dans `docker/.env` (ex. `IMMICH_VERSION=v3.5.0` ou `HOMEASSISTANT_VERSION=2026.12.0`) puis lancez `./INSTALL.sh update`. Videz la valeur pour revenir à la version testée. Immich et Home Assistant mettent à jour leur base de données au démarrage : **revenir à une version plus ancienne demande votre sauvegarde**.
 
 ## Sauvegardes
 Tout ce qui compte est dans le dossier `data/` (photos, Home Assistant) et dans les volumes Docker (base de données Immich). En attendant `INSTALL.sh backup` (voir la [feuille de route](../ROADMAP.md)), sauvegardez régulièrement `data/` et `docker/.env`.
@@ -106,8 +142,8 @@ Tout ce qui compte est dans le dossier `data/` (photos, Home Assistant) et dans 
 | Symptôme | Solution |
 |---|---|
 | « port is already allocated » | Un autre programme utilise ce port. Changez le `*_PORT` correspondant dans `docker/.env` et relancez. |
-| La tablette indique « pas encore associée » | Ouvrez une fois sur la tablette l'adresse de démarrage complète (avec `?key=…`). |
-| Le message de la famille ne se met jamais à jour | Le jeton Home Assistant manque ou a été supprimé : `./INSTALL.sh ha-token`. |
+| La tablette indique « Cette tablette n'est pas encore prête » | Ouvrez une fois sur la tablette l'adresse de démarrage complète (avec `?key=…`). |
+| Le message de la famille ne se met jamais à jour | Le jeton Home Assistant manque ou a été supprimé : `./INSTALL.sh step homeassistant`. |
 | L'appel vidéo se connecte mais sans son ni image | Le port UDP 10000 n'est pas joignable : vérifiez le pare-feu/la box, et que l'IP publique saisie dans l'assistant est correcte. |
-| Home Assistant affiche « 400: Bad Request » | L'accès par reverse proxy n'est pas encore autorisé et confirmé : faites l'étape 3 de « Home Assistant » ci-dessus via une connexion directe. |
+| Home Assistant affiche « 400: Bad Request » | L'accès par reverse proxy n'est pas encore autorisé : `./INSTALL.sh step homeassistant` l'autorise de nouveau. |
 | Le diaporama affiche « Forbidden » | Ouvrez-le depuis le bouton Photos de la tablette (le cookie de la clé tablette est nécessaire). |

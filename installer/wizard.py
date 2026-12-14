@@ -12,8 +12,16 @@ Commands:
   get KEY              Print one value from docker/.env.
   url NAME             Print one access link (hub, care, photos, slideshow, meet).
   summary              Print the access links again.
+  upgrade-env          Bring an install up to date after `git pull` (run by INSTALL update):
+                       clear the floating image tags that earlier releases wrote to .env, so
+                       the tested versions pinned in docker-compose.yml apply, and regenerate
+                       the edge Caddyfile from .env.
   ha-bootstrap         Recreate missing Home Assistant starter files from docker/.env
                        (run by INSTALL update; never overwrites existing edits).
+  step NAME            Do (or redo) one setup step; each is safe to re-run. Needs the host's
+                       Python, since steps talk to Docker (see installer/steps.py).
+  status [--json]      Checklist of the setup steps (done / to do, and why).
+  install              The whole installation: the questions, then every step in order.
   immich-album         Find or create the "Photos for <SENIOR_NAME>" album with IMMICH_API_KEY and save its
                        ID as IMMICH_ALBUM_ID (the only album the slideshow shows). Never
                        fails the install: problems are printed as warnings.
@@ -96,12 +104,18 @@ TEXTS = {
         "links": "Your NonnaHub links",
         "tablet_link": "Tablet start URL (keep it private, it contains the tablet key)",
         "care_link": "Family / caregivers (Home Assistant)",
+        "admin_link": "Admin dashboard (status, family, photos; log in with your Home Assistant admin account)",
         "photos_link": "Family photos upload (Immich)",
         "meet_link": "Video room",
         "host_caddy": "Add this line to your existing /etc/caddy/Caddyfile (once), and remove any older blocks for the same names:",
         "host_caddy_perm": "INSTALL.sh copies the generated file there (Caddy cannot read your home folder) and reloads Caddy.",
         "firewall": "Open these ports in your firewall / router: {ports}",
         "invalid": "Invalid value, please try again.",
+        "required": "Required.",
+        "miss_lang": "no language chosen",
+        "miss_tz": "no valid time zone",
+        "miss_access": "the connection mode is not set up",
+        "miss_features": "the features (photos, video, data folder) are not chosen",
         "yes": "y",
     },
     "fr": {
@@ -137,12 +151,18 @@ TEXTS = {
         "links": "Vos liens NonnaHub",
         "tablet_link": "Adresse de démarrage de la tablette (à garder privée, elle contient la clé)",
         "care_link": "Famille / aidants (Home Assistant)",
+        "admin_link": "Tableau de bord d'administration (état, famille, photos ; connexion avec votre compte administrateur Home Assistant)",
         "photos_link": "Envoi des photos de famille (Immich)",
         "meet_link": "Salle d'appel vidéo",
         "host_caddy": "Ajoutez cette ligne à votre /etc/caddy/Caddyfile (une seule fois), et supprimez les anciens blocs pour les mêmes noms :",
         "host_caddy_perm": "INSTALL.sh y copie le fichier généré (Caddy ne peut pas lire votre dossier personnel) et recharge Caddy.",
         "firewall": "Ouvrez ces ports dans votre pare-feu / box : {ports}",
         "invalid": "Valeur invalide, réessayez.",
+        "required": "Requis.",
+        "miss_lang": "aucune langue choisie",
+        "miss_tz": "pas de fuseau horaire valide",
+        "miss_access": "le mode de connexion n'est pas configuré",
+        "miss_features": "les fonctions (photos, vidéo, dossier des données) ne sont pas choisies",
         "yes": "o",
     },
 }
@@ -186,10 +206,51 @@ def write_env(values):
         pass
 
 
+# Image tags that earlier releases wrote into .env. Left there, they would override the versions
+# pinned in docker-compose.yml forever; any other value is a deliberate choice and is kept.
+OLD_FLOATING_TAGS = {
+    "CADDY_VERSION": "2-alpine", "HOMEASSISTANT_VERSION": "stable", "IMMICH_VERSION": "release",
+    "KIOSK_VERSION": "latest", "JITSI_VERSION": "stable",
+}
+
+
+def upgrade_env(v):
+    """Update values written by earlier releases, in place. Returns True if anything changed."""
+    changed = False
+    for key, old in OLD_FLOATING_TAGS.items():
+        if v.get(key) == old:
+            v[key] = ""
+            changed = True
+    return changed
+
+
 # --------------------------------------------------------------------------- prompts
+# Everything the setup says or asks goes through say() and ask*(). In the terminal they print and
+# read stdin; UI can redirect them (None = the terminal).
+UI = None
+
+
+def say(text=""):
+    if UI:
+        UI.say(text)
+    else:
+        print(text, flush=True)
 
 
 def ask(label, default="", validate=None):
+    return UI.ask(label, default, validate) if UI else term_ask(label, default, validate)
+
+
+def ask_yes(label, default=True):
+    return UI.ask_yes(label, default) if UI else term_ask_yes(label, default)
+
+
+def ask_choice(title, options, default):
+    """1-based number of the chosen option."""
+    return UI.choose(title, options, default) if UI else term_choice(title, options, default)
+
+
+def term_ask(label, default="", validate=None):
     while True:
         suffix = f" [{default}]" if default else ""
         try:
@@ -202,18 +263,18 @@ def ask(label, default="", validate=None):
         print("  " + T["invalid"])
 
 
-def ask_yes(label, default=True):
+def term_ask_yes(label, default=True):
     yes = T["yes"]
     default_txt = yes if default else "n"
-    value = ask(label, default_txt, lambda v: v.lower()[:1] in ("y", "o", "n"))
+    value = term_ask(label, default_txt, lambda v: v.lower()[:1] in ("y", "o", "n"))
     return value.lower()[:1] in ("y", "o")
 
 
-def ask_choice(title, options, default):
+def term_choice(title, options, default):
     print(f"\n{title}")
     for i, text in enumerate(options, 1):
         print(f"  {i}) {text}")
-    value = ask(T["choice"], str(default), lambda v: v.isdigit() and 1 <= int(v) <= len(options))
+    value = term_ask(T["choice"], str(default), lambda v: v.isdigit() and 1 <= int(v) <= len(options))
     return int(value)
 
 
@@ -246,19 +307,17 @@ def resolve(host):
         return ""
 
 
-def check_domain(domain):
-    """Look the domain up so typos show at once. Returns False when it should be typed again."""
+def dns_state(domain):
+    """("ok" | "none" | "other", the address found). "other": it points to an address that isn't
+    this server's (checked only where the server knows its public address)."""
     ip = resolve(domain)
     if not ip:
-        print("  ! " + T["dns_none"].format(d=domain))
-        return ask_yes(T["dns_keep"], False)
+        return "none", ""
     # In a container, or behind a home router, the local address says nothing about the public one.
     here = "" if IN_CONTAINER else local_ip()
     if here and ip != here and not ipaddress.ip_address(here).is_private:
-        print("  ! " + T["dns_other"].format(d=domain, ip=ip, here=here))
-        return ask_yes(T["dns_keep"], False)
-    print("  ✔ " + T["dns_ok"].format(d=domain, ip=ip))
-    return True
+        return "other", ip
+    return "ok", ip
 
 
 def local_ip():
@@ -370,6 +429,15 @@ def render_caddyfile(v, urls):
                 "\t}",
                 '\trespond @unpaired "Forbidden" 403',
             ]
+        if name == "photos":
+            # Immich's first-admin sign-up needs no login until an admin exists, and this link is
+            # public from the moment the stack starts. The installer creates the admin through
+            # the loopback port instead, so nobody can claim it from outside. (Immich matches
+            # routes regardless of case and repeated slashes, hence the regexp.)
+            out += [
+                "\t@adminsignup path_regexp (?i)^/+api/+auth/+admin-sign-up",
+                '\trespond @adminsignup "Forbidden" 403',
+            ]
         out.append(f"\treverse_proxy {ups[name]}")
         out += ["}", ""]
     EDGE_CADDYFILE.parent.mkdir(parents=True, exist_ok=True)
@@ -385,7 +453,7 @@ DASHBOARD_TEXTS = {
         "intro": "Everything the family can do with the tablet, in one place.",
         "call": "Video call", "ring": "Ring the tablet", "join": "Join the video room",
         "call_help": "To call: open the video room, then turn on **Ring the tablet**. "
-                     "It rings with a big Answer button and stops by itself after 3 minutes.",
+                     "It rings with a big Answer button and stops by itself after a few minutes.",
         "note": "Note shown on the tablet", "note_name": "Note (type, then press Enter)",
         "history": "Recent activity (emergencies, calls, rings)",
     },
@@ -394,7 +462,7 @@ DASHBOARD_TEXTS = {
         "intro": "Tout ce que la famille peut faire avec la tablette, au même endroit.",
         "call": "Appel vidéo", "ring": "Faire sonner la tablette", "join": "Rejoindre la salle vidéo",
         "call_help": "Pour appeler : ouvrez la salle vidéo, puis activez **Faire sonner la tablette**. "
-                     "Elle sonne avec un grand bouton Répondre et s'arrête seule au bout de 3 minutes.",
+                     "Elle sonne avec un grand bouton Répondre et s'arrête seule au bout de quelques minutes.",
         "note": "Message affiché sur la tablette", "note_name": "Message (tapez, puis Entrée)",
         "history": "Activité récente (urgences, appels, sonneries)",
     },
@@ -457,6 +525,9 @@ def bootstrap_homeassistant(v, urls):
     ha = data_dir / "homeassistant"
     ha.mkdir(parents=True, exist_ok=True)
     (data_dir / "immich" / "library").mkdir(parents=True, exist_ok=True)
+    # The admin dashboard's few files (contacts.json: people hidden from the tablet). Made
+    # here so it belongs to the user, not to root (Docker creates missing bind mounts as root).
+    (data_dir / "admin").mkdir(parents=True, exist_ok=True)
     cfg = ha / "configuration.yaml"
     if not cfg.exists():
         cfg.write_text(HA_TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
@@ -496,116 +567,175 @@ def bootstrap_homeassistant(v, urls):
 # --------------------------------------------------------------------------- commands
 
 
-def configure():
-    global T
+def load_values():
+    """Current answers: docker/.env over the .env.example defaults, brought up to date."""
     old = read_env(ENV_FILE)
-    defaults = read_env(ENV_EXAMPLE)
-    v = {**defaults, **old}
-
+    v = {**read_env(ENV_EXAMPLE), **old}
+    upgrade_env(v)
     # Migrate pre-wizard .env files (HUB_DOMAIN=nonna.example.com).
     if not v.get("BASE_DOMAIN") and is_domain(old.get("HUB_DOMAIN", "")):
         v["BASE_DOMAIN"] = old["HUB_DOMAIN"]
+    return v
 
-    lang = ask("Language / Langue (fr/en)", v.get("NONNA_LANG") or "fr", lambda x: x in TEXTS)
-    T = TEXTS[lang]
-    v["NONNA_LANG"] = lang
-    print("\n" + T["welcome"] + "\n")
 
-    v["SENIOR_NAME"] = ask(T["name"], v.get("SENIOR_NAME", ""), is_safe_text)
-    v["TZ"] = ask(T["tz"], v.get("TZ") or default_timezone(), lambda x: bool(re.match(r"^[A-Za-z_+\-/0-9]+$", x)))
+def use_language(v):
+    global T
+    T = TEXTS.get(v.get("NONNA_LANG"), TEXTS["en"])
 
-    modes = ["public", "tailscale", "lan"]
-    tailscale_label = T["mode_tailscale"] + ("" if HOST_OS == "linux" else " " + T["mode_tailscale_linux"])
-    current = modes.index(v["NONNA_MODE"]) + 1 if v.get("NONNA_MODE") in modes else 1
-    while True:
-        choice = ask_choice(T["mode_title"], [T["mode_public"], tailscale_label, T["mode_lan"]], current)
-        if choice == 2 and HOST_OS != "linux":
-            print("  " + T["mode_tailscale_linux"])
-            continue
-        break
-    mode = modes[choice - 1]
-    v["NONNA_MODE"] = mode
 
+MODES = ["public", "tailscale", "lan"]
+
+
+# What is missing in each group (read only, for the steps' check()). ---------------------------
+def is_timezone(x):
+    return bool(re.match(r"^[A-Za-z_+\-/0-9]+$", x))
+
+
+def is_ts_host(x):
+    return x.endswith(".ts.net") and is_domain(x)
+
+
+def basics_missing(v):
+    t = TEXTS.get(v.get("NONNA_LANG"), TEXTS["en"])
+    out = []
+    if v.get("NONNA_LANG") not in TEXTS:
+        out.append(t["miss_lang"])
+    if not is_timezone(v.get("TZ", "")):
+        out.append(t["miss_tz"])
+    return out
+
+
+def access_complete(v):
+    """The answers the links are built from (DNS aside)."""
+    mode = v.get("NONNA_MODE")
     if mode == "public":
-        domain = v.get("BASE_DOMAIN", "")
-        while True:
-            domain = ask(T["domain"], domain, is_domain).lower()
-            if check_domain(domain):
-                break
-            domain = ""  # don't offer the rejected value as the default
-        v["BASE_DOMAIN"] = domain
-        v["PROXY_MODE"] = "host" if ask_yes(T["proxy"], v.get("PROXY_MODE") == "host") else "bundled"
-        here = "" if IN_CONTAINER else local_ip()
-        if here and ipaddress.ip_address(here).is_private:
-            here = ""
-        guess = v.get("JVB_ADVERTISE_IPS") or here or resolve(v["BASE_DOMAIN"])
-        v["JVB_ADVERTISE_IPS"] = ask(T["public_ip"], guess, is_ip)
-    elif mode == "tailscale":
-        v["PROXY_MODE"] = "bundled"
-        v["TAILSCALE_HOST"] = ask(T["ts_host"], v.get("TAILSCALE_HOST", ""), lambda x: x.endswith(".ts.net") and is_domain(x)).lower()
-        guess = v.get("JVB_ADVERTISE_IPS") or resolve(v["TAILSCALE_HOST"])
-        v["JVB_ADVERTISE_IPS"] = ask(T["ts_ip"], guess, is_ip)
-    else:
-        v["PROXY_MODE"] = "bundled"
-        v["LAN_IP"] = ask(T["lan_ip"], v.get("LAN_IP") or local_ip(), is_ip)
-        v["JVB_ADVERTISE_IPS"] = v["LAN_IP"]
-
-    v["ENABLE_PHOTOS"] = "1" if ask_yes(T["photos"], v.get("ENABLE_PHOTOS", "1") == "1") else "0"
+        return is_domain(v.get("BASE_DOMAIN", "")) and v.get("PROXY_MODE") in ("host", "bundled") \
+            and is_ip(v.get("JVB_ADVERTISE_IPS", ""))
+    if mode == "tailscale":
+        return is_ts_host(v.get("TAILSCALE_HOST", "")) and is_ip(v.get("JVB_ADVERTISE_IPS", ""))
     if mode == "lan":
-        print("  " + T["lan_no_meet"])
-        v["ENABLE_MEET"] = "0"
-    else:
-        v["ENABLE_MEET"] = "1" if ask_yes(T["meet"], v.get("ENABLE_MEET", "1") == "1") else "0"
+        return is_ip(v.get("LAN_IP", ""))
+    return False
 
-    v["DATA_DIR"] = ask(T["data_dir"], v.get("DATA_DIR") or "../data")
 
-    # Secrets: generate once, keep forever (changing them breaks existing data/pairing).
+def access_missing(v):
+    """Missing answers, or DNS names that don't lead to this server."""
+    t = TEXTS.get(v.get("NONNA_LANG"), TEXTS["en"])
+    if not access_complete(v):
+        return [t["miss_access"]]
+    out = []
+    want = v.get("JVB_ADVERTISE_IPS", "")
+    if v["NONNA_MODE"] == "public":
+        for url in build_urls(v).values():
+            name = url.replace("https://", "")
+            ip = resolve(name)
+            if not ip:
+                out.append(t["dns_none"].format(d=name))
+            elif want and ip != want:
+                out.append(t["dns_other"].format(d=name, ip=ip, here=want))
+    elif v["NONNA_MODE"] == "tailscale" and not resolve(v["TAILSCALE_HOST"]):
+        out.append(t["dns_none"].format(d=v["TAILSCALE_HOST"]))
+    return out
+
+
+def features_missing(v):
+    t = TEXTS.get(v.get("NONNA_LANG"), TEXTS["en"])
+    if v.get("ENABLE_PHOTOS") not in ("0", "1") or v.get("ENABLE_MEET") not in ("0", "1") or not v.get("DATA_DIR"):
+        return [t["miss_features"]]
+    return []
+
+
+# Derived values and files. -------------------------------------------------------------------
+def derive(v):
+    """Secrets (generated once, kept forever: changing them breaks data and pairing), compose
+    profiles and the values computed from the answers. Changes v only."""
     for key in SECRET_KEYS:
         if not v.get(key) or v[key].startswith("change-me"):
             v[key] = gen_secret(8) if key == "JITSI_ROOM" else gen_secret()
-
-    # Derived values ---------------------------------------------------------
-    urls = build_urls(v)
-    profiles = [p for p, on in (("photos", v["ENABLE_PHOTOS"]), ("meet", v["ENABLE_MEET"])) if on == "1"]
-    if v["PROXY_MODE"] == "bundled":
+    profiles = [p for p, on in (("photos", v.get("ENABLE_PHOTOS")), ("meet", v.get("ENABLE_MEET"))) if on == "1"]
+    if v.get("PROXY_MODE") == "bundled":
         profiles.append("edge")
     v["COMPOSE_PROFILES"] = ",".join(profiles)
-    if mode == "tailscale":
+    if v.get("NONNA_MODE") == "tailscale":
         v["COMPOSE_FILE"] = "docker-compose.yml:docker-compose.tailscale.yml"
     else:
         v.pop("COMPOSE_FILE", None)  # an empty COMPOSE_FILE confuses docker compose
-    v["COOKIE_DOMAIN"] = v["BASE_DOMAIN"] if mode == "public" else ""
+    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY", "SETUP_PORT"):
+        v.pop(key, None)  # obsolete keys (pre-wizard; SETUP_PORT: the setup page, removed)
+    if not access_complete(v):
+        return
+    urls = build_urls(v)
+    v["HUB_URL"], v["CARE_URL"], v["PHOTOS_URL"] = urls["hub"], urls["care"], urls.get("photos", "")
+    v["COOKIE_DOMAIN"] = v["BASE_DOMAIN"] if v["NONNA_MODE"] == "public" else ""
     v["TABLET_PHOTOS_URL"] = urls.get("slideshow", "")
     v["TABLET_MEET_URL"] = urls["meet"] + "/" + v["JITSI_ROOM"] if "meet" in urls else ""
     v["JITSI_PUBLIC_URL"] = urls.get("meet", "")
-    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY"):
-        v.pop(key, None)  # obsolete pre-wizard keys
 
-    # Port checks ------------------------------------------------------------
-    print()
-    if IN_CONTAINER:
-        print("  " + T["port_skip"])
-    else:
-        checks = [("HUB_PORT", "hub"), ("HA_PORT", "Home Assistant")]
-        if "photos" in profiles:
-            checks += [("PHOTOS_PORT", "Immich"), ("SLIDESHOW_PORT", "slideshow")]
-        if "meet" in profiles:
-            checks += [("MEET_PORT", "Jitsi")]
-        if "edge" in profiles:
-            checks += [("", "80"), ("", "443")]
-        for key, what in checks:
-            port = v[key] if key else what
-            if port_in_use(port):
-                print("  ! " + T["port_busy"].format(port=port, what=what, key=key or "PROXY_MODE"))
 
+def save(v):
+    """derive(), then write docker/.env and, once the access answers exist, the edge Caddyfile and
+    the Home Assistant files. Returns the paths written."""
+    derive(v)
     write_env(v)
-    render_caddyfile(v, urls)
-    ha_dir = bootstrap_homeassistant(v, urls)
+    written = [ENV_FILE]
+    if access_complete(v):
+        urls = build_urls(v)
+        render_caddyfile(v, urls)
+        written += [EDGE_CADDYFILE, bootstrap_homeassistant(v, urls)]
+    return written
 
-    print("\n" + T["written"])
-    for p in (ENV_FILE, EDGE_CADDYFILE, ha_dir):
-        print("  - " + str(p.relative_to(ROOT) if p.is_relative_to(ROOT) else p))
+
+def port_checks(v):
+    say()
+    if IN_CONTAINER:
+        say("  " + T["port_skip"])
+        return
+    profiles = v.get("COMPOSE_PROFILES", "").split(",")
+    checks = [("HUB_PORT", "hub"), ("HA_PORT", "Home Assistant")]
+    if "photos" in profiles:
+        checks += [("PHOTOS_PORT", "Immich"), ("SLIDESHOW_PORT", "slideshow")]
+    if "meet" in profiles:
+        checks += [("MEET_PORT", "Jitsi")]
+    if "edge" in profiles:
+        checks += [("", "80"), ("", "443")]
+    for key, what in checks:
+        port = v[key] if key else what
+        if port_in_use(port):
+            say("  ! " + T["port_busy"].format(port=port, what=what, key=key or "PROXY_MODE"))
+
+
+def configure():
+    """All the questions (the forms of the basics, access and features steps), then the files."""
+    import forms
+    import steps
+    v = load_values()
+    ui = steps.TerminalUI()
+    for name in ("basics", "access", "features"):
+        step = steps.BY_NAME[name]
+        step.store(v, forms.fill_terminal(step, v, ui))
+        use_language(v)
+    derive(v)
+    port_checks(v)
+    written = save(v)
+    say("\n" + T["written"])
+    for p in written:
+        say("  - " + str(p.relative_to(ROOT) if p.is_relative_to(ROOT) else p))
     summary(v)
+
+
+def links(v):
+    """The links recap: printed by `summary` (and `INSTALL links`) and at the end of the install."""
+    global T
+    T = TEXTS.get(v.get("NONNA_LANG", "en"), TEXTS["en"])
+    urls = build_urls(v)
+    say(f"\n=== {T['links']} ===")
+    say(f"  {T['tablet_link']}:\n    {urls['hub']}/?key={v['TABLET_KEY']}")
+    say(f"  {T['admin_link']}:\n    {urls['hub']}/admin/")
+    say(f"  {T['care_link']}:\n    {urls['care']}")
+    if "photos" in urls:
+        say(f"  {T['photos_link']}:\n    {urls['photos']}")
+    if "meet" in urls:
+        say(f"  {T['meet_link']}:\n    {urls['meet']}/{v['JITSI_ROOM']}")
 
 
 def summary(v=None):
@@ -613,25 +743,19 @@ def summary(v=None):
     v = v or read_env(ENV_FILE)
     T = TEXTS.get(v.get("NONNA_LANG", "en"), TEXTS["en"])
     urls = build_urls(v)
-    print(f"\n=== {T['links']} ===")
-    print(f"  {T['tablet_link']}:\n    {urls['hub']}/?key={v['TABLET_KEY']}")
-    print(f"  {T['care_link']}:\n    {urls['care']}")
-    if "photos" in urls:
-        print(f"  {T['photos_link']}:\n    {urls['photos']}")
-    if "meet" in urls:
-        print(f"  {T['meet_link']}:\n    {urls['meet']}/{v['JITSI_ROOM']}")
+    links(v)
 
     if v["NONNA_MODE"] == "public":
         names = [u.replace("https://", "") for u in urls.values()]
-        print("\n" + T["dns_needed"].format(base=v["BASE_DOMAIN"]))
+        say("\n" + T["dns_needed"].format(base=v["BASE_DOMAIN"]))
         for n in names:
             ip, want = resolve(n), v.get("JVB_ADVERTISE_IPS", "")
             mark = "✘ " + T["dns_missing"] if not ip else ("✔ " if ip == want or not want else "! ") + ip
-            print(f"    {n}  ({mark})")
+            say(f"    {n}  ({mark})")
     if v["PROXY_MODE"] == "host":
-        print("\n" + T["host_caddy"])
-        print(f"    import {HOST_CADDY_COPY}")
-        print("  " + T["host_caddy_perm"])
+        say("\n" + T["host_caddy"])
+        say(f"    import {HOST_CADDY_COPY}")
+        say("  " + T["host_caddy_perm"])
 
     ports = []
     if v["NONNA_MODE"] == "public":
@@ -639,8 +763,8 @@ def summary(v=None):
     if v.get("ENABLE_MEET") == "1" and v["NONNA_MODE"] != "tailscale":
         ports.append(f"{v.get('JVB_PORT') or 10000}/udp")
     if ports:
-        print("\n" + T["firewall"].format(ports=", ".join(ports)))
-    print()
+        say("\n" + T["firewall"].format(ports=", ".join(ports)))
+    say()
 
 
 def cmd_set(key, value=None):
@@ -693,18 +817,18 @@ def immich_album():
     except urllib.error.HTTPError as e:
         hint = " Check the API key and that it has the album.read and album.create permissions." \
             if e.code in (401, 403) else ""
-        print(f"  ! Immich answered {e.code} while setting up the '{name}' album.{hint}"
+        say(f"  ! Immich answered {e.code} while setting up the '{name}' album.{hint}"
               " The slideshow shows the whole library until this works"
               " (retry with: INSTALL immich-key).")
         return
     except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
-        print(f"  ! Could not reach Immich at {base} ({e}). The slideshow shows the whole library"
+        say(f"  ! Could not reach Immich at {base} ({e}). The slideshow shows the whole library"
               " until this works (retry with: INSTALL immich-key).")
         return
     v["IMMICH_ALBUM_ID"] = album_id
     write_env(v)
-    print(f"  ✔ {verb} the Immich album '{name}': the slideshow shows only its photos."
-          " Share it with the family in Immich (open the album > Share).")
+    say(f"  ✔ {verb} the Immich album '{name}': the slideshow shows only its photos."
+          " The family step shares it with each family member.")
 
 
 def main(argv):
@@ -716,8 +840,26 @@ def main(argv):
     elif cmd == "ha-bootstrap":
         v = read_env(ENV_FILE)
         bootstrap_homeassistant(v, build_urls(v))
+    elif cmd == "upgrade-env":
+        v = read_env(ENV_FILE)
+        before = dict(v)
+        if upgrade_env(v):
+            print("  \u2714 Image versions: now the ones tested with this NonnaHub release (docker-compose.yml).")
+        derive(v)  # values added by newer releases (e.g. HUB_URL for the admin dashboard)
+        if v != before:
+            write_env(v)
+        render_caddyfile(v, build_urls(v))
     elif cmd == "immich-album":
         immich_album()
+    elif cmd == "step" and len(argv) == 3:
+        import steps
+        return steps.cmd_step(argv[2])
+    elif cmd == "status":
+        import steps
+        return steps.cmd_status("--json" in argv)
+    elif cmd == "install":
+        import steps
+        return steps.cmd_install()
     elif cmd == "set" and len(argv) in (3, 4):
         cmd_set(argv[2], argv[3] if len(argv) == 4 else None)
     elif cmd == "url" and len(argv) == 3:
@@ -732,6 +874,13 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    # Python run with -I (the container) or the Windows embeddable Python (its ._pth file
+    # isolates it) does not put the script's folder on sys.path: `import steps` needs it.
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    if os.name == "nt":
+        os.system("")  # turns on the console's colour codes (VT mode) in older Windows consoles
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8")

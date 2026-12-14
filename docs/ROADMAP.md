@@ -3,7 +3,9 @@
 Tracks what is done, what is deferred, and known limitations. Keep it current when you finish or postpone something.
 
 ## Start here (next session)
-**Next session (2026-12-09 or later): on Windows with Claude in Chrome, run step 1 below.**
+**Next session (2026-12-14 or later): try a fresh install from `main` on a new server** (the first item of **Deploy anywhere** below if that server has a domain and no Caddy of its own), and log every friction point in the **Fresh-install friction log**. Feature work then continues with step 2 below (slideshow settings).
+
+**2026-12-14:** `develop` was merged into `main`, so `main` is the up-to-date version and the one to install from. Step 1 below (the Settings page check) is done.
 
 **State at the end of 2026-12-04:** everything is merged into `develop` and deployed on the VPS (`./INSTALL.sh update` run after the last merge); no open branch or worktree. Done that day: the interface review and design system (phases 0–2), the ring screen above every other screen (it was hidden behind the emergency result), the dashboard saying the senior's name instead of "Nonna", "Joignable depuis la tablette", the dashboard's language menu (phase 4), and the dashboard's **Settings** page (name, tablet language, buttons, note size, ring duration; Home Assistant already has `input_number.nonnahub_ring_minutes`).
 
@@ -28,7 +30,7 @@ Tracks what is done, what is deferred, and known limitations. Keep it current wh
 2. **Dashboard settings and extras, continued:** slideshow settings (immich-kiosk URL parameters: check their names against 0.48.1), then auto-answer with a refusable countdown, reminders, the maintenance view (no GitHub update check for now). See **Dashboard settings and extras** below.
 3. **Interface, what is left:** phase 3, the French rewritten (not translated) and one glossary across the tablet, dashboard, installer and notifications; and the **To check on the VPS** list in the Interface section (slideshow in the hub's frame, the call-screen line with real Jitsi events, the cleared note on the tablet, Fully Kiosk on a real tablet). See **Interface: review, French, language, one design** below.
 4. ~~Backup and restore~~ **postponed (2026-12-04)** by the maintainer, in favour of ease of install, functionality and deploying anywhere. Notes for later: what to save (`docker/.env`, `data/homeassistant` with the SQLite history copied safely, `data/admin` (now with `settings.json`), Immich `upload`/`profile`/`library` and the latest of Immich's own nightly DB dumps in `library/backups/`; not thumbnails, encoded videos, the ML model cache or Jitsi's config), done in a container because some Immich files belong to root; open questions: destination (local only vs off-site) and schedule.
-5. **Then: deploy anywhere for anyone** (decided 2026-12-04, waiting until the maintainer has test machines): see **Deploy anywhere** below. **Jitsi TURN** stays in Next.
+5. **Then: deploy anywhere for anyone** (decided 2026-12-04; a new server is available for the first test since 2026-12-14): see **Deploy anywhere** below. **Jitsi TURN** stays in Next.
 
 Earlier milestones, all done: the terminal-only install, solid after the third wipe and fresh install (2026-12-03); calling one person, verified on real phones (phase C, 2026-12-03; the picker in Fully Kiosk still waits for a real Android tablet); the dashboard actions (phase D, 2026-12-04).
 
@@ -75,7 +77,7 @@ Not yet done on the maintainer's deployment (manual, not code): add the family m
 - [ ] **4. Reminders and scheduled notes.** "Doctor at 3 p.m." shown on the tablet at a set time (once, daily or on chosen weekdays), with a big OK button; a note can expire. Stored in `settings.json`, served by `/api/settings`, times in `TZ`. Later: notify the family when a reminder isn't acknowledged within N minutes (medication).
 - [ ] **5. Maintenance view** (Status page). Versions: Home Assistant and Immich from their APIs, NonnaHub's own version (a `NONNA_VERSION` key written by `upgrade-env`, e.g. the git commit); disk space of the data folder (`os.statvfs('/data')`), with a warning below a few GB; "update available" **left out for now (decided 2026-12-04)**: it would mean the dashboard asking GitHub, an outside request; to decide later. Last backup: waits for backup and restore (postponed, see Start here).
 
-## Deploy anywhere (planned 2026-12-04, waiting for test machines)
+## Deploy anywhere (planned 2026-12-04, first test on a new server planned 2026-12-14)
 Only one setup is verified end to end: a VPS with a domain and an existing host Caddy (the maintainer's). In order:
 1. [ ] **A fresh VPS with a domain and no Caddy (bundled `edge`)**: the most likely path for a new user. Can't be tested on the maintainer's VPS (its Caddy holds 80/443): a throwaway VM (e.g. a small Hetzner VM, deleted after). Also a first fresh install that doesn't depend on the maintainer's setup.
 2. [ ] **Video calls without a domain.** LAN mode turns Jitsi off (the camera needs a secure context), so a home PC or Raspberry Pi gets no video calls, a core feature; Tailscale fixes it but is hard for non-technical users. Decide the approach first (e.g. a free automatic HTTPS name, or another way to get a certificate).

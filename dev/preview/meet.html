@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Video call (preview)</title>
+  <link rel="stylesheet" href="/__preview/preview.css">
+</head>
+<body class="meet">
+  <!-- Preview only: where Jitsi's call would be. Like the real toolbar on the tablet, only the
+       microphone and camera: hanging up is the tablet page's own button. -->
+  <div class="meet-remote" id="meet-remote" hidden>
+    <div class="meet-face"></div>
+    <p id="meet-who">Family</p>
+  </div>
+  <div class="meet-self"></div>
+  <p class="meet-tag">Preview: Jitsi would show the call here (room <span id="meet-room"></span>)</p>
+  <div class="meet-bar">
+    <span class="meet-btn">🎤</span><span class="meet-btn">📷</span>
+  </div>
+  <script src="/__preview/meet.js"></script>
+</body>
+</html>

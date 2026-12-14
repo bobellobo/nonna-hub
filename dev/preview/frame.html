@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NonnaHub preview: sizes</title>
+  <link rel="stylesheet" href="/__preview/preview.css">
+</head>
+<body class="sizes">
+  <!-- Preview only: a state at an exact device size (scaled down to fit the window if needed).
+       /__preview/frame.html?size=phone&src=/admin/%3Fs%3Ddefault%23family -->
+  <form class="size-bar" id="bar">
+    <select id="size" aria-label="Size"></select>
+    <input id="src" size="50" aria-label="Page">
+    <button type="submit">Show</button>
+    <span id="info"></span>
+  </form>
+  <div class="device" id="device"><iframe id="frame" title="Preview"></iframe></div>
+  <script src="/__preview/frame.js"></script>
+</body>
+</html>

@@ -24,3 +24,7 @@ Thumbs.db
 # Dependencies & build outputs (if added later)
 node_modules/
 dist/
+
+# Portable Python downloaded by the Windows installer
+installer/.python/
+installer/*.download

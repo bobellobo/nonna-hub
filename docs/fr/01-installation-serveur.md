@@ -47,7 +47,7 @@ Les deux fonctionnent à la maison comme sur un VPS. Sans domaine, choisissez Ta
 
 Ensuite, une fois, dans la [console d'administration Tailscale](https://login.tailscale.com/admin/machines), menu **⋯** du serveur :
 - **Disable key expiry** (désactiver l'expiration de la clé). Sinon la connexion Tailscale du serveur expire au bout de quelques mois et NonnaHub ne répond plus. L'installateur vous le rappelle tant qu'elle est active.
-- **Share…** (partager) le serveur avec chaque membre de la famille. Chacun reçoit un lien d'invitation, s'inscrit gratuitement à Tailscale et ne voit que ce serveur, aucun de vos autres appareils. Le message que l'installateur affiche pour chaque membre de la famille (section 4) lui dit d'installer l'appli Tailscale et d'ouvrir ce lien.
+- **Share…** (partager) le serveur avec chaque membre de la famille. Chacun reçoit un lien d'invitation, s'inscrit gratuitement à Tailscale et ne voit que ce serveur, aucun de vos autres appareils. Quand vous ajoutez un membre de la famille (étape family de l'installateur, section 4, ou tableau de bord d'administration), collez son lien quand il est demandé : le message à lui envoyer lui dit alors d'installer l'appli Tailscale et de l'ouvrir. Créez un lien par personne.
 
 La tablette a aussi besoin de l'appli Tailscale : voir le [guide de la tablette](02-configuration-tablette.md).
 

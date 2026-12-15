@@ -175,7 +175,11 @@ TEXTS = {
         "ts_no_https": "HTTPS certificates are off in your Tailscale account. At https://login.tailscale.com/admin/dns, under HTTPS Certificates, click Enable HTTPS.",
         "ts_again": "Press Enter to check again (or type skip to enter the name yourself)",
         "ts_expiry": "This server's Tailscale login expires on {date}, and NonnaHub would then stop answering. At https://login.tailscale.com/admin/machines, open the ... menu of {name} and choose Disable key expiry.",
-        "fa_message_ts": "First install the \"Tailscale\" app, open the invitation link I am sending you, and keep Tailscale on: the apps below reach NonnaHub through it.\n",
+        "fa_message_ts": "First install the \"Tailscale\" app, then open this link to join NonnaHub's private network: {invite}\n"
+                         "   Keep Tailscale on: the apps below reach NonnaHub through it.\n",
+        "fa_message_ts_nolink": "First install the \"Tailscale\" app, open the invitation link I am sending you, and keep Tailscale on: the apps below reach NonnaHub through it.\n",
+        "fa_invite": "Tailscale invitation link for them (Enter to skip; Tailscale admin console > Machines > ... of this server > Share...)",
+        "fa_invite_help": "NonnaHub is only reachable through Tailscale: the link goes into the message to send them.",
         "fe_intro": "What the tablet offers, and where NonnaHub keeps its data.",
         "fe_photos_help": "The family adds photos with the Immich app; the tablet shows them as a slideshow.",
         "fe_meet_help": "Jitsi video calls between the family and the tablet.",
@@ -357,7 +361,11 @@ TEXTS = {
         "ts_no_https": "Les certificats HTTPS sont désactivés dans votre compte Tailscale. Sur https://login.tailscale.com/admin/dns, rubrique HTTPS Certificates, cliquez sur Enable HTTPS.",
         "ts_again": "Appuyez sur Entrée pour vérifier à nouveau (ou tapez skip pour saisir le nom vous-même)",
         "ts_expiry": "La connexion Tailscale de ce serveur expire le {date}, et NonnaHub ne répondrait alors plus. Sur https://login.tailscale.com/admin/machines, ouvrez le menu ... de {name} et choisissez Disable key expiry.",
-        "fa_message_ts": "Installez d'abord l'application « Tailscale », ouvrez le lien d'invitation que je vous envoie, et laissez Tailscale activé : les applications ci-dessous passent par lui pour joindre NonnaHub.\n",
+        "fa_message_ts": "Installez d'abord l'application « Tailscale », puis ouvrez ce lien pour rejoindre le réseau privé de NonnaHub : {invite}\n"
+                         "   Laissez Tailscale activé : les applications ci-dessous passent par lui pour joindre NonnaHub.\n",
+        "fa_message_ts_nolink": "Installez d'abord l'application « Tailscale », ouvrez le lien d'invitation que je vous envoie, et laissez Tailscale activé : les applications ci-dessous passent par lui pour joindre NonnaHub.\n",
+        "fa_invite": "Lien d'invitation Tailscale pour cette personne (Entrée pour passer ; console d'administration Tailscale > Machines > ... de ce serveur > Share...)",
+        "fa_invite_help": "NonnaHub n'est joignable que par Tailscale : le lien est ajouté au message à lui envoyer.",
         "fe_intro": "Ce que propose la tablette, et où NonnaHub range ses données.",
         "fe_photos_help": "La famille ajoute des photos avec l'appli Immich ; la tablette les montre en diaporama.",
         "fe_meet_help": "Appels vidéo Jitsi entre la famille et la tablette.",
@@ -1482,6 +1490,9 @@ class FamilyStep(Step):
         fields.append(Field("password", t["fa_password"], default=lambda vals: readable_password(),
                             valid=lambda x: len(x) >= 8 and " " not in x, show_if=typed,
                             help=t["fa_password_help"]))
+        if v.get("NONNA_MODE") == "tailscale":
+            fields.append(Field("ts_invite", t["fa_invite"], optional=True, show_if=typed,
+                                valid=lambda x: bool(re.fullmatch(r"https://\S+", x)), help=t["fa_invite_help"]))
         return Form(fields, intro=t["fa_intro" if photos else "fa_intro_ha"], submit=t["fa_add_submit"])
 
     def validate(self, v, values, name):
@@ -1602,7 +1613,9 @@ class FamilyStep(Step):
         message = t["fa_message"].format(
             name=name.split()[0], senior=v.get("SENIOR_NAME") or "Nonna", care=wizard.build_urls(v).get("care", ""),
             username=username, password=password, photos=photos_part,
-            tailscale=t["fa_message_ts"] if v.get("NONNA_MODE") == "tailscale" else "")
+            tailscale="" if v.get("NONNA_MODE") != "tailscale" else
+            t["fa_message_ts"].format(invite=values["ts_invite"]) if (values.get("ts_invite") or "").strip()
+            else t["fa_message_ts_nolink"])
         ui.message(t["fa_send"].format(name), message)
         return True
 

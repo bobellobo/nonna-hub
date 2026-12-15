@@ -118,7 +118,7 @@ TABLET = {
 # Dashboard scenarios.
 DEFAULT_ADMIN = {"session": True, "people": "family", "immich": "up", "tablet_ago": 35, "ha_token": "ok",
                  "immich_key": "ok", "photos": True, "meet": True, "ringing": False, "note": True, "link": True,
-                 "ring_minutes": 3}
+                 "ring_minutes": 3, "tailscale": False}
 ADMIN = {
     "default": {},
     "login": {"session": False},
@@ -130,6 +130,7 @@ ADMIN = {
     "ringing": {"ringing": True},
     "nolink": {"link": False},
     "oldha": {"ring_minutes": None},
+    "tailscale": {"tailscale": True},
 }
 
 SCENARIO_HELP = {
@@ -167,6 +168,7 @@ SCENARIO_HELP = {
         "ringing": "The tablet is ringing",
         "nolink": "No start link (hub address unknown)",
         "oldha": "Home Assistant without the ring-duration setting (package not reloaded yet)",
+        "tailscale": "Tailscale mode: adding a family member asks for a Tailscale invitation link",
     },
 }
 
@@ -366,7 +368,7 @@ def admin_api(h, method, rest, sc, lang, senior):
     if rest == "session" and method == "GET":
         user = "Marie Rossi" if sc["session"] and not logged_out else None
         return h.json(200, {"user": user, "lang": lang, "senior": senior, "photos": sc["photos"],
-                            "meet": sc["meet"], "hub": origin + "/", "care": care})
+                            "meet": sc["meet"], "hub": origin + "/", "care": care, "tailscale": sc["tailscale"]})
     if rest == "login" and method == "POST":
         b = h.body_json()
         user, password, code = str(b.get("username", "")).strip().casefold(), str(b.get("password", "")), b.get("code")

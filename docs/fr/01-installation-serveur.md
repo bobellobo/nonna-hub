@@ -5,7 +5,7 @@
 Le « serveur » est l'ordinateur qui fait tourner NonnaHub en permanence. Ce peut être :
 - un **mini-PC / NUC** ou un vieux portable à la maison (Linux conseillé),
 - un **petit VPS** (Hetzner, OVH… : 2 vCPU et 4 Go de RAM minimum avec photos et vidéo),
-- un **PC Windows** avec Docker Desktop (modes domaine et Wi-Fi maison uniquement pour l'instant).
+- un **PC Windows** avec Docker Desktop (mode domaine uniquement pour l'instant).
 
 ## 1. Installer Docker
 
@@ -18,12 +18,15 @@ sudo usermod -aG docker $USER   # puis déconnectez-vous et reconnectez-vous
 
 ## 2. Choisir comment la famille se connecte
 
-| | Domaine | Tailscale | Wi-Fi maison seulement |
-|---|---|---|---|
-| La famille se connecte de partout | ✅ | ✅ (avec l'appli Tailscale) | ❌ |
-| Appels vidéo | ✅ | ✅ | ❌ |
-| Nom de domaine nécessaire | oui | non | non |
-| Ports à ouvrir sur la box/le pare-feu | 80, 443 TCP + 10000 UDP | aucun | aucun |
+| | Domaine | Tailscale |
+|---|---|---|
+| La famille se connecte de partout | ✅ | ✅ (avec l'appli gratuite Tailscale) |
+| Appels vidéo | ✅ | ✅ |
+| Nom de domaine nécessaire | oui | non |
+| Ports à ouvrir sur la box/le pare-feu | 80, 443 TCP + 10000 UDP | aucun |
+| Serveur | Linux, Windows | Linux |
+
+Les deux fonctionnent à la maison comme sur un VPS. Sans domaine, choisissez Tailscale.
 
 ### Mode domaine
 1. Choisissez un nom principal, ex. `nonna.exemple.fr`. NonnaHub l'utilise avec quatre sous-domaines : `care.`, `photos.`, `slideshow.` et `meet.`.
@@ -36,13 +39,17 @@ sudo usermod -aG docker $USER   # puis déconnectez-vous et reconnectez-vous
    puis vérifie la configuration et recharge Caddy. **Supprimez les anciens blocs pour les mêmes noms** de votre Caddyfile : Caddy refuse un site défini deux fois. Après un changement des réglages d'accès, mettez la copie à jour avec `./INSTALL.sh step proxy`.
 
 ### Mode Tailscale (Linux)
-1. Créez un compte gratuit sur [tailscale.com](https://tailscale.com) et [installez Tailscale](https://tailscale.com/download/linux) sur le serveur : `sudo tailscale up`.
-2. Dans la console d'administration Tailscale > **DNS**, activez **MagicDNS** et **HTTPS certificates**.
-3. Notez le nom (ex. `nuc.tail1234.ts.net`) et l'IP (`100.x.y.z`) du serveur, visibles avec `tailscale status`. L'assistant les demande.
-4. La tablette et chaque téléphone/PC de la famille installent l'appli Tailscale et rejoignent le même réseau. Avec l'offre gratuite, vous pouvez inviter les proches comme utilisateurs ou leur partager le serveur.
+[Tailscale](https://tailscale.com) est un réseau privé gratuit : le serveur, la tablette et les téléphones de la famille le rejoignent avec une appli, et rien n'est ouvert sur la box. Rien à préparer : choisissez Tailscale dans l'installateur, qui
+1. propose d'installer Tailscale sur le serveur (script officiel de Tailscale, utilise `sudo`) ;
+2. propose de relier le serveur à votre compte Tailscale : il affiche un lien, à ouvrir sur n'importe quel appareil pour vous connecter (ou créer un compte gratuit) ;
+3. vérifie que **MagicDNS** et les **certificats HTTPS** sont activés dans votre compte Tailscale, et sinon indique la page où les activer ([réglages DNS](https://login.tailscale.com/admin/dns)), puis vérifie à nouveau ;
+4. remplit le nom Tailscale du serveur (ex. `nuc.tail1234.ts.net`) et son adresse : appuyez sur Entrée.
 
-### Mode Wi-Fi maison
-Donnez une IP fixe au serveur dans votre box (« bail DHCP statique »). Les appels vidéo sont désactivés, car les navigateurs n'autorisent caméra et micro qu'en HTTPS.
+Ensuite, une fois, dans la [console d'administration Tailscale](https://login.tailscale.com/admin/machines), menu **⋯** du serveur :
+- **Disable key expiry** (désactiver l'expiration de la clé). Sinon la connexion Tailscale du serveur expire au bout de quelques mois et NonnaHub ne répond plus. L'installateur vous le rappelle tant qu'elle est active.
+- **Share…** (partager) le serveur avec chaque membre de la famille. Chacun reçoit un lien d'invitation, s'inscrit gratuitement à Tailscale et ne voit que ce serveur, aucun de vos autres appareils. Le message que l'installateur affiche pour chaque membre de la famille (section 4) lui dit d'installer l'appli Tailscale et d'ouvrir ce lien.
+
+La tablette a aussi besoin de l'appli Tailscale : voir le [guide de la tablette](02-configuration-tablette.md).
 
 ## 3. Lancer l'installateur
 
@@ -57,7 +64,7 @@ L'installateur vérifie Docker, puis enchaîne ces étapes :
 | Étape | Ce qu'elle fait |
 |---|---|
 | **basics** | demande la langue, le prénom de la personne âgée et le fuseau horaire |
-| **access** | demande comment la famille se connecte (domaine, Tailscale ou Wi-Fi maison), vérifie le DNS du domaine |
+| **access** | demande comment la famille se connecte (domaine ou Tailscale) ; vérifie le DNS du domaine, ou met en place Tailscale |
 | **features** | demande les services à activer (photos, appels vidéo) et où ranger les données ; écrit `docker/.env` (avec des secrets aléatoires), la configuration Caddy et les fichiers de départ de Home Assistant |
 | **services** | télécharge et démarre tout, puis vérifie que chaque service répond |
 | **proxy** | donne la configuration à Caddy (le vôtre, ou celui fourni) et vérifie chaque lien en HTTPS |

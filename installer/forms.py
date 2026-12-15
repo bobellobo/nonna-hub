@@ -30,12 +30,15 @@ class Field:
     term_label terminal label when it differs (e.g. "Language / Langue (fr/en)")
     term_text  info fields: exact terminal text (None: the field is not shown in the terminal)
     terminal   "text": ask a select as typed text; "skip": page only
+    before     terminal: callable(values, ui) -> {field: value}, run just before the field is
+               asked (e.g. getting Tailscale ready); what it returns becomes the new defaults
     """
 
     def __init__(self, name, label, kind="text", default="", options=(), show_if=None, valid=None,
                  invalid="", normalize=None, optional=False, live=False, term_check=False,
                  confirm="", retry_default="", reload=False, derive="", min_length=0, match="",
-                 suggestions=(), help="", placeholder="", term_label="", term_text=None, terminal=""):
+                 suggestions=(), help="", placeholder="", term_label="", term_text=None, terminal="",
+                 before=None):
         assert kind in KINDS, kind
         self.name, self.label, self.kind = name, label, kind
         self.default, self.options, self.show_if = default, list(options), show_if or {}
@@ -45,6 +48,7 @@ class Field:
         self.derive, self.min_length, self.match = derive, min_length, match
         self.suggestions, self.help, self.placeholder = list(suggestions), help, placeholder
         self.term_label, self.term_text, self.terminal = term_label, term_text, terminal
+        self.before = before
 
     def default_for(self, values):
         d = self.default(values) if callable(self.default) else self.default
@@ -177,6 +181,8 @@ def fill_terminal(step, v, ui, values=None, again=()):
             if f.term_text is not None:
                 ui.say(f.term_text)
             continue
+        if f.before:
+            values.update(f.before(values, ui) or {})
         default = values.get(f.name)
         if default is None or f.kind == "password":
             default = f.default_for(values)

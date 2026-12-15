@@ -438,9 +438,8 @@ class Handler(BaseHTTPRequestHandler):
             return {}
 
     def session_cookie(self, token, max_age):
-        attrs = [f"{COOKIE}={token}", "Path=/admin", "HttpOnly", "SameSite=Strict", f"Max-Age={max_age}"]
-        if env("NONNA_MODE") != "lan":
-            attrs.append("Secure")
+        attrs = [f"{COOKIE}={token}", "Path=/admin", "HttpOnly", "SameSite=Strict", "Secure",
+                 f"Max-Age={max_age}"]
         return "; ".join(attrs)
 
     # -- routing

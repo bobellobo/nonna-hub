@@ -24,13 +24,12 @@ cd nonna-hub
 ./INSTALL.sh          # Windows : double-cliquez sur INSTALL.bat
 ```
 
-L'installateur pose quelques questions simples dans le terminal et fait le reste lui-même. Il propose trois façons de se connecter :
+L'installateur pose quelques questions simples dans le terminal et fait le reste lui-même. Il propose deux façons de se connecter :
 
 | Mode | Pour qui | Appels vidéo |
 |---|---|---|
 | **Domaine** | Vous avez un nom de domaine et un VPS, ou un serveur maison avec les ports 80/443 ouverts | ✅ |
-| **Tailscale** | Ni domaine ni ports ouverts ; la famille installe l'appli gratuite Tailscale | ✅ |
-| **Wi-Fi maison seulement** | Le plus simple ; tout reste à la maison | ❌ (le navigateur exige le HTTPS pour caméra/micro) |
+| **Tailscale** | Ni domaine ni ports ouverts ; l'installateur le met en place, la famille installe l'appli gratuite Tailscale (serveur Linux) | ✅ |
 
 Ensuite, suivez les guides :
 

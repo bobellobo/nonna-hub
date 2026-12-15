@@ -634,7 +634,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(200, {"lang": lang, "seniorName": name,
                                        "meetUrl": f"{o}/NonnaHub" if sc["meet"] else "",
                                        "photosUrl": f"{o}/__preview/slideshow.html" if sc["photos"] else "",
-                                       "cookieDomain": ""})
+                                       "cookieDomain": "", "careUrl": "https://nonna.example.ts.net:9444"})
             if path == "/external_api.js":  # Jitsi's IFrame API, faked: see dev/preview/external_api.js
                 if sc["jitsi"] == "missing":
                     return self.json(404, {"error": "not found"})

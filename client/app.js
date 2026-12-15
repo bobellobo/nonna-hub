@@ -18,7 +18,7 @@
   const SETTINGS_REFRESH_MS = 2 * 60 * 1000;
   const SETTINGS_CACHE_KEY = "nonna.settings";
 
-  let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", cookieDomain: "", showCall: true, showPhotos: true };
+  let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", cookieDomain: "", careUrl: "", showCall: true, showPhotos: true };
   let settingsApplied = ""; // the dashboard's settings this page was drawn with (JSON)
   let t = window.NONNA_I18N.en;
 
@@ -104,9 +104,24 @@
 
   function setConnection(state) {
     $("unpaired-screen").hidden = state !== "unpaired";
+    if (state === "unpaired") showFamilyHint();
     $("offline").hidden = state !== "offline";
     clearTimeout(offlineTimer);
     if (state === "offline") offlineTimer = setTimeout(refreshNote, OFFLINE_RETRY_MS);
+  }
+
+  // A family member landing here by mistake (Home Assistant's address without its port, say)
+  // sees where Home Assistant is. Nothing secret: the same address is in their invitation.
+  function showFamilyHint() {
+    const el = $("unpaired-family");
+    el.textContent = "";
+    el.hidden = !config.careUrl;
+    if (!config.careUrl) return;
+    const n = config.seniorName;
+    el.append(format(t.unpairedFamily, { whose: n ? n + "'s" : "the", of: n ? " de " + n : "" }) + " ");
+    const code = document.createElement("strong");
+    code.textContent = config.careUrl;
+    el.append(code);
   }
 
   // --- Modal ---------------------------------------------------------------

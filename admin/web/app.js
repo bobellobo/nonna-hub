@@ -87,7 +87,8 @@
       add_photo: "Add a photo", change_photo: "Change photo", uploading: "Sending…",
       photo_failed: "The photo could not be saved ({e}).", photo_type: "Use a JPEG or PNG picture.",
       loose_title: "Other phones", loose_help: "They get every alert and the calls to everyone. To call one of them on their own, log in to the Home Assistant app on it with that person's account.",
-      immich_title: "Photo accounts linked to nobody", immich_help: "Immich accounts whose name matches no one above.", immich_down: "Immich did not answer.",
+      immich_title: "Photo accounts linked to nobody", immich_help: "Immich accounts that match no one above (for example renamed in Immich or Home Assistant). Link each one to its person.", immich_down: "Immich did not answer.",
+      link_to: "Whose account is it?", link: "Link", linked: "{email} is now {name}'s photo account.",
       in_album: "Can add photos to the tablet album", not_in_album: "Not in the tablet album yet",
       share_all: "Give everyone the tablet album",
       shared: { one: "Done: {n} account added to the album.", other: "Done: {n} accounts added to the album." },
@@ -105,6 +106,10 @@
       no_link: "No start link: the dashboard does not know the hub address or the tablet key. On the server, run: ./INSTALL.sh update",
       test_phone: "Send a test", test_sent: "Sent: check the phone.", phone_unknown: "Home Assistant could not reach this phone (is the app still logged in?).",
       move_up: "Move up", move_down: "Move down", more: "More", remove: "Remove", new_password: "New password",
+      rename: "Rename", rename_title: "Rename {name}", rename_save: "Save the name",
+      rename_help: "The name {senior} sees on the tablet, also changed in Home Assistant{immich}.",
+      rename_help_immich: " and in Immich ({email})", renamed: "Renamed: {name}.",
+      renamed_immich_failed: "Renamed {name} in Home Assistant, but Immich did not take the new name: change it in Immich (Administration > Users).",
       remove_title: "Remove {name}?", remove_help: "Their Home Assistant account and person are deleted, and their phones ({n}) stop getting alerts. {senior} can no longer call them.",
       remove_immich: "Also delete their photo account ({email}) and the photos they added. Immich waits a few days before deleting it for good (Administration > Users can restore it until then).",
       remove_confirm: "Remove {name}", removed: "{name} has been removed.",
@@ -198,7 +203,8 @@
       add_photo: "Ajouter une photo", change_photo: "Changer la photo", uploading: "Envoi…",
       photo_failed: "La photo n'a pas pu être enregistrée ({e}).", photo_type: "Utilisez une image JPEG ou PNG.",
       loose_title: "Autres téléphones", loose_help: "Ils reçoivent toutes les alertes et les appels à toute la famille. Pour appeler l'un d'eux seul, connectez-y l'appli Home Assistant avec le compte de la personne.",
-      immich_title: "Comptes photos reliés à personne", immich_help: "Des comptes Immich dont le nom ne correspond à personne ci-dessus.", immich_down: "Immich n'a pas répondu.",
+      immich_title: "Comptes photos reliés à personne", immich_help: "Des comptes Immich qui ne correspondent à personne ci-dessus (par exemple renommés dans Immich ou Home Assistant). Reliez chacun à sa personne.", immich_down: "Immich n'a pas répondu.",
+      link_to: "À qui est ce compte ?", link: "Relier", linked: "{email} est maintenant le compte photos de {name}.",
       in_album: "Peut ajouter des photos à l'album de la tablette", not_in_album: "Pas encore dans l'album de la tablette",
       share_all: "Donner l'album de la tablette à tous",
       shared: { one: "C'est fait : {n} compte ajouté à l'album.", other: "C'est fait : {n} comptes ajoutés à l'album." },
@@ -216,6 +222,10 @@
       no_link: "Pas de lien de démarrage : le tableau de bord ne connaît pas l'adresse du hub ou la clé de la tablette. Sur le serveur, lancez : ./INSTALL.sh update",
       test_phone: "Envoyer un test", test_sent: "Envoyé : regardez le téléphone.", phone_unknown: "Home Assistant n'a pas pu joindre ce téléphone (l'appli est-elle toujours connectée ?).",
       move_up: "Monter", move_down: "Descendre", more: "Plus", remove: "Retirer", new_password: "Nouveau mot de passe",
+      rename: "Renommer", rename_title: "Renommer {name}", rename_save: "Enregistrer le nom",
+      rename_help: "Le nom que {senior} voit sur la tablette, changé aussi dans Home Assistant{immich}.",
+      rename_help_immich: " et dans Immich ({email})", renamed: "Nouveau nom : {name}.",
+      renamed_immich_failed: "{name} est renommé dans Home Assistant, mais Immich n'a pas pris le nouveau nom : changez-le dans Immich (Administration > Utilisateurs).",
       remove_title: "Retirer {name} ?", remove_help: "Son compte et sa personne Home Assistant sont supprimés, et ses téléphones ({n}) ne reçoivent plus les alertes. {senior} ne peut plus l'appeler.",
       remove_immich: "Supprimer aussi son compte photos ({email}) et les photos ajoutées avec. Immich attend quelques jours avant de le supprimer définitivement (on peut le restaurer d'ici là dans Administration > Utilisateurs).",
       remove_confirm: "Retirer {name}", removed: "{name} ne fait plus partie de la famille.",
@@ -634,12 +644,17 @@
 
       const box = el("div", "actbox");
       box.hidden = true;
-      if (p.account && !p.admin) {
+      {
+        // Rename for everyone; a new password and removal only for family members (administrators
+        // are managed in Home Assistant).
         const row = el("div", "more-row");
         row.hidden = true;
-        const rm = smallButton(t.remove, () => openRemove(p, box));
-        rm.className = "btn danger small";
-        row.append(smallButton(t.new_password, () => openPassword(p, box)), rm);
+        row.append(smallButton(t.rename, () => openRename(p, box)));
+        if (p.account && !p.admin) {
+          const rm = smallButton(t.remove, () => openRemove(p, box));
+          rm.className = "btn danger small";
+          row.append(smallButton(t.new_password, () => openPassword(p, box)), rm);
+        }
         const more = smallButton(t.more + " ▾", () => {
           row.hidden = !row.hidden;
           more.setAttribute("aria-expanded", String(!row.hidden));
@@ -677,10 +692,12 @@
     if (others.length) {
       im.append(el("h2", "", t.immich_title), el("p", "muted", t.immich_help));
       const l = el("ul", "plain");
+      const free = people.filter((p) => p.account && !p.immich);
       others.forEach((u) => {
         const li = el("li");
         li.append(el("strong", "", u.name + " "), el("small", "muted", u.email + " · "),
           el("small", u.in_album ? "okline" : "warnline", u.in_album ? t.in_album : t.not_in_album));
+        if (free.length) li.append(linkControl(u, free));
         l.append(li);
       });
       im.append(l);
@@ -768,6 +785,78 @@
     up.disabled = prev < 0;
     down.disabled = next < 0;
     box.append(up, down);
+    return box;
+  }
+
+  function openRename(p, box) {
+    box.className = "actbox";
+    const input = el("input");
+    input.type = "text";
+    input.autocomplete = "off";
+    input.maxLength = 40;
+    input.value = p.name;
+    input.setAttribute("aria-label", fmt(t.rename_title, { name: p.name }));
+    const extra = p.immich ? fmt(t.rename_help_immich, { email: p.immich.email }) : "";
+    const err = el("p", "form-error");
+    const go = el("button", "btn", t.rename_save);
+    go.type = "button";
+    const buttons = el("div", "buttons");
+    buttons.append(go, smallButton(t.cancel, () => { box.hidden = true; }));
+    box.replaceChildren(el("h3", "", fmt(t.rename_title, { name: p.name })),
+      el("p", "muted", fmt(t.rename_help, { immich: extra })), input, err, buttons);
+    box.hidden = false;
+    box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    input.focus();
+    input.select();
+    const save = async () => {
+      go.disabled = true;
+      err.textContent = "";
+      try {
+        const r = await api("POST", "family/" + encodeURIComponent(p.id) + "/rename", { name: input.value });
+        if (!r.ok) throw new Error(errorText(r.data, r.status));
+        $("family-error").textContent = "";
+        await loadFamily();
+        $("family-notice").textContent = fmt(r.data.immich === false ? t.renamed_immich_failed : t.renamed, { name: r.data.name });
+      } catch (e) {
+        if (e.message !== "login") err.textContent = e.message;
+        go.disabled = false;
+      }
+    };
+    go.onclick = save;
+    input.onkeydown = (e) => { if (e.key === "Enter") save(); };
+  }
+
+  // An Immich account that matches nobody: pick its person, then Link.
+  function linkControl(u, free) {
+    const box = el("div", "link-row");
+    const sel = el("select");
+    sel.setAttribute("aria-label", t.link_to + " " + u.email);
+    const first = el("option", "", t.link_to);
+    first.value = "";
+    sel.append(first);
+    free.forEach((p) => {
+      const o = el("option", "", p.name);
+      o.value = p.id;
+      sel.append(o);
+    });
+    const go = el("button", "btn small", t.link);
+    go.type = "button";
+    go.disabled = true;
+    sel.onchange = () => { go.disabled = !sel.value; };
+    go.onclick = async () => {
+      const p = free.find((x) => x.id === sel.value);
+      if (!p) return;
+      go.disabled = sel.disabled = true;
+      const r = await api("POST", "family/" + encodeURIComponent(p.id) + "/immich", { immich_id: u.id }).catch(() => null);
+      if (r && r.ok) {
+        await loadFamily();
+        $("family-notice").textContent = fmt(t.linked, { email: u.email, name: p.name });
+      } else {
+        go.disabled = sel.disabled = false;
+        if (r) $("family-error").textContent = errorText(r.data, r.status);
+      }
+    };
+    box.append(sel, go);
     return box;
   }
 

@@ -480,7 +480,7 @@ DASHBOARD_TEXTS = {
         "call": "Video call", "ring": "Ring the tablet", "join": "Join the video room",
         "call_help": "To call: open the video room, then turn on **Ring the tablet**. "
                      "It rings with a big Answer button and stops by itself after a few minutes.",
-        "note": "Note shown on the tablet", "note_name": "Note (type, then press Enter)",
+        "note": "Family note (shown on the tablet)", "note_name": "Note (type, then press Enter)",
         "history": "Recent activity (emergencies, calls, rings)",
     },
     "fr": {
@@ -489,7 +489,7 @@ DASHBOARD_TEXTS = {
         "call": "Appel vidéo", "ring": "Faire sonner la tablette", "join": "Rejoindre la salle vidéo",
         "call_help": "Pour appeler : ouvrez la salle vidéo, puis activez **Faire sonner la tablette**. "
                      "Elle sonne avec un grand bouton Répondre et s'arrête seule au bout de quelques minutes.",
-        "note": "Message affiché sur la tablette", "note_name": "Message (tapez, puis Entrée)",
+        "note": "Le mot de la famille (affiché sur la tablette)", "note_name": "Mot (tapez, puis Entrée)",
         "history": "Activité récente (urgences, appels, sonneries)",
     },
 }

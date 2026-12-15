@@ -77,9 +77,9 @@ def sample_people():
     return [
         person("marie", "Marie Rossi", "marie", admin=True, owner=True, phones=["Pixel 8"]),
         person("luca", "Luca Rossi", "luca", phones=["iPhone de Luca", "Old Galaxy S9"],
-               immich={"email": "luca@example.com", "in_album": True}),
-        person("sophie", "Sophie Martin", "sophie", immich={"email": "sophie@example.com", "in_album": True}),
-        person("paul", "Paul", "paul", photo=False, phones=["Moto G"], immich={"email": "paul@example.com", "in_album": False}),
+               immich={"id": "im-luca", "email": "luca@example.com", "in_album": True}),
+        person("sophie", "Sophie Martin", "sophie", immich={"id": "im-sophie", "email": "sophie@example.com", "in_album": True}),
+        person("paul", "Paul", "paul", photo=False, phones=["Moto G"], immich={"id": "im-paul", "email": "paul@example.com", "in_album": False}),
         person("jean", "Jean Bernard", "jean", photo=False, on_tablet=False, phones=["Jean's tablet"]),
         person("guest", "Visitor", "", photo=False, account=False),
     ]
@@ -518,6 +518,20 @@ def admin_api(h, method, rest, sc, lang, senior):
             if p.get("immich"):
                 out.update(email=p["immich"]["email"], photos=photos_url, album=album_name(lang, senior), immich=True)
             return h.json(200, out)
+        if what == "rename" and method == "POST":
+            name = " ".join(str(h.body_json().get("name", "")).split())
+            if not family.is_name(name):
+                return h.json(422, {"error": "name_invalid"})
+            time.sleep(0.6)
+            immich = None
+            if sc["photos"] and p.get("immich"):
+                immich = False if sc["immich"] == "down" else True
+            return h.json(200, {"name": name, "immich": immich})
+        if what == "immich" and method == "POST":
+            if sc["immich"] == "down":
+                return h.json(503, {"error": "photos_down"})
+            time.sleep(0.4)
+            return h.json(200, {"ok": True})
         if what == "remove" and method == "POST":
             if p["admin"]:
                 return h.json(403, {"error": "remove_admin"})

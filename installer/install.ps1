@@ -219,6 +219,7 @@ function Read-HaToken {
         Write-Ok "Token saved, the tablet will now show the family note."
         Set-HaProxy
         Invoke-HaApi default-dashboard
+        Invoke-HaApi entity-names (Get-EnvValue 'NONNA_LANG')
     }
 }
 
@@ -287,6 +288,7 @@ switch ($Command) {
             Start-Stack; Update-RepoChanges; Test-Health
             Set-HaProxy
             Invoke-HaApi default-dashboard
+            Invoke-HaApi entity-names (Get-EnvValue 'NONNA_LANG')
             if (",$(Get-EnvValue 'COMPOSE_PROFILES')," -like "*,photos,*") { Set-TabletAlbum }
         }
     }

@@ -1132,6 +1132,7 @@ class HomeAssistantStep(Step):
         env = {"HA_TOKEN": v["HA_TOKEN"]}
         ha_api("reverse-proxy", wizard.build_urls(v).get("care", ""), env=env)
         ha_api("default-dashboard", env=env)
+        ha_api("entity-names", v.get("NONNA_LANG", "en"), env=env)
         done, reasons = self.check(v)
         for r in reasons:
             ui.warn(r)

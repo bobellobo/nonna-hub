@@ -520,7 +520,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"user": s["name"] if s else None, "lang": env("NONNA_LANG") or "en",
                                    "senior": settings.senior(), "photos": env("ENABLE_PHOTOS") == "1",
                                    "meet": env("ENABLE_MEET") == "1", "hub": env("HUB_URL"),
-                                   "care": env("CARE_URL")})
+                                   "care": env("CARE_URL"), "tailscale": env("NONNA_MODE") == "tailscale"})
         if rest == "login" and method == "POST":
             return self.login()
         if rest == "logout" and method == "POST":

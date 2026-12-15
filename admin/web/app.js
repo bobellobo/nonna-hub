@@ -9,7 +9,7 @@
       settings: "Settings", settings_sub: "What the tablet shows. The tablet applies a change within two minutes.",
       set_name: "Name shown on the tablet",
       set_name_help: "In the greeting (“Good morning {senior}!”), in video calls and in this dashboard. Leave empty for the name chosen at setup ({setup}).",
-      set_lang: "Tablet language", set_lang_help: "This dashboard's own language is in the menu at the bottom of the navigation.",
+      set_lang: "Tablet language", set_lang_help: "This dashboard's own language is chosen in its Language menu, next to Log out.",
       set_lang_setup: "As at setup ({lang})",
       set_buttons: "Buttons on the tablet", set_buttons_help: "Emergency is always there. Without the Video call button, the family can still ring the tablet.",
       set_call: "Video call", set_photos: "Photos", set_not_setup: "(not set up on this server)",
@@ -59,6 +59,7 @@
       add_intro_ha: "Creates their Home Assistant account (alerts and calls on their phone).",
       f_name: "Name (as shown on the tablet)", f_username: "Home Assistant username", f_email: "Email (Immich login)",
       f_password: "Initial password (both apps)", f_password_help: "Suggested: easy to type on a phone. They can change it in each app.",
+      f_invite: "Tailscale invitation link (optional)", f_invite_help: "NonnaHub is only reachable through Tailscale. In the Tailscale admin console, open Machines, then the ⋯ menu of this server > Share…, and paste the link here: it goes into the message to send them.", invite_invalid: "Paste the whole link, starting with https://",
       add_submit: "Create the accounts", cancel: "Cancel", close: "Close", copy: "Copy", copied: "Copied",
       name_invalid: "Enter a name (40 characters at most, no quotes or braces).",
       username_invalid: "Lower-case letters, digits and . _ - @ only.", username_taken: "Already used in Home Assistant.",
@@ -69,7 +70,9 @@
       added_ha_noperson: "Home Assistant account created (but not the person: add one in Home Assistant > Settings > People)",
       added_immich: "Immich account created, with the tablet album", added_immich_failed: "Immich account NOT created ({d})",
       send_this: "Send this to {name} (by message, or read it to them):",
-      message: "Hello {name}! Here is how to help {senior} with NonnaHub.\n1. Install the \"Home Assistant\" app. Server: {care}\n   Username: {username}   Password: {password}\n   Allow notifications: that is how you get {senior}'s alerts and calls.\n{photos}You can change your password in each app (your profile).",
+      message_ts: "First install the \"Tailscale\" app, then open this link to join NonnaHub's private network: {invite}\n   Keep Tailscale on: the apps below reach NonnaHub through it.\n",
+      message_ts_nolink: "First install the \"Tailscale\" app, open the invitation link I am sending you, and keep Tailscale on: the apps below reach NonnaHub through it.\n",
+      message: "Hello {name}! Here is how to help {senior} with NonnaHub.\n{tailscale}1. Install the \"Home Assistant\" app. Server: {care}\n   Username: {username}   Password: {password}\n   Allow notifications: that is how you get {senior}'s alerts and calls.\n{photos}You can change your password in each app (your profile).",
       message_photos: "2. Install the \"Immich\" app. Server: {photos}\n   Email: {email}   Password: {password}\n   Add photos to the album \"{album}\": they appear on {senior}'s tablet.\n",
       password_message: "Hello {name}! Your NonnaHub password has changed.\nHome Assistant app ({care}): username {username}, password {password}\n{photos}A phone that is already logged in stays logged in.",
       password_message_photos: "Immich app ({photos}): email {email}, same password\n",
@@ -117,7 +120,7 @@
       settings: "Réglages", settings_sub: "Ce que montre la tablette. La tablette applique un changement d'ici deux minutes.",
       set_name: "Nom affiché sur la tablette",
       set_name_help: "Dans la salutation (« Bonjour {senior} ! »), dans les appels vidéo et dans ce tableau de bord. Laissez vide pour le nom choisi à l'installation ({setup}).",
-      set_lang: "Langue de la tablette", set_lang_help: "La langue de ce tableau de bord se choisit dans le menu en bas de la navigation.",
+      set_lang: "Langue de la tablette", set_lang_help: "La langue de ce tableau de bord se choisit dans son menu Langue, à côté de Se déconnecter.",
       set_lang_setup: "Celle de l'installation ({lang})",
       set_buttons: "Boutons de la tablette", set_buttons_help: "Le bouton Urgence est toujours là. Sans le bouton Appel vidéo, la famille peut toujours faire sonner la tablette.",
       set_call: "Appel vidéo", set_photos: "Photos", set_not_setup: "(non installé sur ce serveur)",
@@ -167,6 +170,7 @@
       add_intro_ha: "Crée son compte Home Assistant (alertes et appels sur son téléphone).",
       f_name: "Prénom (affiché sur la tablette)", f_username: "Nom d'utilisateur Home Assistant", f_email: "E-mail (connexion Immich)",
       f_password: "Mot de passe initial (les deux applis)", f_password_help: "Proposé : facile à taper sur un téléphone. Il pourra être changé dans chaque appli.",
+      f_invite: "Lien d'invitation Tailscale (facultatif)", f_invite_help: "NonnaHub n'est joignable que par Tailscale. Dans la console d'administration Tailscale, ouvrez Machines, puis le menu ⋯ de ce serveur > Share…, et collez le lien ici : il est ajouté au message à lui envoyer.", invite_invalid: "Collez le lien entier, qui commence par https://",
       add_submit: "Créer les comptes", cancel: "Annuler", close: "Fermer", copy: "Copier", copied: "Copié",
       name_invalid: "Saisissez un prénom (40 caractères au plus, sans guillemets ni accolades).",
       username_invalid: "Minuscules, chiffres et . _ - @ uniquement.", username_taken: "Déjà utilisé dans Home Assistant.",
@@ -177,7 +181,9 @@
       added_ha_noperson: "Compte Home Assistant créé (mais pas la personne : ajoutez-la dans Home Assistant > Paramètres > Personnes)",
       added_immich: "Compte Immich créé, avec l'album de la tablette", added_immich_failed: "Compte Immich NON créé ({d})",
       send_this: "Envoyez ceci à {name} (par message, ou lisez-le-lui) :",
-      message: "Bonjour {name} ! Voici comment aider {senior} avec NonnaHub.\n1. Installez l'application « Home Assistant ». Serveur : {care}\n   Nom d'utilisateur : {username}   Mot de passe : {password}\n   Autorisez les notifications : c'est ainsi que vous recevez les alertes et appels de {senior}.\n{photos}Vous pouvez changer votre mot de passe dans chaque application (votre profil).",
+      message_ts: "Installez d'abord l'application « Tailscale », puis ouvrez ce lien pour rejoindre le réseau privé de NonnaHub : {invite}\n   Laissez Tailscale activé : les applications ci-dessous passent par lui pour joindre NonnaHub.\n",
+      message_ts_nolink: "Installez d'abord l'application « Tailscale », ouvrez le lien d'invitation que je vous envoie, et laissez Tailscale activé : les applications ci-dessous passent par lui pour joindre NonnaHub.\n",
+      message: "Bonjour {name} ! Voici comment aider {senior} avec NonnaHub.\n{tailscale}1. Installez l'application « Home Assistant ». Serveur : {care}\n   Nom d'utilisateur : {username}   Mot de passe : {password}\n   Autorisez les notifications : c'est ainsi que vous recevez les alertes et appels de {senior}.\n{photos}Vous pouvez changer votre mot de passe dans chaque application (votre profil).",
       message_photos: "2. Installez l'application « Immich ». Serveur : {photos}\n   E-mail : {email}   Mot de passe : {password}\n   Ajoutez des photos à l'album « {album} » : elles s'affichent sur la tablette de {senior}.\n",
       password_message: "Bonjour {name} ! Votre mot de passe NonnaHub a changé.\nAppli Home Assistant ({care}) : nom d'utilisateur {username}, mot de passe {password}\n{photos}Un téléphone déjà connecté le reste.",
       password_message_photos: "Appli Immich ({photos}) : e-mail {email}, même mot de passe\n",
@@ -585,7 +591,8 @@
       if (p.owner) title.append(el("span", "badge", t.owner));
       else if (p.admin) title.append(el("span", "badge", t.admin_badge));
       main.append(title);
-      if (p.username) main.append(el("div", "pmeta", p.username));
+      // The login name, unless it only repeats the name (e.g. both "sam").
+      if (p.username && p.username.toLowerCase() !== p.name.toLowerCase()) main.append(el("div", "pmeta", p.username));
       if (!p.account) main.append(el("p", "warnline", t.no_account));
       else if (p.phones.length) main.append(phoneList(p.phones));
       else main.append(el("p", "warnline", t.no_phone));
@@ -852,6 +859,8 @@
       password: d.password, email: d.email || "", photos: d.photos || "", album: d.album || ""
     };
     vals.photos = d.immich ? fmt(passwordOnly ? t.password_message_photos : t.message_photos, vals) : "";
+    vals.tailscale = info.tailscale && !passwordOnly
+      ? fmt(d.invite ? t.message_ts : t.message_ts_nolink, { invite: d.invite }) : "";
     return fmt(passwordOnly ? t.password_message : t.message, vals);
   }
 
@@ -934,6 +943,9 @@
     $("add-form").hidden = false;
     $("add-open").hidden = true;
     $("f-email-wrap").hidden = !info.photos;
+    $("f-invite-wrap").hidden = !info.tailscale;
+    $("f-invite").value = "";
+    fieldState("invite", null);
     $("add-intro").textContent = info.photos ? t.add_intro_photos : t.add_intro_ha;
     FIELDS.forEach((n) => { $("f-" + n).value = ""; fieldState(n, null); });
     $("add-error").textContent = "";
@@ -984,6 +996,15 @@
     $("add-error").textContent = "";
     const body = {};
     FIELDS.forEach((n) => { body[n] = $("f-" + n).value; });
+    // The invitation link only goes into the message: the server never sees it.
+    const invite = info.tailscale ? $("f-invite").value.trim() : "";
+    if (invite && !/^https:\/\/\S+$/.test(invite)) {
+      fieldState("invite", "bad", "invite_invalid");
+      btn.disabled = false;
+      btn.textContent = t.add_submit;
+      return;
+    }
+    fieldState("invite", null);
     try {
       const r = await api("POST", "family", body);
       if (r.status === 422) {
@@ -995,7 +1016,7 @@
         return;
       }
       if (!r.ok) throw new Error(errorText(r.data, r.status));
-      showAdded(r.data);
+      showAdded({ ...r.data, invite });
       loadFamily();
     } catch (e) {
       if (e.message !== "login") $("add-error").textContent = e.message;

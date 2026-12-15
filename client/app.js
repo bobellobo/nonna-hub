@@ -397,6 +397,9 @@
     if (!n || $("pick-screen").hidden) return;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const gap = parseFloat(getComputedStyle(grid).rowGap) || rem;
+    // Measured without a scrollbar: one shown while the tiles still had their natural size
+    // stayed there, narrowing every tile, although they then fitted.
+    grid.style.overflowY = "hidden";
     const W = grid.clientWidth;
     const H = grid.clientHeight;
     const maxSide = 22 * rem;
@@ -411,6 +414,10 @@
     const minSide = 9 * rem;
     const scroll = best.h < minSide;
     const h = scroll ? minSide : best.h;
+    grid.style.overflowY = scroll ? "scroll" : "hidden"; // "scroll": its width is known now
+    if (scroll) { // the scrollbar takes some width: the columns must fit beside it
+      best.w = Math.min(best.w, (grid.clientWidth - gap * (best.cols - 1)) / best.cols);
+    }
     grid.style.gridTemplateColumns = "repeat(" + best.cols + ", " + Math.floor(best.w) + "px)";
     grid.style.gridTemplateRows = scroll ? "" : "repeat(" + best.rows + ", " + Math.floor(h) + "px)";
     grid.style.gridAutoRows = scroll ? Math.floor(h) + "px" : "";

@@ -266,6 +266,8 @@ def term_ask(label, default="", validate=None):
 def term_ask_yes(label, default=True):
     yes = T["yes"]
     default_txt = yes if default else "n"
+    if not re.search(r"\((y|o)(/n| =)", label):  # every yes/no question shows how to answer
+        label = f"{label} ({yes}/n)"
     value = term_ask(label, default_txt, lambda v: v.lower()[:1] in ("y", "o", "n"))
     return value.lower()[:1] in ("y", "o")
 
@@ -806,6 +808,8 @@ def cmd_set(key, value=None):
 
 # Named after the person, e.g. "Photos for Nonna"; plain "Tablet" if no name was given.
 ALBUM_NAMES = {"en": ("Photos for {}", "Tablet"), "fr": ("Photos pour {}", "Tablette")}
+ALBUM_DESCRIPTIONS = {"en": "NonnaHub: photos in this album appear on the tablet.",
+                      "fr": "NonnaHub : les photos de cet album s'affichent sur la tablette."}
 
 
 def immich_album():
@@ -816,6 +820,7 @@ def immich_album():
     base = os.environ.get("NONNA_IMMICH_URL") or f"http://127.0.0.1:{v.get('PHOTOS_PORT') or 2283}"
     named, plain = ALBUM_NAMES.get(v.get("NONNA_LANG"), ALBUM_NAMES["en"])
     name = named.format(v["SENIOR_NAME"]) if v.get("SENIOR_NAME") else plain
+    description = ALBUM_DESCRIPTIONS.get(v.get("NONNA_LANG"), ALBUM_DESCRIPTIONS["en"])
 
     def api(method, path, body=None):
         data = json.dumps(body).encode() if body is not None else None
@@ -829,8 +834,12 @@ def immich_album():
         album_id = v.get("IMMICH_ALBUM_ID", "")
         if album_id:
             try:
-                api("GET", f"/albums/{album_id}?withoutAssets=true")
-                return  # still there (it may have been renamed: keep it)
+                album = api("GET", f"/albums/{album_id}?withoutAssets=true")
+                # Still there (it may have been renamed: keep it). Before 2026-12-15 the
+                # description was always English: follow the setup language, unless edited.
+                if album.get("description") in ALBUM_DESCRIPTIONS.values() and album["description"] != description:
+                    api("PATCH", f"/albums/{album_id}", {"description": description})
+                return
             except urllib.error.HTTPError as e:
                 if e.code not in (400, 404):
                     raise
@@ -840,7 +849,7 @@ def immich_album():
         else:
             album_id, verb = api("POST", "/albums", {
                 "albumName": name,
-                "description": "NonnaHub: photos in this album appear on the tablet."})["id"], "Created"
+                "description": description})["id"], "Created"
     except urllib.error.HTTPError as e:
         hint = " Check the API key and that it has the album.read and album.create permissions." \
             if e.code in (401, 403) else ""

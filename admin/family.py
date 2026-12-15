@@ -1,7 +1,7 @@
 """The family as Home Assistant and Immich know it. NonnaHub keeps no list of its own: HA persons
 (linked to users) are the people Nonna can call, their HA person picture is their photo, their
-phones are the HA app installs attached to the person. Only the people hidden from the tablet are
-stored here (contacts.json)."""
+phones are the HA app installs attached to the person. Only the people hidden from the tablet,
+their order, and which Immich account is whose are stored here (contacts.json)."""
 
 import json
 import os
@@ -63,14 +63,16 @@ def _contacts_file():
     data = data if isinstance(data, dict) else {}
     hide = [x for x in data.get("hidden", []) if isinstance(x, str)] if isinstance(data.get("hidden"), list) else []
     order = [x for x in data.get("order", []) if isinstance(x, str)] if isinstance(data.get("order"), list) else []
-    return {"hidden": hide, "order": order}
+    links = data.get("immich") if isinstance(data.get("immich"), dict) else {}
+    links = {k: v for k, v in links.items() if isinstance(k, str) and isinstance(v, str)}
+    return {"hidden": hide, "order": order, "immich": links}
 
 
 def _save_contacts(data):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     tmp = CONTACTS_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"hidden": sorted(set(data["hidden"])), "order": data["order"]}, indent=2),
-                   encoding="utf-8")
+    tmp.write_text(json.dumps({"hidden": sorted(set(data["hidden"])), "order": data["order"],
+                               "immich": data.get("immich", {})}, indent=2), encoding="utf-8")
     tmp.replace(CONTACTS_FILE)
 
 
@@ -102,6 +104,7 @@ def forget(person_id):
         data = _contacts_file()
         data["hidden"] = [x for x in data["hidden"] if x != person_id]
         data["order"] = [x for x in data["order"] if x != person_id]
+        data["immich"].pop(person_id, None)
         _save_contacts(data)
 
 
@@ -196,6 +199,19 @@ def set_photo(person_id, data, content_type):
                 ws.call("image/delete", image_id=old.group(1))
             except ha.HaError:
                 pass  # still used elsewhere or already gone: harmless
+
+
+def rename_person(person_id, name):
+    """New name for a person, and for their HA user (the name HA shows when they log in).
+    Returns the old name."""
+    with ha.Ws(env("HA_TOKEN")) as ws:
+        person, user = _person_and_user(ws, person_id)
+        # person/update replaces the device trackers and picture unless they are passed along.
+        ws.call("person/update", person_id=person_id, name=name, user_id=person.get("user_id"),
+                device_trackers=person.get("device_trackers") or [], picture=person.get("picture"))
+        if user and not user.get("system_generated"):
+            ws.call("config/auth/update", user_id=user["id"], name=name)
+    return person.get("name") or ""
 
 
 def add_ha_person(ws, name, username, password):
@@ -381,13 +397,40 @@ def add_immich_user(name, email, password):
     return True, ""
 
 
-def immich_match(im, name):
-    """The family's Immich account for a Home Assistant person: the one non-admin Immich user
-    with the same name (the installer and the dashboard create both with the same name)."""
+def immich_match(im, person_id, name):
+    """The family's Immich account for a Home Assistant person. The link saved in contacts.json
+    first; else the one non-admin Immich user with the same name (the installer and the dashboard
+    create both with the same name), which is then saved, so renaming either side keeps it."""
     if not im:
         return None
-    found = [u for u in im["users"] if u["name"].strip().casefold() == name.strip().casefold()]
-    return found[0] if len(found) == 1 else None
+    users = {u["id"]: u for u in im["users"]}
+    links = _contacts_file()["immich"]
+    if links.get(person_id) in users:
+        return users[links[person_id]]
+    taken = {v for k, v in links.items() if k != person_id}
+    found = [u for u in im["users"] if u["id"] not in taken
+             and u["name"].strip().casefold() == (name or "").strip().casefold()]
+    if len(found) != 1:
+        return None
+    link_immich(person_id, found[0]["id"])
+    return found[0]
+
+
+def link_immich(person_id, immich_id):
+    """Save (or, with None, forget) which Immich account is this person's."""
+    with _lock:
+        data = _contacts_file()
+        if immich_id:
+            data["immich"] = {k: v for k, v in data["immich"].items() if v != immich_id}
+            data["immich"][person_id] = immich_id
+        else:
+            data["immich"].pop(person_id, None)
+        _save_contacts(data)
+
+
+def set_immich_name(user_id, name):
+    code, _ = immich("PUT", f"/admin/users/{user_id}", {"name": name})
+    return code == 200
 
 
 def remove_immich_user(user_id):

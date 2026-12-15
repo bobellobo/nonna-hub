@@ -210,8 +210,8 @@ def api_family():
         im = family.immich_family()
         out["photos"] = {"enabled": True, "reachable": im is not None, **({k: im[k] for k in ("album", "album_ok", "users")} if im else {})}
         for p in people:  # their photo account (shown in their card, offered when removing them
-            match = family.immich_match(im, p["name"])  # or resetting a password)
-            p["immich"] = {"email": match["email"], "in_album": match["in_album"]} if match else None
+            match = family.immich_match(im, p["id"], p["name"])  # or resetting a password)
+            p["immich"] = {"id": match["id"], "email": match["email"], "in_album": match["in_album"]} if match else None
     return out
 
 
@@ -268,7 +268,7 @@ def api_remove(pid, body):
             person, _ = family._person_and_user(ws, pid)
         im = family.immich_family()
         im_down = im is None
-        im_user = family.immich_match(im, person.get("name") or "")
+        im_user = family.immich_match(im, pid, person.get("name") or "")
     try:
         phones = family.remove_person(pid)
     except PermissionError:
@@ -295,12 +295,45 @@ def api_password(pid, body):
            "senior": settings.senior()}
     if family.photos_on():
         im = family.immich_family()
-        match = family.immich_match(im, name or "")
+        match = family.immich_match(im, pid, name or "")
         if match:
             out.update(email=match["email"], photos=env("PHOTOS_URL"), album=im["album"],
                        immich=family.set_immich_password(match["id"], password))
     log("family member password reset")
     return 200, out
+
+
+def api_rename(pid, body):
+    """New name for a person in Home Assistant (person and user) and in their Immich account."""
+    name = " ".join(str(body.get("name", "")).split())
+    if not family.is_name(name):
+        return 422, {"error": "name_invalid"}
+    match = None
+    if family.photos_on():  # found before renaming, while the names still match
+        with ha.Ws(env("HA_TOKEN")) as ws:
+            person, _ = family._person_and_user(ws, pid)
+        match = family.immich_match(family.immich_family(), pid, person.get("name") or "")
+    family.rename_person(pid, name)
+    # immich: True renamed, False failed (the page says to do it in Immich), None no account
+    out = {"name": name, "immich": family.set_immich_name(match["id"], name) if match else None}
+    log("family member renamed")
+    S.contacts_cache = (0.0, None)
+    return 200, out
+
+
+def api_link(pid, body):
+    """Link a person to an Immich account (one renamed in Immich or Home Assistant, say)."""
+    immich_id = str(body.get("immich_id", ""))
+    im = family.immich_family()
+    if im is None:
+        return 503, {"error": "photos_down"}
+    if immich_id not in {u["id"] for u in im["users"]}:
+        return 404, {"error": "not found"}
+    with ha.Ws(env("HA_TOKEN")) as ws:
+        family._person_and_user(ws, pid)  # LookupError: no such person
+    family.link_immich(pid, immich_id)
+    log("photo account linked")
+    return 200, {"ok": True}
 
 
 def api_check(body):
@@ -583,7 +616,7 @@ class Handler(BaseHTTPRequestHandler):
             family.ring(on)
             log("tablet ringing from the dashboard" if on else "tablet ringing stopped from the dashboard")
             return self.send(200, {"ringing": "on" if on else "off"})
-        parts = rest.split("/")  # family / <person id> / photo|tablet|remove|password
+        parts = rest.split("/")  # family / <person id> / photo|tablet|remove|password|rename|immich
         if len(parts) == 3 and parts[0] == "family" and ID_RE.fullmatch(parts[1]):
             pid, what = parts[1], parts[2]
             if what == "photo" and method == "GET":
@@ -606,9 +639,11 @@ class Handler(BaseHTTPRequestHandler):
                 family.set_hidden(pid, not bool(self.json_body().get("show")))
                 S.contacts_cache = (0.0, None)
                 return self.send(200, {"ok": True})
-            if what in ("remove", "password") and method == "POST":
+            if what in ("remove", "password", "rename", "immich") and method == "POST":
+                handler = {"remove": api_remove, "password": api_password, "rename": api_rename,
+                           "immich": api_link}[what]
                 try:
-                    code, res = (api_remove if what == "remove" else api_password)(pid, self.json_body())
+                    code, res = handler(pid, self.json_body())
                 except LookupError:
                     return self.send(404, {"error": "not found"})
                 return self.send(code, res)

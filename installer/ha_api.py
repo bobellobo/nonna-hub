@@ -9,6 +9,10 @@ HA_TOKEN environment variable (passed by name, so it never appears on a command 
 Commands:
   default-dashboard   Make the NonnaHub dashboard the landing page for every user, unless an
                       admin already chose another default (only "unset" or "Overview" is replaced).
+  entity-names LANG   Name NonnaHub's entities in the setup language (en, fr), so Home Assistant's
+                      lists and activity log match the dashboard. Uses HA's own rename (entity
+                      registry), so the package stays one file; a name someone changed by hand is
+                      left alone. English = the names in the package.
   reverse-proxy [URL] Allow Home Assistant behind NonnaHub's proxy (Settings > System > Network >
                       HTTP server, UI-only since HA 2026.8): trust X-Forwarded-For from the local
                       and Docker networks. Stores it as "pending" (HA restarts), checks that URL
@@ -112,6 +116,42 @@ async def default_dashboard(api):
     if current != DASHBOARD:
         await api.call("frontend/set_system_data", key="core", value={**core, "default_panel": DASHBOARD})
     print("  \u2714 Everyone now lands on the NonnaHub dashboard in Home Assistant.")
+
+
+# ---------------------------------------------------------------- entity names
+# English is the package's own names (None = no override). Only names that are unset or one of
+# these are changed, so a name an admin chose in the UI stays. Escapes keep this file ASCII.
+ENTITY_NAMES = {
+    "input_text.nonna_latest_note": {"fr": "NonnaHub \u2013 Mot de la famille"},
+    "input_text.nonnahub_meet_url": {"fr": "NonnaHub \u2013 Lien de la salle vid\u00e9o"},
+    "input_boolean.nonnahub_incoming_call": {"fr": "NonnaHub \u2013 Faire sonner la tablette"},
+    "input_number.nonnahub_ring_minutes": {"fr": "NonnaHub \u2013 Dur\u00e9e de la sonnerie (minutes, 0 = 3)"},
+    "script.nonnahub_alert_family": {"fr": "NonnaHub \u2013 Pr\u00e9venir la famille"},
+    "script.nonnahub_alert_person": {"fr": "NonnaHub \u2013 Pr\u00e9venir une personne"},
+    "automation.nonnahub_emergency_button": {"fr": "NonnaHub \u2013 Bouton Urgence"},
+    "automation.nonnahub_video_call_started": {"fr": "NonnaHub \u2013 Appel vid\u00e9o lanc\u00e9"},
+    "automation.nonnahub_ring_not_answered": {"fr": "NonnaHub \u2013 Sonnerie sans r\u00e9ponse"},
+    "automation.nonnahub_ring_from_a_phone_notification": {"fr": "NonnaHub \u2013 Sonnerie depuis une notification"},
+}
+
+
+async def entity_names(api, lang):
+    changed = 0
+    for entity_id, names in ENTITY_NAMES.items():
+        try:
+            entry = await api.call("config/entity_registry/get", entity_id=entity_id)
+        except HaError:
+            continue  # not loaded (e.g. the family script was removed) or renamed by an admin
+        ours = set(names.values())
+        current = entry.get("name")
+        if current is not None and current not in ours:
+            continue  # chosen by hand in Home Assistant
+        wanted = names.get(lang)  # None: the package's (English) name
+        if wanted != current:
+            await api.call("config/entity_registry/update", entity_id=entity_id, name=wanted)
+            changed += 1
+    if changed:
+        print(f"  \u2714 Home Assistant's NonnaHub entities renamed for the setup language ({changed}).")
 
 
 # ---------------------------------------------------------------- reverse proxy
@@ -488,6 +528,9 @@ async def main(cmd, args):
     async with aiohttp.ClientSession() as session:
         if cmd == "default-dashboard":
             return await run_on_connection(default_dashboard, session)
+        if cmd == "entity-names":
+            lang = args[0] if args else "en"
+            return await run_on_connection(lambda api: entity_names(api, lang), session)
         if cmd == "reverse-proxy":
             return await reverse_proxy(session, args)
         if cmd == "status":

@@ -41,7 +41,9 @@ import os
 import platform
 import re
 import secrets
+import shutil
 import socket
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -60,7 +62,7 @@ IN_CONTAINER = os.environ.get("NONNA_IN_CONTAINER") == "1"
 # Where INSTALL.sh copies the edge Caddyfile for a Caddy already installed on the host.
 HOST_CADDY_COPY = "/etc/caddy/nonnahub.Caddyfile"
 
-# Ports used by the edge proxy in single-host modes (tailscale / lan).
+# Ports used by the edge proxy in tailscale mode (one host name, one port per service).
 EDGE_PORTS = {"photos": 9441, "slideshow": 9442, "meet": 9443, "care": 9444}
 
 SECRET_KEYS = [
@@ -79,7 +81,6 @@ TEXTS = {
         "mode_title": "How will the family reach NonnaHub?",
         "mode_public": "From anywhere, with my own domain name (VPS or home server with open ports)",
         "mode_tailscale": "Through Tailscale, a free private network app (no domain, no open ports)",
-        "mode_lan": "Only from the home Wi-Fi (simplest, but NO video calls)",
         "mode_tailscale_linux": "(Linux servers only for now)",
         "choice": "Your choice",
         "domain": "Main domain for the tablet (e.g. nonna.example.com)",
@@ -93,10 +94,8 @@ TEXTS = {
         "public_ip": "Public IP address of this server (used by video calls)",
         "ts_host": "This server's Tailscale name (e.g. nuc.tail1234.ts.net)",
         "ts_ip": "This server's Tailscale IP (100.x.y.z)",
-        "lan_ip": "This server's IP address on the home network",
         "photos": "Enable family photos (Immich + slideshow)? (y/n)",
         "meet": "Enable video calls (Jitsi)? (y/n)",
-        "lan_no_meet": "Video calls need HTTPS, which home-Wi-Fi mode cannot provide. They stay off; choose Tailscale or a domain to get them.",
         "data_dir": "Where to keep photos and settings (relative to docker/)",
         "port_busy": "Port {port} ({what}) is already in use on this machine. That is fine if NonnaHub is already running; otherwise change {key} in docker/.env.",
         "port_skip": "Port checks skipped (running in a container); Docker will report conflicts on start.",
@@ -115,6 +114,8 @@ TEXTS = {
         "miss_lang": "no language chosen",
         "miss_tz": "no valid time zone",
         "miss_access": "the connection mode is not set up",
+        "miss_ts": "Tailscale is not ready on this server: ./INSTALL.sh step access shows what to do",
+        "miss_lan": "the home-Wi-Fi mode no longer exists: choose a domain or Tailscale (./INSTALL.sh step access)",
         "miss_features": "the features (photos, video, data folder) are not chosen",
         "yes": "y",
     },
@@ -126,7 +127,6 @@ TEXTS = {
         "mode_title": "Comment la famille accédera-t-elle à NonnaHub ?",
         "mode_public": "De partout, avec mon propre nom de domaine (VPS ou serveur maison avec ports ouverts)",
         "mode_tailscale": "Via Tailscale, une appli de réseau privé gratuite (sans domaine ni ports ouverts)",
-        "mode_lan": "Uniquement depuis le Wi-Fi de la maison (le plus simple, mais SANS appels vidéo)",
         "mode_tailscale_linux": "(serveurs Linux uniquement pour l'instant)",
         "choice": "Votre choix",
         "domain": "Domaine principal de la tablette (ex. nonna.exemple.fr)",
@@ -140,10 +140,8 @@ TEXTS = {
         "public_ip": "Adresse IP publique du serveur (utilisée par les appels vidéo)",
         "ts_host": "Nom Tailscale du serveur (ex. nuc.tail1234.ts.net)",
         "ts_ip": "IP Tailscale du serveur (100.x.y.z)",
-        "lan_ip": "Adresse IP du serveur sur le réseau de la maison",
         "photos": "Activer les photos de famille (Immich + diaporama) ? (o/n)",
         "meet": "Activer les appels vidéo (Jitsi) ? (o/n)",
-        "lan_no_meet": "Les appels vidéo exigent le HTTPS, impossible en mode Wi-Fi maison. Ils restent désactivés ; choisissez Tailscale ou un domaine pour les avoir.",
         "data_dir": "Où ranger photos et réglages (relatif à docker/)",
         "port_busy": "Le port {port} ({what}) est déjà utilisé sur cette machine. Normal si NonnaHub tourne déjà ; sinon changez {key} dans docker/.env.",
         "port_skip": "Vérification des ports ignorée (exécution en conteneur) ; Docker signalera les conflits au démarrage.",
@@ -162,6 +160,8 @@ TEXTS = {
         "miss_lang": "aucune langue choisie",
         "miss_tz": "pas de fuseau horaire valide",
         "miss_access": "le mode de connexion n'est pas configuré",
+        "miss_ts": "Tailscale n'est pas prêt sur ce serveur : ./INSTALL.sh step access indique quoi faire",
+        "miss_lan": "le mode Wi-Fi maison n'existe plus : choisissez un domaine ou Tailscale (./INSTALL.sh step access)",
         "miss_features": "les fonctions (photos, vidéo, dossier des données) ne sont pas choisies",
         "yes": "o",
     },
@@ -330,6 +330,35 @@ def local_ip():
         return ""
 
 
+def tailscale_info():
+    """What this server's Tailscale says, read only. state: "missing" (no tailscale command),
+    "down" (installed, not logged in or stopped), "no_dns" (MagicDNS off), "no_https" (HTTPS
+    certificates off) or "ready"; host and ip once known; expiry: when this server's login
+    expires (None when key expiry is disabled, as a server should be)."""
+    exe = None if IN_CONTAINER or HOST_OS != "linux" else shutil.which("tailscale")
+    if not exe:
+        return {"state": "missing", "host": "", "ip": "", "expiry": None}
+    try:
+        p = subprocess.run([exe, "status", "--json"], capture_output=True, text=True, timeout=15)
+        data = json.loads(p.stdout) if p.stdout.strip().startswith("{") else {}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        data = {}
+    me = data.get("Self") or {}
+    host = (me.get("DNSName") or "").rstrip(".").lower()
+    ips = [ip for ip in me.get("TailscaleIPs") or [] if "." in ip]
+    info = {"host": host if is_ts_host(host) else "", "ip": ips[0] if ips else "",
+            "expiry": (me.get("KeyExpiry") or "")[:10] or None}
+    if data.get("BackendState") != "Running":
+        info["state"] = "down"
+    elif not info["host"]:
+        info["state"] = "no_dns"
+    elif not data.get("CertDomains"):
+        info["state"] = "no_https"
+    else:
+        info["state"] = "ready"
+    return info
+
+
 def default_timezone():
     tz = os.environ.get("TZ")
     if tz:
@@ -373,11 +402,10 @@ def build_urls(v):
             "meet": f"https://meet.{base}",
         }
     else:
-        host = v["TAILSCALE_HOST"] if mode == "tailscale" else v["LAN_IP"]
-        scheme = "https" if mode == "tailscale" else "http"
-        urls = {"hub": f"{scheme}://{host}"}
+        host = v["TAILSCALE_HOST"]
+        urls = {"hub": f"https://{host}"}
         for name, port in EDGE_PORTS.items():
-            urls[name] = f"{scheme}://{host}:{port}"
+            urls[name] = f"https://{host}:{port}"
     if not photos:
         urls.pop("photos"), urls.pop("slideshow")
     if not meet:
@@ -410,13 +438,9 @@ def render_caddyfile(v, urls):
         f"# Mode: {v['NONNA_MODE']} / proxy: {v['PROXY_MODE']}",
         "",
     ]
-    if v["NONNA_MODE"] == "lan":
-        # Plain HTTP on the home network.
-        addr = {"hub": "http://:80", **{k: f"http://:{p}" for k, p in EDGE_PORTS.items()}}
-    else:
-        addr = {k: u.replace("https://", "") for k, u in urls.items()}
-        if v["NONNA_MODE"] == "tailscale":
-            addr = {k: "https://" + a for k, a in addr.items()}
+    addr = {k: u.replace("https://", "") for k, u in urls.items()}
+    if v["NONNA_MODE"] == "tailscale":
+        addr = {k: "https://" + a for k, a in addr.items()}
     for name in ("hub", "care", "photos", "slideshow", "meet"):
         if name not in urls:
             continue
@@ -583,7 +607,7 @@ def use_language(v):
     T = TEXTS.get(v.get("NONNA_LANG"), TEXTS["en"])
 
 
-MODES = ["public", "tailscale", "lan"]
+MODES = ["public", "tailscale"]
 
 
 # What is missing in each group (read only, for the steps' check()). ---------------------------
@@ -613,14 +637,14 @@ def access_complete(v):
             and is_ip(v.get("JVB_ADVERTISE_IPS", ""))
     if mode == "tailscale":
         return is_ts_host(v.get("TAILSCALE_HOST", "")) and is_ip(v.get("JVB_ADVERTISE_IPS", ""))
-    if mode == "lan":
-        return is_ip(v.get("LAN_IP", ""))
     return False
 
 
 def access_missing(v):
     """Missing answers, or DNS names that don't lead to this server."""
     t = TEXTS.get(v.get("NONNA_LANG"), TEXTS["en"])
+    if v.get("NONNA_MODE") == "lan":  # removed on 2026-12-15
+        return [t["miss_lan"]]
     if not access_complete(v):
         return [t["miss_access"]]
     out = []
@@ -633,8 +657,11 @@ def access_missing(v):
                 out.append(t["dns_none"].format(d=name))
             elif want and ip != want:
                 out.append(t["dns_other"].format(d=name, ip=ip, here=want))
-    elif v["NONNA_MODE"] == "tailscale" and not resolve(v["TAILSCALE_HOST"]):
-        out.append(t["dns_none"].format(d=v["TAILSCALE_HOST"]))
+    elif v["NONNA_MODE"] == "tailscale":
+        if not IN_CONTAINER and HOST_OS == "linux" and tailscale_info()["state"] != "ready":
+            out.append(t["miss_ts"])
+        elif not resolve(v["TAILSCALE_HOST"]):
+            out.append(t["dns_none"].format(d=v["TAILSCALE_HOST"]))
     return out
 
 
@@ -660,8 +687,8 @@ def derive(v):
         v["COMPOSE_FILE"] = "docker-compose.yml:docker-compose.tailscale.yml"
     else:
         v.pop("COMPOSE_FILE", None)  # an empty COMPOSE_FILE confuses docker compose
-    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY", "SETUP_PORT"):
-        v.pop(key, None)  # obsolete keys (pre-wizard; SETUP_PORT: the setup page, removed)
+    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY", "SETUP_PORT", "LAN_IP"):
+        v.pop(key, None)  # obsolete keys (pre-wizard; SETUP_PORT: the setup page; LAN_IP: lan mode)
     if not access_complete(v):
         return
     urls = build_urls(v)

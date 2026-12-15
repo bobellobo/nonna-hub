@@ -30,7 +30,7 @@ Ces chiffres viennent de ce dont la page et les appels vidéo ont besoin ; ils n
 ## 1. Préparer la tablette
 1. Réinitialisez-la ou créez un compte dédié, puis faites les mises à jour système.
 2. **Paramètres > Affichage :** délai de mise en veille maximal, grande police si besoin.
-3. **Mode Tailscale uniquement :** installez l'appli Tailscale, connectez-vous et laissez-la active (activez « VPN permanent » dans les réglages VPN d'Android).
+3. **Mode Tailscale uniquement :** installez l'appli Tailscale, connectez-vous avec le compte du serveur (ou un compte avec qui il est partagé) et laissez-la active : dans les réglages VPN d'Android, activez le **VPN permanent** pour Tailscale.
 
 ## 2. Installer et configurer Fully Kiosk Browser
 Installez-le depuis le Play Store, ouvrez-le et autorisez caméra, micro et « affichage par-dessus les autres applis » quand c'est demandé. Pour la caméra et le micro, choisissez **Lorsque vous utilisez l'appli** (pas « Uniquement cette fois-ci »), sinon Android redemandera à chaque appel. Avec les deux réglages Web Content ci-dessous activés, Fully les accorde ensuite seul à NonnaHub : aucune demande d'autorisation pendant les appels.
@@ -61,4 +61,4 @@ Ouvrez une fois l'adresse de démarrage : la tablette est maintenant **associée
 Dans Chrome, ouvrez l'adresse de démarrage puis **⋮ > Ajouter à l'écran d'accueil**, et utilisez l'**épinglage d'application** d'Android (Paramètres > Sécurité > Épingler l'application) pour verrouiller la tablette dessus. C'est moins robuste : pas de retour automatique à l'accueil ni de démarrage automatique.
 
 ## Pourquoi le HTTPS compte
-Les navigateurs Android n'autorisent caméra et micro que sur les pages sécurisées (`https://`). En mode Wi-Fi maison (`http://`), le bouton d'appel vidéo est donc masqué.
+Les navigateurs Android n'autorisent caméra et micro que sur les pages sécurisées (`https://`). Tous les liens de NonnaHub le sont, avec un domaine comme avec Tailscale.

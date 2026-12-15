@@ -24,13 +24,12 @@ cd nonna-hub
 ./INSTALL.sh          # Windows: double-click INSTALL.bat
 ```
 
-The installer asks a few plain questions in the terminal and does the rest itself. It offers three ways to connect:
+The installer asks a few plain questions in the terminal and does the rest itself. It offers two ways to connect:
 
 | Mode | For whom | Video calls |
 |---|---|---|
 | **Domain** | You have a domain name and a VPS, or a home server with ports 80/443 open | ✅ |
-| **Tailscale** | No domain and no open ports; family members install the free Tailscale app | ✅ |
-| **Home Wi-Fi only** | Simplest setup; everything stays at home | ❌ (browsers require HTTPS for camera/mic) |
+| **Tailscale** | No domain and no open ports; the installer sets it up, family members install the free Tailscale app (Linux server) | ✅ |
 
 Then follow the guides:
 

@@ -80,7 +80,7 @@ Not yet done on the maintainer's deployment (manual, not code): add the family m
 ## Deploy anywhere (planned 2026-12-04, first test on a new server planned 2026-12-14)
 Only one setup is verified end to end: a VPS with a domain and an existing host Caddy (the maintainer's). In order:
 1. [ ] **A fresh VPS with a domain and no Caddy (bundled `edge`)**: the most likely path for a new user. Can't be tested on the maintainer's VPS (its Caddy holds 80/443): a throwaway VM (e.g. a small Hetzner VM, deleted after). Also a first fresh install that doesn't depend on the maintainer's setup.
-2. [ ] **Video calls without a domain.** LAN mode turns Jitsi off (the camera needs a secure context), so a home PC or Raspberry Pi gets no video calls, a core feature; Tailscale fixes it but is hard for non-technical users. Decide the approach first (e.g. a free automatic HTTPS name, or another way to get a certificate).
+2. [ ] **Video calls without a domain.** **Decided 2026-12-15: Tailscale is the answer, LAN mode is removed** (installer, docs, `.env.example`; it allowed no remote access and no video calls). Making Tailscale easy, on branch `feature/tailscale-easy`: the access step installs Tailscale (official script), runs `sudo tailscale up`, checks MagicDNS and HTTPS certificates (`tailscale status --json`: `BackendState`, `Self.DNSName`, `CertDomains`) and says where to turn them on, fills in the host and IP, and warns while the server's key expiry is on; `status` says when Tailscale isn't ready; the family message says to install the Tailscale app and open the invitation; the docs explain sharing the server (⋯ > Share) with each family member. Test it on the laptop (fresh Ubuntu 24.04, no Tailscale yet). *Later:* a family member without Tailscale can't reach anything; Tailscale Funnel could publish the hub, HA and Immich without the app (TCP only, so not Jitsi's UDP media).
 3. [ ] **Raspberry Pi / ARM64:** every pinned image exists for arm64, the installer works there.
 4. [ ] **Easier first step:** today Docker and git must be installed by hand before `./INSTALL.sh`. A one-line install that checks for Docker, offers to install it and fetches NonnaHub.
 5. [ ] Functionality alongside: Jitsi TURN (Next), the family note that can't be cleared on the tablet (Next), the call picker in Fully Kiosk on a real tablet.
@@ -168,7 +168,7 @@ Rejected: an installer container with the Docker socket (host and container path
 
 **Decisions.**
 - **A new always-on `admin` container** (`python:3.12.16-alpine3.24`, stdlib-only code in `admin/`, mounted read-only like `client/`), reached at **`<hub URL>/admin/`** through the hub's own Caddy (`/admin*` → `admin:8000`). Same path in every mode, so no new DNS name, certificate or port. It has no Docker socket: it talks to Home Assistant and Immich over their APIs only (the setup page stays the only thing that drives Docker, see below).
-- **Login = a Home Assistant admin account.** The dashboard runs HA's login flow (two-factor code supported) and checks `is_admin`; the HA session is revoked at once and the dashboard keeps its own session (random cookie, `HttpOnly`, `SameSite=Strict`, `Path=/admin`, `Secure` outside LAN mode; in memory, 12 h). POSTs also need `X-NonnaHub: 1`. Failed logins are throttled. The work itself is then done with `HA_TOKEN` / `IMMICH_API_KEY`. Caveat: HA sees every dashboard login coming from the admin container's address, so HA's own `ip_ban` (off by default) would ban the container, not the attacker.
+- **Login = a Home Assistant admin account.** The dashboard runs HA's login flow (two-factor code supported) and checks `is_admin`; the HA session is revoked at once and the dashboard keeps its own session (random cookie, `HttpOnly`, `SameSite=Strict`, `Path=/admin`, `Secure`; in memory, 12 h). POSTs also need `X-NonnaHub: 1`. Failed logins are throttled. The work itself is then done with `HA_TOKEN` / `IMMICH_API_KEY`. Caveat: HA sees every dashboard login coming from the admin container's address, so HA's own `ip_ban` (off by default) would ban the container, not the attacker.
 - **Websocket client in the stdlib** (`admin/ha.py`): the admin container can't `docker exec` into HA like `installer/ha_api.py` does.
 - **A family member's photo = their Home Assistant person picture** (`POST /api/image/upload`, then `person/update` with `picture: /api/image/serve/<id>/512x512`, passing `device_trackers` along or HA clears them). No NonnaHub photo store; the photo also shows in the HA app, and family members can change their own there (Profile, `person/update_own_profile`). The page crops to a 512 px square JPEG in the browser before upload; the previous image is deleted.
 - **Who is on the tablet:** every HA person linked to an active, non-system user (the owner too: the maintainer is often family), unless hidden in the dashboard. Only the hidden list is stored, in `<DATA_DIR>/admin/contacts.json`.
@@ -192,7 +192,7 @@ Rejected: an installer container with the Docker socket (host and container path
 ## Done
 **v0.1 – packaging**
 - Single compose stack: hub (Caddy), Home Assistant, Immich + slideshow, Jitsi, optional edge Caddy.
-- Setup wizard (`installer/wizard.py`) with three modes: public domain, Tailscale, home LAN. Bilingual (fr/en).
+- Setup wizard (`installer/wizard.py`) with two modes: public domain and Tailscale (a third, home LAN, was removed on 2026-12-15). Bilingual (fr/en).
 - Tablet page with fr/en, family note from Home Assistant, emergency and "call started" alerts through the hub. The Home Assistant token stays on the server.
 - Tablet pairing key (cookie) protecting the hub API and the slideshow.
 
@@ -219,15 +219,15 @@ Rejected: an installer container with the Docker socket (host and container path
 - [ ] Backup / restore command (`INSTALL.sh backup`): `data/`, the Immich DB dump, and Home Assistant.
 
 ## Deferred: Windows as a server
-Works today (untested on real hardware): public-domain mode and home-LAN mode with Docker Desktop (`INSTALL.bat` → `installer/install.ps1` → portable Python → the same steps as Linux).
+Works today (untested on real hardware): public-domain mode with Docker Desktop (the home-LAN mode was removed on 2026-12-15, so a Windows server without a domain has no mode left until Tailscale works there) (`INSTALL.bat` → `installer/install.ps1` → portable Python → the same steps as Linux).
 - [ ] **Tailscale mode on Windows.** The edge Caddy gets `*.ts.net` certificates through the Linux `tailscaled` socket. Windows needs another route (`tailscale cert` + mounted files, or Tailscale Serve).
 - [x] Run `install.ps1` on a real Windows + Docker Desktop machine (2026-12-02, by the maintainer: went well; console colours/accents not reported in detail).
-- [ ] ~~The setup page on Windows~~ (setup page removed 2026-12-03): LAN mode listens on `LAN_IP:8199` (Windows Firewall asks to allow Python); domain mode with the bundled edge reaches it through Docker Desktop's `host.docker.internal`. Not tried.
+- [ ] ~~The setup page on Windows~~ (setup page removed 2026-12-03; LAN mode removed 2026-12-15).
 - [ ] Host-Caddy mode on Windows: the proxy step only says to copy the file by hand (no /etc/caddy, no sudo).
 - [ ] Docker Desktop has to start at login and the PC must not sleep: document in the server guide.
 
 ## Before public release
-- [ ] End-to-end tests of the other modes on fresh machines: bundled `edge` Caddy, Tailscale, home LAN (Debian/Ubuntu, Raspberry Pi 5 with ARM64 images?, Windows).
+- [ ] End-to-end tests of the other modes on fresh machines: bundled `edge` Caddy, Tailscale (Debian/Ubuntu, Raspberry Pi 5 with ARM64 images?, Windows).
 - [ ] Screenshots in the docs, and a short video.
 - [ ] Translations beyond fr/en (Italian is an obvious one): `client/i18n.js`, `installer/wizard.py` TEXTS, docs.
 - [ ] Remove the maintainer's GitHub path from the README clone URL if the repo moves to an organization.

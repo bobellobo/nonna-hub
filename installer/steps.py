@@ -174,6 +174,7 @@ TEXTS = {
         "ts_no_dns": "MagicDNS is off in your Tailscale account. Turn it on at https://login.tailscale.com/admin/dns",
         "ts_no_https": "HTTPS certificates are off in your Tailscale account. At https://login.tailscale.com/admin/dns, under HTTPS Certificates, click Enable HTTPS.",
         "ts_again": "Press Enter to check again (or type skip to enter the name yourself)",
+        "ts_name_tip": "The family's links will start with https://{host}. For shorter ones, rename this machine now, before the family installs the apps (their saved addresses would break later): at https://login.tailscale.com/admin/machines, open the ... menu of {name}, choose Edit machine name (e.g. nonna), then run ./INSTALL.sh step access again. The {tailnet} part can be swapped for a friendlier name at https://login.tailscale.com/admin/dns (Rename tailnet).",
         "ts_expiry": "This server's Tailscale login expires on {date}, and NonnaHub would then stop answering. At https://login.tailscale.com/admin/machines, open the ... menu of {name} and choose Disable key expiry.",
         "fa_message_ts": "First install the \"Tailscale\" app, then open this link to join NonnaHub's private network: {invite}\n"
                          "   Keep Tailscale on: the apps below reach NonnaHub through it.\n",
@@ -360,6 +361,7 @@ TEXTS = {
         "ts_no_dns": "MagicDNS est désactivé dans votre compte Tailscale. Activez-le sur https://login.tailscale.com/admin/dns",
         "ts_no_https": "Les certificats HTTPS sont désactivés dans votre compte Tailscale. Sur https://login.tailscale.com/admin/dns, rubrique HTTPS Certificates, cliquez sur Enable HTTPS.",
         "ts_again": "Appuyez sur Entrée pour vérifier à nouveau (ou tapez skip pour saisir le nom vous-même)",
+        "ts_name_tip": "Les liens de la famille commenceront par https://{host}. Pour des liens plus courts, renommez cette machine maintenant, avant que la famille installe les applis (leurs adresses enregistrées ne marcheraient plus ensuite) : sur https://login.tailscale.com/admin/machines, ouvrez le menu ... de {name}, choisissez Edit machine name (par exemple nonna), puis relancez ./INSTALL.sh step access. La partie {tailnet} peut être remplacée par un nom plus parlant sur https://login.tailscale.com/admin/dns (Rename tailnet).",
         "ts_expiry": "La connexion Tailscale de ce serveur expire le {date}, et NonnaHub ne répondrait alors plus. Sur https://login.tailscale.com/admin/machines, ouvrez le menu ... de {name} et choisissez Disable key expiry.",
         "fa_message_ts": "Installez d'abord l'application « Tailscale », puis ouvrez ce lien pour rejoindre le réseau privé de NonnaHub : {invite}\n"
                          "   Laissez Tailscale activé : les applications ci-dessous passent par lui pour joindre NonnaHub.\n",
@@ -707,6 +709,10 @@ class AccessStep(ConfigStep):
                 ui.ok(t["ts_ready"].format(host=info["host"], ip=info["ip"]))
                 if info["expiry"]:
                     ui.warn(t["ts_expiry"].format(date=info["expiry"], name=info["host"].split(".")[0]))
+                if not v.get("TAILSCALE_HOST"):  # first setup only: renaming later breaks the family's apps
+                    labels = info["host"].split(".")
+                    ui.say("  " + t["ts_name_tip"].format(host=info["host"], name=labels[0],
+                                                          tailnet=".".join(labels[1:])))
                 return {"TAILSCALE_HOST": info["host"], "TS_IP": info["ip"]}
             if wizard.IN_CONTAINER or wizard.HOST_OS != "linux":
                 return {}

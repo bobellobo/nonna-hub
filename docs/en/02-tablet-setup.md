@@ -30,7 +30,7 @@ These figures come from what the page and the video calls need; they have not ye
 ## 1. Prepare the tablet
 1. Reset it or create a dedicated account, then install system updates.
 2. **Settings > Display:** maximum screen timeout, large font if needed.
-3. **Tailscale mode only:** install the Tailscale app, sign in, and leave it connected (enable "Always-on VPN" in Android's VPN settings).
+3. **Tailscale mode only:** install the Tailscale app and sign in with the account the server is on (or one it is shared with), and leave it connected: in Android's VPN settings, turn on **Always-on VPN** for Tailscale.
 
 ## 2. Install and configure Fully Kiosk Browser
 Install it from the Play Store, open it, and allow camera, microphone and "display over other apps" when asked. For camera and microphone choose **While using the app** (not "Only this time"), or Android will ask again at every call. With the two Web Content settings below on, Fully then grants them to NonnaHub on its own: no permission prompt during calls.
@@ -61,4 +61,4 @@ Open the start URL once: the tablet is now **paired** (the key is remembered and
 In Chrome, open the start URL, then **⋮ > Add to Home screen**, and use Android's **app pinning** (Settings > Security > App pinning) to lock the tablet to it. This is less robust: no automatic return to the home screen and no auto-start.
 
 ## Why HTTPS matters
-Android browsers only allow camera and microphone on secure (`https://`) pages. In home-Wi-Fi mode (`http://`), the video call button is hidden for this reason.
+Android browsers only allow camera and microphone on secure (`https://`) pages. Every NonnaHub link is one, with a domain or with Tailscale.

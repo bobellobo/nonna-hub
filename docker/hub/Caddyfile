@@ -15,7 +15,7 @@
 	handle /config.json {
 		header Content-Type application/json
 		header Cache-Control no-store
-		respond `{"lang":"{$NONNA_LANG}","seniorName":"{$SENIOR_NAME}","meetUrl":"{$TABLET_MEET_URL}","photosUrl":"{$TABLET_PHOTOS_URL}","cookieDomain":"{$COOKIE_DOMAIN}"}` 200
+		respond `{"lang":"{$NONNA_LANG}","seniorName":"{$SENIOR_NAME}","meetUrl":"{$TABLET_MEET_URL}","photosUrl":"{$TABLET_PHOTOS_URL}","cookieDomain":"{$COOKIE_DOMAIN}","careUrl":"{$CARE_URL}"}` 200
 	}
 
 	# Admin dashboard (admin/server.py, the `admin` container). It has its own login.

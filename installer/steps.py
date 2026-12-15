@@ -110,6 +110,7 @@ TEXTS = {
         "fa_send": "Send this to {} (by message, or read it to them):",
         "fa_message": (
             "Hello {name}! Here is how to help {senior} with NonnaHub.\n"
+            "{tailscale}"
             "1. Install the \"Home Assistant\" app. Server: {care}\n"
             "   Username: {username}   Password: {password}\n"
             "   Allow notifications: that is how you get {senior}'s alerts and calls.\n"
@@ -165,7 +166,21 @@ TEXTS = {
         "ac_intro": "How the family's phones and the tablet reach this server.",
         "ac_domain_help": "Create DNS records for it and for its care., photos., slideshow. and meet. sub-domains (or one wildcard), pointing to this server.",
         "ac_proxy_help": "Yes if this server already runs Caddy for other websites: NonnaHub then adds its sites to it.",
-        "ac_lan_help": "Give this server a fixed address in your router, so the links keep working.",
+        "ts_ready": "Tailscale is ready on this server: {host} ({ip}).",
+        "ts_missing": "Tailscale is not installed on this server (see https://tailscale.com/download/linux, then: sudo tailscale up).",
+        "ts_install": "Install it now with Tailscale's official script? (uses sudo)",
+        "ts_down": "Tailscale is installed, but this server is not connected to a Tailscale account.",
+        "ts_up": "Connect it now? A link appears: open it on any device and log in, or create a free account (uses sudo)",
+        "ts_no_dns": "MagicDNS is off in your Tailscale account. Turn it on at https://login.tailscale.com/admin/dns",
+        "ts_no_https": "HTTPS certificates are off in your Tailscale account. At https://login.tailscale.com/admin/dns, under HTTPS Certificates, click Enable HTTPS.",
+        "ts_again": "Press Enter to check again (or type skip to enter the name yourself)",
+        "ts_name_tip": "The family's links will start with https://{host}. For shorter ones, rename this machine now, before the family installs the apps (their saved addresses would break later): at https://login.tailscale.com/admin/machines, open the ... menu of {name}, choose Edit machine name (e.g. nonna), then run ./INSTALL.sh step access again. The {tailnet} part can be swapped for a friendlier name at https://login.tailscale.com/admin/dns (Rename tailnet).",
+        "ts_expiry": "This server's Tailscale login expires on {date}, and NonnaHub would then stop answering. At https://login.tailscale.com/admin/machines, open the ... menu of {name} and choose Disable key expiry.",
+        "fa_message_ts": "First install the \"Tailscale\" app, then open this link to join NonnaHub's private network: {invite}\n"
+                         "   Keep Tailscale on: the apps below reach NonnaHub through it.\n",
+        "fa_message_ts_nolink": "First install the \"Tailscale\" app, open the invitation link I am sending you, and keep Tailscale on: the apps below reach NonnaHub through it.\n",
+        "fa_invite": "Tailscale invitation link for them (Enter to skip; Tailscale admin console > Machines > ... of this server > Share...)",
+        "fa_invite_help": "NonnaHub is only reachable through Tailscale: the link goes into the message to send them.",
         "fe_intro": "What the tablet offers, and where NonnaHub keeps its data.",
         "fe_photos_help": "The family adds photos with the Immich app; the tablet shows them as a slideshow.",
         "fe_meet_help": "Jitsi video calls between the family and the tablet.",
@@ -283,6 +298,7 @@ TEXTS = {
         "fa_send": "Envoyez ceci à {} (par message, ou lisez-le-lui) :",
         "fa_message": (
             "Bonjour {name} ! Voici comment aider {senior} avec NonnaHub.\n"
+            "{tailscale}"
             "1. Installez l'application « Home Assistant ». Serveur : {care}\n"
             "   Nom d'utilisateur : {username}   Mot de passe : {password}\n"
             "   Autorisez les notifications : c'est ainsi que vous recevez les alertes et appels de {senior}.\n"
@@ -337,7 +353,21 @@ TEXTS = {
         "ac_intro": "Comment les téléphones de la famille et la tablette joignent ce serveur.",
         "ac_domain_help": "Créez des enregistrements DNS pour ce domaine et ses sous-domaines care., photos., slideshow. et meet. (ou un joker), vers ce serveur.",
         "ac_proxy_help": "Oui si ce serveur fait déjà tourner Caddy pour d'autres sites : NonnaHub y ajoute alors les siens.",
-        "ac_lan_help": "Donnez à ce serveur une adresse fixe dans votre box, pour que les liens continuent de fonctionner.",
+        "ts_ready": "Tailscale est prêt sur ce serveur : {host} ({ip}).",
+        "ts_missing": "Tailscale n'est pas installé sur ce serveur (voir https://tailscale.com/download/linux, puis : sudo tailscale up).",
+        "ts_install": "L'installer maintenant avec le script officiel de Tailscale ? (utilise sudo)",
+        "ts_down": "Tailscale est installé, mais ce serveur n'est relié à aucun compte Tailscale.",
+        "ts_up": "Le relier maintenant ? Un lien s'affiche : ouvrez-le sur n'importe quel appareil et connectez-vous, ou créez un compte gratuit (utilise sudo)",
+        "ts_no_dns": "MagicDNS est désactivé dans votre compte Tailscale. Activez-le sur https://login.tailscale.com/admin/dns",
+        "ts_no_https": "Les certificats HTTPS sont désactivés dans votre compte Tailscale. Sur https://login.tailscale.com/admin/dns, rubrique HTTPS Certificates, cliquez sur Enable HTTPS.",
+        "ts_again": "Appuyez sur Entrée pour vérifier à nouveau (ou tapez skip pour saisir le nom vous-même)",
+        "ts_name_tip": "Les liens de la famille commenceront par https://{host}. Pour des liens plus courts, renommez cette machine maintenant, avant que la famille installe les applis (leurs adresses enregistrées ne marcheraient plus ensuite) : sur https://login.tailscale.com/admin/machines, ouvrez le menu ... de {name}, choisissez Edit machine name (par exemple nonna), puis relancez ./INSTALL.sh step access. La partie {tailnet} peut être remplacée par un nom plus parlant sur https://login.tailscale.com/admin/dns (Rename tailnet).",
+        "ts_expiry": "La connexion Tailscale de ce serveur expire le {date}, et NonnaHub ne répondrait alors plus. Sur https://login.tailscale.com/admin/machines, ouvrez le menu ... de {name} et choisissez Disable key expiry.",
+        "fa_message_ts": "Installez d'abord l'application « Tailscale », puis ouvrez ce lien pour rejoindre le réseau privé de NonnaHub : {invite}\n"
+                         "   Laissez Tailscale activé : les applications ci-dessous passent par lui pour joindre NonnaHub.\n",
+        "fa_message_ts_nolink": "Installez d'abord l'application « Tailscale », ouvrez le lien d'invitation que je vous envoie, et laissez Tailscale activé : les applications ci-dessous passent par lui pour joindre NonnaHub.\n",
+        "fa_invite": "Lien d'invitation Tailscale pour cette personne (Entrée pour passer ; console d'administration Tailscale > Machines > ... de ce serveur > Share...)",
+        "fa_invite_help": "NonnaHub n'est joignable que par Tailscale : le lien est ajouté au message à lui envoyer.",
         "fe_intro": "Ce que propose la tablette, et où NonnaHub range ses données.",
         "fe_photos_help": "La famille ajoute des photos avec l'appli Immich ; la tablette les montre en diaporama.",
         "fe_meet_help": "Appels vidéo Jitsi entre la famille et la tablette.",
@@ -644,17 +674,16 @@ class AccessStep(ConfigStep):
 
         def public_ip(vals):
             guess = "" if here and ipaddress.ip_address(here).is_private else here
-            saved = v.get("JVB_ADVERTISE_IPS") if v.get("NONNA_MODE") == "public" else ""  # not a LAN address
+            saved = v.get("JVB_ADVERTISE_IPS") if v.get("NONNA_MODE") == "public" else ""  # not a Tailscale address
             return saved or guess or wizard.resolve(vals.get("BASE_DOMAIN", ""))
 
-        public, ts, lan = {"NONNA_MODE": ["public"]}, {"NONNA_MODE": ["tailscale"]}, {"NONNA_MODE": ["lan"]}
+        public, ts = {"NONNA_MODE": ["public"]}, {"NONNA_MODE": ["tailscale"]}
         return Form([
             Field("NONNA_MODE", T["mode_title"], "choice",
                   default=v["NONNA_MODE"] if v.get("NONNA_MODE") in wizard.MODES else "public",
                   options=[("public", T["mode_public"]),
                            ("tailscale", T["mode_tailscale"] + ("" if linux else " " + T["mode_tailscale_linux"]),
-                            "" if linux else T["mode_tailscale_linux"]),
-                           ("lan", T["mode_lan"])]),
+                            "" if linux else T["mode_tailscale_linux"])]),
             Field("BASE_DOMAIN", T["domain"], default=v.get("BASE_DOMAIN", ""), show_if=public,
                   valid=wizard.is_domain, normalize=lower, live=True, term_check=True,
                   confirm=T["dns_keep"], retry_default="", help=t["ac_domain_help"]),
@@ -662,12 +691,40 @@ class AccessStep(ConfigStep):
                   show_if=public, help=t["ac_proxy_help"]),
             Field("PUBLIC_IP", T["public_ip"], default=public_ip, show_if=public, valid=wizard.is_ip, live=True),
             Field("TAILSCALE_HOST", T["ts_host"], default=v.get("TAILSCALE_HOST", ""), show_if=ts,
-                  valid=wizard.is_ts_host, normalize=lower, live=True),
+                  valid=wizard.is_ts_host, normalize=lower, live=True,
+                  before=lambda vals, ui: self.tailscale_ready(v, ui)),
             Field("TS_IP", T["ts_ip"], default=lambda vals: (v.get("JVB_ADVERTISE_IPS") if v.get("NONNA_MODE") == "tailscale"
                   else "") or wizard.resolve(vals.get("TAILSCALE_HOST", "")), show_if=ts, valid=wizard.is_ip),
-            Field("LAN_IP", T["lan_ip"], default=v.get("LAN_IP") or wizard.local_ip(), show_if=lan,
-                  valid=wizard.is_ip, help=t["ac_lan_help"]),
         ], intro=t["ac_intro"], submit=t["save"])
+
+    @staticmethod
+    def tailscale_ready(v, ui):
+        """Terminal, before asking the Tailscale name: install Tailscale, log in, or say what to
+        turn on in the Tailscale account, until it is ready; then its name and IP are the answers'
+        defaults. Without the tailscale command (a container, not Linux) the user types them."""
+        t = texts(v)
+        while True:
+            info = wizard.tailscale_info()
+            if info["state"] == "ready":
+                ui.ok(t["ts_ready"].format(host=info["host"], ip=info["ip"]))
+                if info["expiry"]:
+                    ui.warn(t["ts_expiry"].format(date=info["expiry"], name=info["host"].split(".")[0]))
+                if not v.get("TAILSCALE_HOST"):  # first setup only: renaming later breaks the family's apps
+                    labels = info["host"].split(".")
+                    ui.say("  " + t["ts_name_tip"].format(host=info["host"], name=labels[0],
+                                                          tailnet=".".join(labels[1:])))
+                return {"TAILSCALE_HOST": info["host"], "TS_IP": info["ip"]}
+            if wizard.IN_CONTAINER or wizard.HOST_OS != "linux":
+                return {}
+            ui.warn(t["ts_" + info["state"]])
+            if info["state"] == "missing" and ui.ask_yes(t["ts_install"], True):
+                ui.run(["sh", "-c", "curl -fsSL https://tailscale.com/install.sh | sh"])
+                continue
+            if info["state"] == "down" and ui.ask_yes(t["ts_up"], True):
+                ui.run(["sudo", "tailscale", "up"])
+                continue
+            if ui.ask(t["ts_again"]).strip().lower() == "skip":
+                return {}
 
     def validate(self, v, values, name):
         T = wizard.T
@@ -703,10 +760,6 @@ class AccessStep(ConfigStep):
             v["PROXY_MODE"] = "bundled"
             v["TAILSCALE_HOST"] = values["TAILSCALE_HOST"]
             v["JVB_ADVERTISE_IPS"] = values["TS_IP"]
-        else:
-            v["PROXY_MODE"] = "bundled"
-            v["LAN_IP"] = values["LAN_IP"]
-            v["JVB_ADVERTISE_IPS"] = values["LAN_IP"]
 
 
 class FeaturesStep(ConfigStep):
@@ -719,20 +772,18 @@ class FeaturesStep(ConfigStep):
     def form(self, v, values=None):
         wizard.use_language(v)
         T, t = wizard.T, texts(v)
-        fields = [Field("ENABLE_PHOTOS", T["photos"], "yesno", default=v.get("ENABLE_PHOTOS", "1"),
-                        help=t["fe_photos_help"])]
-        if v.get("NONNA_MODE") == "lan":
-            fields.append(Field("no_meet", T["lan_no_meet"], "info", term_text="  " + T["lan_no_meet"]))
-        else:
-            fields.append(Field("ENABLE_MEET", T["meet"], "yesno", default=v.get("ENABLE_MEET", "1"),
-                                help=t["fe_meet_help"]))
-        fields.append(Field("DATA_DIR", T["data_dir"], default=v.get("DATA_DIR") or "../data",
-                            help=t["fe_data_help"]))
-        return Form(fields, intro=t["fe_intro"], submit=t["save"])
+        return Form([
+            Field("ENABLE_PHOTOS", T["photos"], "yesno", default=v.get("ENABLE_PHOTOS", "1"),
+                  help=t["fe_photos_help"]),
+            Field("ENABLE_MEET", T["meet"], "yesno", default=v.get("ENABLE_MEET", "1"),
+                  help=t["fe_meet_help"]),
+            Field("DATA_DIR", T["data_dir"], default=v.get("DATA_DIR") or "../data",
+                  help=t["fe_data_help"]),
+        ], intro=t["fe_intro"], submit=t["save"])
 
     def store(self, v, values):
         v["ENABLE_PHOTOS"] = values["ENABLE_PHOTOS"]
-        v["ENABLE_MEET"] = "0" if v.get("NONNA_MODE") == "lan" else values.get("ENABLE_MEET", "1")
+        v["ENABLE_MEET"] = values.get("ENABLE_MEET", "1")
         v["DATA_DIR"] = values.get("DATA_DIR") or "../data"
 
 
@@ -1081,6 +1132,7 @@ class HomeAssistantStep(Step):
         env = {"HA_TOKEN": v["HA_TOKEN"]}
         ha_api("reverse-proxy", wizard.build_urls(v).get("care", ""), env=env)
         ha_api("default-dashboard", env=env)
+        ha_api("entity-names", v.get("NONNA_LANG", "en"), env=env)
         done, reasons = self.check(v)
         for r in reasons:
             ui.warn(r)
@@ -1445,6 +1497,9 @@ class FamilyStep(Step):
         fields.append(Field("password", t["fa_password"], default=lambda vals: readable_password(),
                             valid=lambda x: len(x) >= 8 and " " not in x, show_if=typed,
                             help=t["fa_password_help"]))
+        if v.get("NONNA_MODE") == "tailscale":
+            fields.append(Field("ts_invite", t["fa_invite"], optional=True, show_if=typed,
+                                valid=lambda x: bool(re.fullmatch(r"https://\S+", x)), help=t["fa_invite_help"]))
         return Form(fields, intro=t["fa_intro" if photos else "fa_intro_ha"], submit=t["fa_add_submit"])
 
     def validate(self, v, values, name):
@@ -1564,7 +1619,10 @@ class FamilyStep(Step):
 
         message = t["fa_message"].format(
             name=name.split()[0], senior=v.get("SENIOR_NAME") or "Nonna", care=wizard.build_urls(v).get("care", ""),
-            username=username, password=password, photos=photos_part)
+            username=username, password=password, photos=photos_part,
+            tailscale="" if v.get("NONNA_MODE") != "tailscale" else
+            t["fa_message_ts"].format(invite=values["ts_invite"]) if (values.get("ts_invite") or "").strip()
+            else t["fa_message_ts_nolink"])
         ui.message(t["fa_send"].format(name), message)
         return True
 

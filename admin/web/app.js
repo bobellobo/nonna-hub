@@ -9,7 +9,7 @@
       settings: "Settings", settings_sub: "What the tablet shows. The tablet applies a change within two minutes.",
       set_name: "Name shown on the tablet",
       set_name_help: "In the greeting (“Good morning {senior}!”), in video calls and in this dashboard. Leave empty for the name chosen at setup ({setup}).",
-      set_lang: "Tablet language", set_lang_help: "This dashboard's own language is in the menu at the bottom of the navigation.",
+      set_lang: "Tablet language", set_lang_help: "This dashboard's own language is chosen in its Language menu, next to Log out.",
       set_lang_setup: "As at setup ({lang})",
       set_buttons: "Buttons on the tablet", set_buttons_help: "Emergency is always there. Without the Video call button, the family can still ring the tablet.",
       set_call: "Video call", set_photos: "Photos", set_not_setup: "(not set up on this server)",
@@ -59,6 +59,7 @@
       add_intro_ha: "Creates their Home Assistant account (alerts and calls on their phone).",
       f_name: "Name (as shown on the tablet)", f_username: "Home Assistant username", f_email: "Email (Immich login)",
       f_password: "Initial password (both apps)", f_password_help: "Suggested: easy to type on a phone. They can change it in each app.",
+      f_invite: "Tailscale invitation link (optional)", f_invite_help: "NonnaHub is only reachable through Tailscale. In the Tailscale admin console, open Machines, then the ⋯ menu of this server > Share…, and paste the link here: it goes into the message to send them.", invite_invalid: "Paste the whole link, starting with https://",
       add_submit: "Create the accounts", cancel: "Cancel", close: "Close", copy: "Copy", copied: "Copied",
       name_invalid: "Enter a name (40 characters at most, no quotes or braces).",
       username_invalid: "Lower-case letters, digits and . _ - @ only.", username_taken: "Already used in Home Assistant.",
@@ -69,7 +70,9 @@
       added_ha_noperson: "Home Assistant account created (but not the person: add one in Home Assistant > Settings > People)",
       added_immich: "Immich account created, with the tablet album", added_immich_failed: "Immich account NOT created ({d})",
       send_this: "Send this to {name} (by message, or read it to them):",
-      message: "Hello {name}! Here is how to help {senior} with NonnaHub.\n1. Install the \"Home Assistant\" app. Server: {care}\n   Username: {username}   Password: {password}\n   Allow notifications: that is how you get {senior}'s alerts and calls.\n{photos}You can change your password in each app (your profile).",
+      message_ts: "First install the \"Tailscale\" app, then open this link to join NonnaHub's private network: {invite}\n   Keep Tailscale on: the apps below reach NonnaHub through it.\n",
+      message_ts_nolink: "First install the \"Tailscale\" app, open the invitation link I am sending you, and keep Tailscale on: the apps below reach NonnaHub through it.\n",
+      message: "Hello {name}! Here is how to help {senior} with NonnaHub.\n{tailscale}1. Install the \"Home Assistant\" app. Server: {care}\n   Username: {username}   Password: {password}\n   Allow notifications: that is how you get {senior}'s alerts and calls.\n{photos}You can change your password in each app (your profile).",
       message_photos: "2. Install the \"Immich\" app. Server: {photos}\n   Email: {email}   Password: {password}\n   Add photos to the album \"{album}\": they appear on {senior}'s tablet.\n",
       password_message: "Hello {name}! Your NonnaHub password has changed.\nHome Assistant app ({care}): username {username}, password {password}\n{photos}A phone that is already logged in stays logged in.",
       password_message_photos: "Immich app ({photos}): email {email}, same password\n",
@@ -84,7 +87,8 @@
       add_photo: "Add a photo", change_photo: "Change photo", uploading: "Sending…",
       photo_failed: "The photo could not be saved ({e}).", photo_type: "Use a JPEG or PNG picture.",
       loose_title: "Other phones", loose_help: "They get every alert and the calls to everyone. To call one of them on their own, log in to the Home Assistant app on it with that person's account.",
-      immich_title: "Photo accounts linked to nobody", immich_help: "Immich accounts whose name matches no one above.", immich_down: "Immich did not answer.",
+      immich_title: "Photo accounts linked to nobody", immich_help: "Immich accounts that match no one above (for example renamed in Immich or Home Assistant). Link each one to its person.", immich_down: "Immich did not answer.",
+      link_to: "Whose account is it?", link: "Link", linked: "{email} is now {name}'s photo account.",
       in_album: "Can add photos to the tablet album", not_in_album: "Not in the tablet album yet",
       share_all: "Give everyone the tablet album",
       shared: { one: "Done: {n} account added to the album.", other: "Done: {n} accounts added to the album." },
@@ -102,6 +106,10 @@
       no_link: "No start link: the dashboard does not know the hub address or the tablet key. On the server, run: ./INSTALL.sh update",
       test_phone: "Send a test", test_sent: "Sent: check the phone.", phone_unknown: "Home Assistant could not reach this phone (is the app still logged in?).",
       move_up: "Move up", move_down: "Move down", more: "More", remove: "Remove", new_password: "New password",
+      rename: "Rename", rename_title: "Rename {name}", rename_save: "Save the name",
+      rename_help: "The name {senior} sees on the tablet, also changed in Home Assistant{immich}.",
+      rename_help_immich: " and in Immich ({email})", renamed: "Renamed: {name}.",
+      renamed_immich_failed: "Renamed {name} in Home Assistant, but Immich did not take the new name: change it in Immich (Administration > Users).",
       remove_title: "Remove {name}?", remove_help: "Their Home Assistant account and person are deleted, and their phones ({n}) stop getting alerts. {senior} can no longer call them.",
       remove_immich: "Also delete their photo account ({email}) and the photos they added. Immich waits a few days before deleting it for good (Administration > Users can restore it until then).",
       remove_confirm: "Remove {name}", removed: "{name} has been removed.",
@@ -117,7 +125,7 @@
       settings: "Réglages", settings_sub: "Ce que montre la tablette. La tablette applique un changement d'ici deux minutes.",
       set_name: "Nom affiché sur la tablette",
       set_name_help: "Dans la salutation (« Bonjour {senior} ! »), dans les appels vidéo et dans ce tableau de bord. Laissez vide pour le nom choisi à l'installation ({setup}).",
-      set_lang: "Langue de la tablette", set_lang_help: "La langue de ce tableau de bord se choisit dans le menu en bas de la navigation.",
+      set_lang: "Langue de la tablette", set_lang_help: "La langue de ce tableau de bord se choisit dans son menu Langue, à côté de Se déconnecter.",
       set_lang_setup: "Celle de l'installation ({lang})",
       set_buttons: "Boutons de la tablette", set_buttons_help: "Le bouton Urgence est toujours là. Sans le bouton Appel vidéo, la famille peut toujours faire sonner la tablette.",
       set_call: "Appel vidéo", set_photos: "Photos", set_not_setup: "(non installé sur ce serveur)",
@@ -167,6 +175,7 @@
       add_intro_ha: "Crée son compte Home Assistant (alertes et appels sur son téléphone).",
       f_name: "Prénom (affiché sur la tablette)", f_username: "Nom d'utilisateur Home Assistant", f_email: "E-mail (connexion Immich)",
       f_password: "Mot de passe initial (les deux applis)", f_password_help: "Proposé : facile à taper sur un téléphone. Il pourra être changé dans chaque appli.",
+      f_invite: "Lien d'invitation Tailscale (facultatif)", f_invite_help: "NonnaHub n'est joignable que par Tailscale. Dans la console d'administration Tailscale, ouvrez Machines, puis le menu ⋯ de ce serveur > Share…, et collez le lien ici : il est ajouté au message à lui envoyer.", invite_invalid: "Collez le lien entier, qui commence par https://",
       add_submit: "Créer les comptes", cancel: "Annuler", close: "Fermer", copy: "Copier", copied: "Copié",
       name_invalid: "Saisissez un prénom (40 caractères au plus, sans guillemets ni accolades).",
       username_invalid: "Minuscules, chiffres et . _ - @ uniquement.", username_taken: "Déjà utilisé dans Home Assistant.",
@@ -177,7 +186,9 @@
       added_ha_noperson: "Compte Home Assistant créé (mais pas la personne : ajoutez-la dans Home Assistant > Paramètres > Personnes)",
       added_immich: "Compte Immich créé, avec l'album de la tablette", added_immich_failed: "Compte Immich NON créé ({d})",
       send_this: "Envoyez ceci à {name} (par message, ou lisez-le-lui) :",
-      message: "Bonjour {name} ! Voici comment aider {senior} avec NonnaHub.\n1. Installez l'application « Home Assistant ». Serveur : {care}\n   Nom d'utilisateur : {username}   Mot de passe : {password}\n   Autorisez les notifications : c'est ainsi que vous recevez les alertes et appels de {senior}.\n{photos}Vous pouvez changer votre mot de passe dans chaque application (votre profil).",
+      message_ts: "Installez d'abord l'application « Tailscale », puis ouvrez ce lien pour rejoindre le réseau privé de NonnaHub : {invite}\n   Laissez Tailscale activé : les applications ci-dessous passent par lui pour joindre NonnaHub.\n",
+      message_ts_nolink: "Installez d'abord l'application « Tailscale », ouvrez le lien d'invitation que je vous envoie, et laissez Tailscale activé : les applications ci-dessous passent par lui pour joindre NonnaHub.\n",
+      message: "Bonjour {name} ! Voici comment aider {senior} avec NonnaHub.\n{tailscale}1. Installez l'application « Home Assistant ». Serveur : {care}\n   Nom d'utilisateur : {username}   Mot de passe : {password}\n   Autorisez les notifications : c'est ainsi que vous recevez les alertes et appels de {senior}.\n{photos}Vous pouvez changer votre mot de passe dans chaque application (votre profil).",
       message_photos: "2. Installez l'application « Immich ». Serveur : {photos}\n   E-mail : {email}   Mot de passe : {password}\n   Ajoutez des photos à l'album « {album} » : elles s'affichent sur la tablette de {senior}.\n",
       password_message: "Bonjour {name} ! Votre mot de passe NonnaHub a changé.\nAppli Home Assistant ({care}) : nom d'utilisateur {username}, mot de passe {password}\n{photos}Un téléphone déjà connecté le reste.",
       password_message_photos: "Appli Immich ({photos}) : e-mail {email}, même mot de passe\n",
@@ -192,7 +203,8 @@
       add_photo: "Ajouter une photo", change_photo: "Changer la photo", uploading: "Envoi…",
       photo_failed: "La photo n'a pas pu être enregistrée ({e}).", photo_type: "Utilisez une image JPEG ou PNG.",
       loose_title: "Autres téléphones", loose_help: "Ils reçoivent toutes les alertes et les appels à toute la famille. Pour appeler l'un d'eux seul, connectez-y l'appli Home Assistant avec le compte de la personne.",
-      immich_title: "Comptes photos reliés à personne", immich_help: "Des comptes Immich dont le nom ne correspond à personne ci-dessus.", immich_down: "Immich n'a pas répondu.",
+      immich_title: "Comptes photos reliés à personne", immich_help: "Des comptes Immich qui ne correspondent à personne ci-dessus (par exemple renommés dans Immich ou Home Assistant). Reliez chacun à sa personne.", immich_down: "Immich n'a pas répondu.",
+      link_to: "À qui est ce compte ?", link: "Relier", linked: "{email} est maintenant le compte photos de {name}.",
       in_album: "Peut ajouter des photos à l'album de la tablette", not_in_album: "Pas encore dans l'album de la tablette",
       share_all: "Donner l'album de la tablette à tous",
       shared: { one: "C'est fait : {n} compte ajouté à l'album.", other: "C'est fait : {n} comptes ajoutés à l'album." },
@@ -210,6 +222,10 @@
       no_link: "Pas de lien de démarrage : le tableau de bord ne connaît pas l'adresse du hub ou la clé de la tablette. Sur le serveur, lancez : ./INSTALL.sh update",
       test_phone: "Envoyer un test", test_sent: "Envoyé : regardez le téléphone.", phone_unknown: "Home Assistant n'a pas pu joindre ce téléphone (l'appli est-elle toujours connectée ?).",
       move_up: "Monter", move_down: "Descendre", more: "Plus", remove: "Retirer", new_password: "Nouveau mot de passe",
+      rename: "Renommer", rename_title: "Renommer {name}", rename_save: "Enregistrer le nom",
+      rename_help: "Le nom que {senior} voit sur la tablette, changé aussi dans Home Assistant{immich}.",
+      rename_help_immich: " et dans Immich ({email})", renamed: "Nouveau nom : {name}.",
+      renamed_immich_failed: "{name} est renommé dans Home Assistant, mais Immich n'a pas pris le nouveau nom : changez-le dans Immich (Administration > Utilisateurs).",
       remove_title: "Retirer {name} ?", remove_help: "Son compte et sa personne Home Assistant sont supprimés, et ses téléphones ({n}) ne reçoivent plus les alertes. {senior} ne peut plus l'appeler.",
       remove_immich: "Supprimer aussi son compte photos ({email}) et les photos ajoutées avec. Immich attend quelques jours avant de le supprimer définitivement (on peut le restaurer d'ici là dans Administration > Utilisateurs).",
       remove_confirm: "Retirer {name}", removed: "{name} ne fait plus partie de la famille.",
@@ -585,7 +601,8 @@
       if (p.owner) title.append(el("span", "badge", t.owner));
       else if (p.admin) title.append(el("span", "badge", t.admin_badge));
       main.append(title);
-      if (p.username) main.append(el("div", "pmeta", p.username));
+      // The login name, unless it only repeats the name (e.g. both "sam").
+      if (p.username && p.username.toLowerCase() !== p.name.toLowerCase()) main.append(el("div", "pmeta", p.username));
       if (!p.account) main.append(el("p", "warnline", t.no_account));
       else if (p.phones.length) main.append(phoneList(p.phones));
       else main.append(el("p", "warnline", t.no_phone));
@@ -627,12 +644,17 @@
 
       const box = el("div", "actbox");
       box.hidden = true;
-      if (p.account && !p.admin) {
+      {
+        // Rename for everyone; a new password and removal only for family members (administrators
+        // are managed in Home Assistant).
         const row = el("div", "more-row");
         row.hidden = true;
-        const rm = smallButton(t.remove, () => openRemove(p, box));
-        rm.className = "btn danger small";
-        row.append(smallButton(t.new_password, () => openPassword(p, box)), rm);
+        row.append(smallButton(t.rename, () => openRename(p, box)));
+        if (p.account && !p.admin) {
+          const rm = smallButton(t.remove, () => openRemove(p, box));
+          rm.className = "btn danger small";
+          row.append(smallButton(t.new_password, () => openPassword(p, box)), rm);
+        }
         const more = smallButton(t.more + " ▾", () => {
           row.hidden = !row.hidden;
           more.setAttribute("aria-expanded", String(!row.hidden));
@@ -670,10 +692,12 @@
     if (others.length) {
       im.append(el("h2", "", t.immich_title), el("p", "muted", t.immich_help));
       const l = el("ul", "plain");
+      const free = people.filter((p) => p.account && !p.immich);
       others.forEach((u) => {
         const li = el("li");
         li.append(el("strong", "", u.name + " "), el("small", "muted", u.email + " · "),
           el("small", u.in_album ? "okline" : "warnline", u.in_album ? t.in_album : t.not_in_album));
+        if (free.length) li.append(linkControl(u, free));
         l.append(li);
       });
       im.append(l);
@@ -761,6 +785,78 @@
     up.disabled = prev < 0;
     down.disabled = next < 0;
     box.append(up, down);
+    return box;
+  }
+
+  function openRename(p, box) {
+    box.className = "actbox";
+    const input = el("input");
+    input.type = "text";
+    input.autocomplete = "off";
+    input.maxLength = 40;
+    input.value = p.name;
+    input.setAttribute("aria-label", fmt(t.rename_title, { name: p.name }));
+    const extra = p.immich ? fmt(t.rename_help_immich, { email: p.immich.email }) : "";
+    const err = el("p", "form-error");
+    const go = el("button", "btn", t.rename_save);
+    go.type = "button";
+    const buttons = el("div", "buttons");
+    buttons.append(go, smallButton(t.cancel, () => { box.hidden = true; }));
+    box.replaceChildren(el("h3", "", fmt(t.rename_title, { name: p.name })),
+      el("p", "muted", fmt(t.rename_help, { immich: extra })), input, err, buttons);
+    box.hidden = false;
+    box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    input.focus();
+    input.select();
+    const save = async () => {
+      go.disabled = true;
+      err.textContent = "";
+      try {
+        const r = await api("POST", "family/" + encodeURIComponent(p.id) + "/rename", { name: input.value });
+        if (!r.ok) throw new Error(errorText(r.data, r.status));
+        $("family-error").textContent = "";
+        await loadFamily();
+        $("family-notice").textContent = fmt(r.data.immich === false ? t.renamed_immich_failed : t.renamed, { name: r.data.name });
+      } catch (e) {
+        if (e.message !== "login") err.textContent = e.message;
+        go.disabled = false;
+      }
+    };
+    go.onclick = save;
+    input.onkeydown = (e) => { if (e.key === "Enter") save(); };
+  }
+
+  // An Immich account that matches nobody: pick its person, then Link.
+  function linkControl(u, free) {
+    const box = el("div", "link-row");
+    const sel = el("select");
+    sel.setAttribute("aria-label", t.link_to + " " + u.email);
+    const first = el("option", "", t.link_to);
+    first.value = "";
+    sel.append(first);
+    free.forEach((p) => {
+      const o = el("option", "", p.name);
+      o.value = p.id;
+      sel.append(o);
+    });
+    const go = el("button", "btn small", t.link);
+    go.type = "button";
+    go.disabled = true;
+    sel.onchange = () => { go.disabled = !sel.value; };
+    go.onclick = async () => {
+      const p = free.find((x) => x.id === sel.value);
+      if (!p) return;
+      go.disabled = sel.disabled = true;
+      const r = await api("POST", "family/" + encodeURIComponent(p.id) + "/immich", { immich_id: u.id }).catch(() => null);
+      if (r && r.ok) {
+        await loadFamily();
+        $("family-notice").textContent = fmt(t.linked, { email: u.email, name: p.name });
+      } else {
+        go.disabled = sel.disabled = false;
+        if (r) $("family-error").textContent = errorText(r.data, r.status);
+      }
+    };
+    box.append(sel, go);
     return box;
   }
 
@@ -852,6 +948,8 @@
       password: d.password, email: d.email || "", photos: d.photos || "", album: d.album || ""
     };
     vals.photos = d.immich ? fmt(passwordOnly ? t.password_message_photos : t.message_photos, vals) : "";
+    vals.tailscale = info.tailscale && !passwordOnly
+      ? fmt(d.invite ? t.message_ts : t.message_ts_nolink, { invite: d.invite }) : "";
     return fmt(passwordOnly ? t.password_message : t.message, vals);
   }
 
@@ -934,6 +1032,9 @@
     $("add-form").hidden = false;
     $("add-open").hidden = true;
     $("f-email-wrap").hidden = !info.photos;
+    $("f-invite-wrap").hidden = !info.tailscale;
+    $("f-invite").value = "";
+    fieldState("invite", null);
     $("add-intro").textContent = info.photos ? t.add_intro_photos : t.add_intro_ha;
     FIELDS.forEach((n) => { $("f-" + n).value = ""; fieldState(n, null); });
     $("add-error").textContent = "";
@@ -984,6 +1085,15 @@
     $("add-error").textContent = "";
     const body = {};
     FIELDS.forEach((n) => { body[n] = $("f-" + n).value; });
+    // The invitation link only goes into the message: the server never sees it.
+    const invite = info.tailscale ? $("f-invite").value.trim() : "";
+    if (invite && !/^https:\/\/\S+$/.test(invite)) {
+      fieldState("invite", "bad", "invite_invalid");
+      btn.disabled = false;
+      btn.textContent = t.add_submit;
+      return;
+    }
+    fieldState("invite", null);
     try {
       const r = await api("POST", "family", body);
       if (r.status === 422) {
@@ -995,7 +1105,7 @@
         return;
       }
       if (!r.ok) throw new Error(errorText(r.data, r.status));
-      showAdded(r.data);
+      showAdded({ ...r.data, invite });
       loadFamily();
     } catch (e) {
       if (e.message !== "login") $("add-error").textContent = e.message;

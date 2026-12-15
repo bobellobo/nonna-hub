@@ -18,7 +18,7 @@
   const SETTINGS_REFRESH_MS = 2 * 60 * 1000;
   const SETTINGS_CACHE_KEY = "nonna.settings";
 
-  let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", cookieDomain: "", showCall: true, showPhotos: true };
+  let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", cookieDomain: "", careUrl: "", showCall: true, showPhotos: true };
   let settingsApplied = ""; // the dashboard's settings this page was drawn with (JSON)
   let t = window.NONNA_I18N.en;
 
@@ -104,9 +104,24 @@
 
   function setConnection(state) {
     $("unpaired-screen").hidden = state !== "unpaired";
+    if (state === "unpaired") showFamilyHint();
     $("offline").hidden = state !== "offline";
     clearTimeout(offlineTimer);
     if (state === "offline") offlineTimer = setTimeout(refreshNote, OFFLINE_RETRY_MS);
+  }
+
+  // A family member landing here by mistake (Home Assistant's address without its port, say)
+  // sees where Home Assistant is. Nothing secret: the same address is in their invitation.
+  function showFamilyHint() {
+    const el = $("unpaired-family");
+    el.textContent = "";
+    el.hidden = !config.careUrl;
+    if (!config.careUrl) return;
+    const n = config.seniorName;
+    el.append(format(t.unpairedFamily, { whose: n ? n + "'s" : "the", of: n ? " de " + n : "" }) + " ");
+    const code = document.createElement("strong");
+    code.textContent = config.careUrl;
+    el.append(code);
   }
 
   // --- Modal ---------------------------------------------------------------
@@ -397,6 +412,9 @@
     if (!n || $("pick-screen").hidden) return;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const gap = parseFloat(getComputedStyle(grid).rowGap) || rem;
+    // Measured without a scrollbar: one shown while the tiles still had their natural size
+    // stayed there, narrowing every tile, although they then fitted.
+    grid.style.overflowY = "hidden";
     const W = grid.clientWidth;
     const H = grid.clientHeight;
     const maxSide = 22 * rem;
@@ -411,6 +429,10 @@
     const minSide = 9 * rem;
     const scroll = best.h < minSide;
     const h = scroll ? minSide : best.h;
+    grid.style.overflowY = scroll ? "scroll" : "hidden"; // "scroll": its width is known now
+    if (scroll) { // the scrollbar takes some width: the columns must fit beside it
+      best.w = Math.min(best.w, (grid.clientWidth - gap * (best.cols - 1)) / best.cols);
+    }
     grid.style.gridTemplateColumns = "repeat(" + best.cols + ", " + Math.floor(best.w) + "px)";
     grid.style.gridTemplateRows = scroll ? "" : "repeat(" + best.rows + ", " + Math.floor(h) + "px)";
     grid.style.gridAutoRows = scroll ? Math.floor(h) + "px" : "";

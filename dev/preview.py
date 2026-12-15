@@ -77,9 +77,9 @@ def sample_people():
     return [
         person("marie", "Marie Rossi", "marie", admin=True, owner=True, phones=["Pixel 8"]),
         person("luca", "Luca Rossi", "luca", phones=["iPhone de Luca", "Old Galaxy S9"],
-               immich={"email": "luca@example.com", "in_album": True}),
-        person("sophie", "Sophie Martin", "sophie", immich={"email": "sophie@example.com", "in_album": True}),
-        person("paul", "Paul", "paul", photo=False, phones=["Moto G"], immich={"email": "paul@example.com", "in_album": False}),
+               immich={"id": "im-luca", "email": "luca@example.com", "in_album": True}),
+        person("sophie", "Sophie Martin", "sophie", immich={"id": "im-sophie", "email": "sophie@example.com", "in_album": True}),
+        person("paul", "Paul", "paul", photo=False, phones=["Moto G"], immich={"id": "im-paul", "email": "paul@example.com", "in_album": False}),
         person("jean", "Jean Bernard", "jean", photo=False, on_tablet=False, phones=["Jean's tablet"]),
         person("guest", "Visitor", "", photo=False, account=False),
     ]
@@ -118,7 +118,7 @@ TABLET = {
 # Dashboard scenarios.
 DEFAULT_ADMIN = {"session": True, "people": "family", "immich": "up", "tablet_ago": 35, "ha_token": "ok",
                  "immich_key": "ok", "photos": True, "meet": True, "ringing": False, "note": True, "link": True,
-                 "ring_minutes": 3}
+                 "ring_minutes": 3, "tailscale": False}
 ADMIN = {
     "default": {},
     "login": {"session": False},
@@ -130,6 +130,7 @@ ADMIN = {
     "ringing": {"ringing": True},
     "nolink": {"link": False},
     "oldha": {"ring_minutes": None},
+    "tailscale": {"tailscale": True},
 }
 
 SCENARIO_HELP = {
@@ -167,6 +168,7 @@ SCENARIO_HELP = {
         "ringing": "The tablet is ringing",
         "nolink": "No start link (hub address unknown)",
         "oldha": "Home Assistant without the ring-duration setting (package not reloaded yet)",
+        "tailscale": "Tailscale mode: adding a family member asks for a Tailscale invitation link",
     },
 }
 
@@ -366,7 +368,7 @@ def admin_api(h, method, rest, sc, lang, senior):
     if rest == "session" and method == "GET":
         user = "Marie Rossi" if sc["session"] and not logged_out else None
         return h.json(200, {"user": user, "lang": lang, "senior": senior, "photos": sc["photos"],
-                            "meet": sc["meet"], "hub": origin + "/", "care": care})
+                            "meet": sc["meet"], "hub": origin + "/", "care": care, "tailscale": sc["tailscale"]})
     if rest == "login" and method == "POST":
         b = h.body_json()
         user, password, code = str(b.get("username", "")).strip().casefold(), str(b.get("password", "")), b.get("code")
@@ -516,6 +518,20 @@ def admin_api(h, method, rest, sc, lang, senior):
             if p.get("immich"):
                 out.update(email=p["immich"]["email"], photos=photos_url, album=album_name(lang, senior), immich=True)
             return h.json(200, out)
+        if what == "rename" and method == "POST":
+            name = " ".join(str(h.body_json().get("name", "")).split())
+            if not family.is_name(name):
+                return h.json(422, {"error": "name_invalid"})
+            time.sleep(0.6)
+            immich = None
+            if sc["photos"] and p.get("immich"):
+                immich = False if sc["immich"] == "down" else True
+            return h.json(200, {"name": name, "immich": immich})
+        if what == "immich" and method == "POST":
+            if sc["immich"] == "down":
+                return h.json(503, {"error": "photos_down"})
+            time.sleep(0.4)
+            return h.json(200, {"ok": True})
         if what == "remove" and method == "POST":
             if p["admin"]:
                 return h.json(403, {"error": "remove_admin"})
@@ -632,7 +648,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(200, {"lang": lang, "seniorName": name,
                                        "meetUrl": f"{o}/NonnaHub" if sc["meet"] else "",
                                        "photosUrl": f"{o}/__preview/slideshow.html" if sc["photos"] else "",
-                                       "cookieDomain": ""})
+                                       "cookieDomain": "", "careUrl": "https://nonna.example.ts.net:9444"})
             if path == "/external_api.js":  # Jitsi's IFrame API, faked: see dev/preview/external_api.js
                 if sc["jitsi"] == "missing":
                     return self.json(404, {"error": "not found"})

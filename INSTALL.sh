@@ -173,7 +173,7 @@ ha_step() {
     wizard step homeassistant || true
   else
     [[ -z "$(env_get HA_TOKEN)" ]] && paste_ha_token
-    ha_proxy; ha_api default-dashboard
+    ha_proxy; ha_api default-dashboard; ha_api entity-names "$(env_get NONNA_LANG)"
   fi
 }
 

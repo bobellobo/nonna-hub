@@ -5,7 +5,7 @@
 # Profiles  : photos (Immich + slideshow), meet (Jitsi), edge (bundled reverse proxy)
 # Profiles are selected with COMPOSE_PROFILES in .env (the installer writes it).
 #
-# Every service publishes on 127.0.0.1 only. Public/LAN exposure goes through a
+# Every service publishes on 127.0.0.1 only. Outside access goes through a
 # reverse proxy: either the bundled `edge` Caddy or a Caddy already on the host.
 
 name: nonna-hub
@@ -27,6 +27,7 @@ services:
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
       TABLET_MEET_URL: ${TABLET_MEET_URL:-}
       TABLET_PHOTOS_URL: ${TABLET_PHOTOS_URL:-}
+      CARE_URL: ${CARE_URL:-}  # shown to a family member who opens this page by mistake
       HA_TOKEN: ${HA_TOKEN:-}
       IMMICH_API_KEY: ${IMMICH_API_KEY:-}
       IMMICH_ALBUM_ID: ${IMMICH_ALBUM_ID:-}
@@ -223,7 +224,7 @@ services:
       - "80:80"
       - "443:443"
       - "443:443/udp"
-      # Single-host modes (tailscale / lan) serve each service on its own port.
+      # Tailscale mode (one host name) serves each service on its own port.
       - "9441-9444:9441-9444"
 
 networks:

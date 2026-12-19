@@ -331,6 +331,11 @@
   function translate() {
     document.documentElement.lang = info.lang || "en";
     document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t[e.dataset.t] || ""; });
+    // The corner label of each page's title block ("01 — Status"), drawn by style.css from data-sheet.
+    document.querySelectorAll(".main > .panel").forEach((p, i) => {
+      const h = p.querySelector(".panel-head");
+      if (h) h.dataset.sheet = String(i + 1).padStart(2, "0") + " \u2014 " + (t[p.id.replace(/^page-/, "")] || "");
+    });
   }
 
   // The texts of a language, with {senior} replaced by the senior's name from the setup.

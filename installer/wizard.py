@@ -10,7 +10,7 @@ Commands:
                        previous answers become defaults and secrets are kept.
   set KEY [VALUE]      Set one value in docker/.env (prompts if VALUE is omitted).
   get KEY              Print one value from docker/.env.
-  url NAME             Print one access link (hub, care, photos, slideshow, meet).
+  url NAME             Print one access link (hub, care, meet).
   summary              Print the access links again.
   upgrade-env          Bring an install up to date after `git pull` (run by INSTALL update):
                        clear the floating image tags that earlier releases wrote to .env, so
@@ -22,17 +22,11 @@ Commands:
                        Python, since steps talk to Docker (see installer/steps.py).
   status [--json]      Checklist of the setup steps (done / to do, and why).
   install              The whole installation: the questions, then every step in order.
-  immich-album         Find or create the "Photos for <SENIOR_NAME>" album with IMMICH_API_KEY and save its
-                       ID as IMMICH_ALBUM_ID (the only album the slideshow shows). Never
-                       fails the install: problems are printed as warnings.
 
 Environment:
   NONNA_HOST_OS        windows | linux | darwin  (set by the launcher; the container
                        would otherwise always report linux)
   NONNA_IN_CONTAINER   1 when running in a container (host port checks are skipped)
-  NONNA_IMMICH_URL     Immich API base URL for immich-album (default
-                       http://127.0.0.1:<PHOTOS_PORT>; the container launcher joins the
-                       Immich container's network instead)
 """
 
 import ipaddress
@@ -63,10 +57,14 @@ IN_CONTAINER = os.environ.get("NONNA_IN_CONTAINER") == "1"
 HOST_CADDY_COPY = "/etc/caddy/nonnahub.Caddyfile"
 
 # Ports used by the edge proxy in tailscale mode (one host name, one port per service).
-EDGE_PORTS = {"photos": 9441, "slideshow": 9442, "meet": 9443, "care": 9444}
+# Keys of the Immich photo service, removed on 2026-12-22 (NonnaHub keeps the photos itself now):
+# dropped from old .env files by derive().
+IMMICH_KEYS = ("ENABLE_PHOTOS_ML", "PHOTOS_PORT", "SLIDESHOW_PORT", "PHOTOS_URL", "TABLET_PHOTOS_URL", "DB_PASSWORD",
+               "IMMICH_API_KEY", "IMMICH_ALBUM_ID", "IMMICH_VERSION", "KIOSK_VERSION")
+EDGE_PORTS = {"meet": 9443, "care": 9444}  # 9441-9442 were Immich's (removed 2026-12-22)
 
 SECRET_KEYS = [
-    "TABLET_KEY", "DB_PASSWORD", "JICOFO_AUTH_PASSWORD", "JVB_AUTH_PASSWORD",
+    "TABLET_KEY", "JICOFO_AUTH_PASSWORD", "JVB_AUTH_PASSWORD",
     "HA_EMERGENCY_WEBHOOK_ID", "HA_CALL_WEBHOOK_ID", "JITSI_ROOM",
 ]
 
@@ -94,7 +92,7 @@ TEXTS = {
         "public_ip": "Public IP address of this server (used by video calls)",
         "ts_host": "This server's Tailscale name (e.g. nuc.tail1234.ts.net)",
         "ts_ip": "This server's Tailscale IP (100.x.y.z)",
-        "photos": "Enable family photos (Immich + slideshow)? (y/n)",
+        "photos": "Enable family photos (sent from their phones, shown as a slideshow)? (y/n)",
         "meet": "Enable video calls (Jitsi)? (y/n)",
         "data_dir": "Where to keep photos and settings (relative to docker/)",
         "port_busy": "Port {port} ({what}) is already in use on this machine. That is fine if NonnaHub is already running; otherwise change {key} in docker/.env.",
@@ -104,7 +102,7 @@ TEXTS = {
         "tablet_link": "Tablet start URL (keep it private, it contains the tablet key)",
         "care_link": "Family / caregivers (Home Assistant)",
         "admin_link": "Admin dashboard (status, family, photos; log in with your Home Assistant admin account)",
-        "photos_link": "Family photos upload (Immich)",
+        "photos_link": "Family photos: where they send them (log in with their own account)",
         "meet_link": "Video room",
         "host_caddy": "Add this line to your existing /etc/caddy/Caddyfile (once), and remove any older blocks for the same names:",
         "host_caddy_perm": "INSTALL.sh copies the generated file there (Caddy cannot read your home folder) and reloads Caddy.",
@@ -140,7 +138,7 @@ TEXTS = {
         "public_ip": "Adresse IP publique du serveur (utilisée par les appels vidéo)",
         "ts_host": "Nom Tailscale du serveur (ex. nuc.tail1234.ts.net)",
         "ts_ip": "IP Tailscale du serveur (100.x.y.z)",
-        "photos": "Activer les photos de famille (Immich + diaporama) ? (o/n)",
+        "photos": "Activer les photos de famille (envoyées de leurs téléphones, montrées en diaporama) ? (o/n)",
         "meet": "Activer les appels vidéo (Jitsi) ? (o/n)",
         "data_dir": "Où ranger photos et réglages (relatif à docker/)",
         "port_busy": "Le port {port} ({what}) est déjà utilisé sur cette machine. Normal si NonnaHub tourne déjà ; sinon changez {key} dans docker/.env.",
@@ -150,7 +148,7 @@ TEXTS = {
         "tablet_link": "Adresse de démarrage de la tablette (à garder privée, elle contient la clé)",
         "care_link": "Famille / aidants (Home Assistant)",
         "admin_link": "Tableau de bord d'administration (état, famille, photos ; connexion avec votre compte administrateur Home Assistant)",
-        "photos_link": "Envoi des photos de famille (Immich)",
+        "photos_link": "Photos de famille : où les envoyer (connexion avec son propre compte)",
         "meet_link": "Salle d'appel vidéo",
         "host_caddy": "Ajoutez cette ligne à votre /etc/caddy/Caddyfile (une seule fois), et supprimez les anciens blocs pour les mêmes noms :",
         "host_caddy_perm": "INSTALL.sh y copie le fichier généré (Caddy ne peut pas lire votre dossier personnel) et recharge Caddy.",
@@ -209,7 +207,7 @@ def write_env(values):
 # Image tags that earlier releases wrote into .env. Left there, they would override the versions
 # pinned in docker-compose.yml forever; any other value is a deliberate choice and is kept.
 OLD_FLOATING_TAGS = {
-    "CADDY_VERSION": "2-alpine", "HOMEASSISTANT_VERSION": "stable", "IMMICH_VERSION": "release",
+    "CADDY_VERSION": "2-alpine", "HOMEASSISTANT_VERSION": "stable",
     "KIOSK_VERSION": "latest", "JITSI_VERSION": "stable",
 }
 
@@ -392,15 +390,13 @@ def gen_secret(nbytes=24):
 
 def build_urls(v):
     """Return the public URLs and upstreams for the chosen mode."""
-    mode, photos, meet = v["NONNA_MODE"], v["ENABLE_PHOTOS"] == "1", v["ENABLE_MEET"] == "1"
+    mode, meet = v["NONNA_MODE"], v["ENABLE_MEET"] == "1"
     urls = {}
     if mode == "public":
         base = v["BASE_DOMAIN"]
         urls = {
             "hub": f"https://{base}",
             "care": f"https://care.{base}",
-            "photos": f"https://photos.{base}",
-            "slideshow": f"https://slideshow.{base}",
             "meet": f"https://meet.{base}",
         }
     else:
@@ -408,8 +404,6 @@ def build_urls(v):
         urls = {"hub": f"https://{host}"}
         for name, port in EDGE_PORTS.items():
             urls[name] = f"https://{host}:{port}"
-    if not photos:
-        urls.pop("photos"), urls.pop("slideshow")
     if not meet:
         urls.pop("meet")
     return urls
@@ -420,15 +414,11 @@ def upstreams(v):
         return {
             "hub": f"127.0.0.1:{v['HUB_PORT']}",
             "care": f"127.0.0.1:{v['HA_PORT']}",
-            "photos": f"127.0.0.1:{v['PHOTOS_PORT']}",
-            "slideshow": f"127.0.0.1:{v['SLIDESHOW_PORT']}",
             "meet": f"127.0.0.1:{v['MEET_PORT']}",
         }
     return {
         "hub": "hub:80",
         "care": "homeassistant:8123",
-        "photos": "immich-server:2283",
-        "slideshow": "slideshow:3000",
         "meet": "jitsi-web:80",
     }
 
@@ -443,27 +433,10 @@ def render_caddyfile(v, urls):
     addr = {k: u.replace("https://", "") for k, u in urls.items()}
     if v["NONNA_MODE"] == "tailscale":
         addr = {k: "https://" + a for k, a in addr.items()}
-    for name in ("hub", "care", "photos", "slideshow", "meet"):
+    for name in ("hub", "care", "meet"):
         if name not in urls:
             continue
         out.append(f"{addr[name]} {{")
-        if name == "slideshow":
-            # Family photos: only the paired tablet (cookie set by the hub page) may see them.
-            out += [
-                "\t@unpaired {",
-                f"\t\tnot header Cookie *nonna_key={v['TABLET_KEY']}*",
-                "\t}",
-                '\trespond @unpaired "Forbidden" 403',
-            ]
-        if name == "photos":
-            # Immich's first-admin sign-up needs no login until an admin exists, and this link is
-            # public from the moment the stack starts. The installer creates the admin through
-            # the loopback port instead, so nobody can claim it from outside. (Immich matches
-            # routes regardless of case and repeated slashes, hence the regexp.)
-            out += [
-                "\t@adminsignup path_regexp (?i)^/+api/+auth/+admin-sign-up",
-                '\trespond @adminsignup "Forbidden" 403',
-            ]
         out.append(f"\treverse_proxy {ups[name]}")
         out += ["}", ""]
     EDGE_CADDYFILE.parent.mkdir(parents=True, exist_ok=True)
@@ -550,7 +523,6 @@ def bootstrap_homeassistant(v, urls):
     data_dir = (DOCKER_DIR / v["DATA_DIR"]).resolve()
     ha = data_dir / "homeassistant"
     ha.mkdir(parents=True, exist_ok=True)
-    (data_dir / "immich" / "library").mkdir(parents=True, exist_ok=True)
     # The admin dashboard's few files (contacts.json: people hidden from the tablet). Made
     # here so it belongs to the user, not to root (Docker creates missing bind mounts as root).
     (data_dir / "admin").mkdir(parents=True, exist_ok=True)
@@ -695,9 +667,7 @@ def derive(v):
         if not v.get(key) or v[key].startswith("change-me"):
             v[key] = gen_secret(8) if key == "JITSI_ROOM" else gen_secret()
     v["NONNA_UID"], v["NONNA_GID"] = data_owner(v)
-    profiles = [p for p, on in (("photos", v.get("ENABLE_PHOTOS")), ("meet", v.get("ENABLE_MEET"))) if on == "1"]
-    if "photos" in profiles and v.get("ENABLE_PHOTOS_ML") == "1":
-        profiles.insert(1, "photos-ml")
+    profiles = ["meet"] if v.get("ENABLE_MEET") == "1" else []
     if v.get("PROXY_MODE") == "bundled":
         profiles.append("edge")
     v["COMPOSE_PROFILES"] = ",".join(profiles)
@@ -705,14 +675,13 @@ def derive(v):
         v["COMPOSE_FILE"] = "docker-compose.yml:docker-compose.tailscale.yml"
     else:
         v.pop("COMPOSE_FILE", None)  # an empty COMPOSE_FILE confuses docker compose
-    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY", "SETUP_PORT", "LAN_IP"):
-        v.pop(key, None)  # obsolete keys (pre-wizard; SETUP_PORT: the setup page; LAN_IP: lan mode)
+    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY", "SETUP_PORT", "LAN_IP", *IMMICH_KEYS):
+        v.pop(key, None)  # obsolete keys (pre-wizard; SETUP_PORT: the setup page; LAN_IP: lan mode; Immich)
     if not access_complete(v):
         return
     urls = build_urls(v)
-    v["HUB_URL"], v["CARE_URL"], v["PHOTOS_URL"] = urls["hub"], urls["care"], urls.get("photos", "")
+    v["HUB_URL"], v["CARE_URL"] = urls["hub"], urls["care"]
     v["COOKIE_DOMAIN"] = v["BASE_DOMAIN"] if v["NONNA_MODE"] == "public" else ""
-    v["TABLET_PHOTOS_URL"] = urls.get("slideshow", "")
     v["TABLET_MEET_URL"] = urls["meet"] + "/" + v["JITSI_ROOM"] if "meet" in urls else ""
     v["JITSI_PUBLIC_URL"] = urls.get("meet", "")
 
@@ -737,8 +706,6 @@ def port_checks(v):
         return
     profiles = v.get("COMPOSE_PROFILES", "").split(",")
     checks = [("HUB_PORT", "hub"), ("HA_PORT", "Home Assistant")]
-    if "photos" in profiles:
-        checks += [("PHOTOS_PORT", "Immich"), ("SLIDESHOW_PORT", "slideshow")]
     if "meet" in profiles:
         checks += [("MEET_PORT", "Jitsi")]
     if "edge" in profiles:
@@ -777,8 +744,8 @@ def links(v):
     say(f"  {T['tablet_link']}:\n    {urls['hub']}/?key={v['TABLET_KEY']}")
     say(f"  {T['admin_link']}:\n    {urls['hub']}/admin/")
     say(f"  {T['care_link']}:\n    {urls['care']}")
-    if "photos" in urls:
-        say(f"  {T['photos_link']}:\n    {urls['photos']}")
+    if v.get("ENABLE_PHOTOS") == "1":
+        say(f"  {T['photos_link']}:\n    {urls['hub']}/send/")
     if "meet" in urls:
         say(f"  {T['meet_link']}:\n    {urls['meet']}/{v['JITSI_ROOM']}")
 
@@ -822,67 +789,6 @@ def cmd_set(key, value=None):
     write_env(values)
 
 
-# Named after the person, e.g. "Photos for Nonna"; plain "Tablet" if no name was given.
-ALBUM_NAMES = {"en": ("Photos for {}", "Tablet"), "fr": ("Photos pour {}", "Tablette")}
-ALBUM_DESCRIPTIONS = {"en": "NonnaHub: photos in this album appear on the tablet.",
-                      "fr": "NonnaHub : les photos de cet album s'affichent sur la tablette."}
-
-
-def immich_album():
-    """Point the slideshow at one album that the family shares, instead of the whole library."""
-    v = read_env(ENV_FILE)
-    if "photos" not in v.get("COMPOSE_PROFILES", "").split(",") or not v.get("IMMICH_API_KEY"):
-        return
-    base = os.environ.get("NONNA_IMMICH_URL") or f"http://127.0.0.1:{v.get('PHOTOS_PORT') or 2283}"
-    named, plain = ALBUM_NAMES.get(v.get("NONNA_LANG"), ALBUM_NAMES["en"])
-    name = named.format(v["SENIOR_NAME"]) if v.get("SENIOR_NAME") else plain
-    description = ALBUM_DESCRIPTIONS.get(v.get("NONNA_LANG"), ALBUM_DESCRIPTIONS["en"])
-
-    def api(method, path, body=None):
-        data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(base + "/api" + path, data=data, method=method, headers={
-            "x-api-key": v["IMMICH_API_KEY"], "Accept": "application/json",
-            "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=15) as r:
-            return json.load(r)
-
-    try:
-        album_id = v.get("IMMICH_ALBUM_ID", "")
-        if album_id:
-            try:
-                album = api("GET", f"/albums/{album_id}?withoutAssets=true")
-                # Still there (it may have been renamed: keep it). Before 2026-12-15 the
-                # description was always English: follow the setup language, unless edited.
-                if album.get("description") in ALBUM_DESCRIPTIONS.values() and album["description"] != description:
-                    api("PATCH", f"/albums/{album_id}", {"description": description})
-                return
-            except urllib.error.HTTPError as e:
-                if e.code not in (400, 404):
-                    raise
-        same_name = [a for a in api("GET", "/albums") if a.get("albumName") == name]
-        if same_name:
-            album_id, verb = same_name[0]["id"], "Using"
-        else:
-            album_id, verb = api("POST", "/albums", {
-                "albumName": name,
-                "description": description})["id"], "Created"
-    except urllib.error.HTTPError as e:
-        hint = " Check the API key and that it has the album.read and album.create permissions." \
-            if e.code in (401, 403) else ""
-        say(f"  ! Immich answered {e.code} while setting up the '{name}' album.{hint}"
-              " The slideshow shows the whole library until this works"
-              " (retry with: INSTALL immich-key).")
-        return
-    except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
-        say(f"  ! Could not reach Immich at {base} ({e}). The slideshow shows the whole library"
-              " until this works (retry with: INSTALL immich-key).")
-        return
-    v["IMMICH_ALBUM_ID"] = album_id
-    write_env(v)
-    say(f"  ✔ {verb} the Immich album '{name}': the slideshow shows only its photos."
-          " The family step shares it with each family member.")
-
-
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else "configure"
     if cmd == "configure":
@@ -901,8 +807,6 @@ def main(argv):
         if v != before:
             write_env(v)
         render_caddyfile(v, build_urls(v))
-    elif cmd == "immich-album":
-        immich_album()
     elif cmd == "step" and len(argv) == 3:
         import steps
         return steps.cmd_step(argv[2])

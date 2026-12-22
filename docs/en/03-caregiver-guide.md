@@ -2,14 +2,14 @@
 
 *[Version française](../fr/03-guide-aidants.md)*
 
-Everything the family does day to day goes through two free phone apps:
+Everything the family does day to day goes through one free phone app and one web page:
 - **Home Assistant** (link "Family / caregivers"): write notes, receive alerts.
-- **Immich** (link "Family photos"): send photos to the tablet.
+- **Send a photo** (`<tablet link>/send/`, link "Family photos"): send photos to the tablet, from the phone's browser.
 
 Video calls just use a browser link (or the Jitsi Meet app).
 
 ## Your accounts
-The administrator adds each family member with `./INSTALL.sh step family` (it can be redone any time to add someone). It creates your Home Assistant account and your Immich account with the same initial password, gives you access to the tablet album, and prints a short message to send you: the two links, your username, email and password. You can change your password in each app (your profile).
+The administrator adds each family member with `./INSTALL.sh step family` (it can be redone any time to add someone). It creates your Home Assistant account and prints a short message to send you: the links, your username and your password. The same username and password work on the photo page. You can change your password in the Home Assistant app (your profile).
 
 Home Assistant opens on the **NonnaHub** dashboard (also in its side menu), for every account. It has everything in one place: ring the tablet, the video room link, the note shown on the tablet, and recent activity (emergencies, calls, rings).
 
@@ -32,12 +32,11 @@ Alerts also appear in Home Assistant's **Notifications** panel.
 On the **NonnaHub** dashboard, type the text in **Note shown on the tablet** (255 characters max) and press Enter. The tablet shows it within one minute.
 
 ## Send photos
-1. Install the **Immich** app and log in with the photos link, the email and the password from the administrator's message. If you change your password, Immich needs **at least 8 characters** (otherwise it only says there was an error).
-2. The tablet album (e.g. **Photos for Nonna**) is already shared with you: add photos to it from your phone.
+1. Open the photo link from the administrator's message (`<tablet link>/send/`) on your phone, and log in with your Home Assistant username and password. The phone stays logged in for 90 days after your last visit; a new password logs it out.
+2. Press **Choose photos** and pick one or more. Each photo is made smaller on your phone before it is sent (so it is quick even on mobile data) and its location is removed. The tablet shows it within a few minutes, newest first, with "From" and your name.
+3. The page lists the latest photos; yours have a **Delete** button. The administrator can delete any photo from the admin dashboard (**Photos**).
 
-An account created by hand in Immich (**Administration > Users**) gets access to the album the next time the administrator runs `./INSTALL.sh step family`.
-
-The tablet shows only the photos in that album. You can rename the album; the slideshow follows it. If it is deleted, `./INSTALL.sh update` creates a new one.
+Tip: add the page to your phone's home screen (browser menu, **Add to Home screen**) to find it again in one tap.
 
 ## Video calls
 - **When the tablet calls you:** you get the 📞 notification: tap it (or open the link) to join. When you press **Video call**, the tablet shows the family members with their photo, plus **Everyone**. If your relative picks you, only your phones get the notification; **Everyone** alerts the whole family. Someone whose phone isn't set up yet can't be reached alone, so a call to them alerts everyone.

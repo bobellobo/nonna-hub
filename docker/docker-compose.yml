@@ -2,8 +2,8 @@
 #
 # Always on : hub (Caddy serving the tablet page + small API gateway), admin (dashboard at
 #             <hub>/admin/), homeassistant
-# Profiles  : photos (Immich + slideshow), photos-ml (Immich machine learning, opt-in), meet (Jitsi),
-#             edge (bundled reverse proxy)
+# Profiles  : meet (Jitsi), edge (bundled reverse proxy). The family's photos need no service of
+#             their own: the admin container stores them, the tablet shows them (ENABLE_PHOTOS).
 # Profiles are selected with COMPOSE_PROFILES in .env (the installer writes it).
 #
 # Every service publishes on 127.0.0.1 only. Outside access goes through a
@@ -31,12 +31,9 @@ services:
       TABLET_KEY: ${TABLET_KEY:?run INSTALL to generate .env}
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
       TABLET_MEET_URL: ${TABLET_MEET_URL:-}
-      TABLET_PHOTOS_URL: ${TABLET_PHOTOS_URL:-}
       ENABLE_PHOTOS: ${ENABLE_PHOTOS:-0}  # the family's own photos (/send/), shown by the tablet
       CARE_URL: ${CARE_URL:-}  # shown to a family member who opens this page by mistake
       HA_TOKEN: ${HA_TOKEN:-}
-      IMMICH_API_KEY: ${IMMICH_API_KEY:-}
-      IMMICH_ALBUM_ID: ${IMMICH_ALBUM_ID:-}
       HA_EMERGENCY_WEBHOOK_ID: ${HA_EMERGENCY_WEBHOOK_ID:?run INSTALL to generate .env}
       HA_CALL_WEBHOOK_ID: ${HA_CALL_WEBHOOK_ID:?run INSTALL to generate .env}
     volumes:
@@ -45,8 +42,8 @@ services:
     ports:
       - "127.0.0.1:${HUB_PORT:-8100}:80"
 
-  # Admin dashboard (admin/server.py, stdlib Python): status, family, photos of the people Nonna
-  # can call. Reached through the hub at /admin/; no published port, no Docker socket.
+  # Admin dashboard (admin/server.py, stdlib Python): status, family, the family's photos and
+  # their "Send a photo" page (/send/). Reached through the hub; no published port, no Docker socket.
   admin:
     <<: *common
     image: python:${ADMIN_PYTHON_VERSION:-3.12.16-alpine3.24}
@@ -63,11 +60,8 @@ services:
       ENABLE_MEET: ${ENABLE_MEET:-0}
       TABLET_KEY: ${TABLET_KEY:?run INSTALL to generate .env}
       HA_TOKEN: ${HA_TOKEN:-}
-      IMMICH_API_KEY: ${IMMICH_API_KEY:-}
-      IMMICH_ALBUM_ID: ${IMMICH_ALBUM_ID:-}
       HUB_URL: ${HUB_URL:-}
       CARE_URL: ${CARE_URL:-}
-      PHOTOS_URL: ${PHOTOS_URL:-}
     volumes:
       - ../admin:/app:ro
       - ${DATA_DIR:-../data}/admin:/data
@@ -84,74 +78,6 @@ services:
       - ../homeassistant/packages:/config/packages:ro
     ports:
       - "127.0.0.1:${HA_PORT:-8123}:8123"
-
-  # ---------------------------------------------------------------- photos
-  immich-server:
-    <<: *common
-    profiles: [photos]
-    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-v3.4.2}
-    container_name: nonna-immich
-    environment: &immich-env
-      TZ: ${TZ:-UTC}
-      DB_HOSTNAME: immich-db
-      DB_USERNAME: immich
-      DB_PASSWORD: ${DB_PASSWORD:?run INSTALL to generate .env}
-      DB_DATABASE_NAME: immich
-      REDIS_HOSTNAME: immich-redis
-    volumes:
-      - ${DATA_DIR:-../data}/immich/library:/data
-      - /etc/localtime:/etc/localtime:ro
-    depends_on: [immich-redis, immich-db]
-    ports:
-      - "127.0.0.1:${PHOTOS_PORT:-2283}:2283"
-
-  # Opt-in (ENABLE_PHOTOS_ML=1): smart search, faces, duplicates. The tablet and the slideshow
-  # don't use it, and it costs ~1 GB of image plus models and RAM. Off by default; the photos step
-  # turns machine learning off in Immich's settings to match.
-  immich-machine-learning:
-    <<: *common
-    profiles: [photos-ml]
-    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-v3.4.2}
-    container_name: nonna-immich-ml
-    environment: *immich-env
-    volumes:
-      - immich-model-cache:/cache
-
-  immich-redis:
-    <<: *common
-    profiles: [photos]
-    image: docker.io/valkey/valkey:8.1.3-bookworm
-    container_name: nonna-immich-redis
-
-  immich-db:
-    <<: *common
-    profiles: [photos]
-    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
-    container_name: nonna-immich-db
-    environment:
-      POSTGRES_USER: immich
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?run INSTALL to generate .env}
-      POSTGRES_DB: immich
-      POSTGRES_INITDB_ARGS: --data-checksums
-    # Named volume (not a bind mount): Postgres data on NTFS/Docker Desktop breaks.
-    volumes:
-      - immich-db:/var/lib/postgresql/data
-    shm_size: 128mb
-
-  slideshow:
-    <<: *common
-    profiles: [photos]
-    image: ghcr.io/damongolding/immich-kiosk:${KIOSK_VERSION:-0.48.1}
-    container_name: nonna-slideshow
-    environment:
-      TZ: ${TZ:-UTC}
-      KIOSK_IMMICH_URL: http://immich-server:2283
-      KIOSK_IMMICH_API_KEY: ${IMMICH_API_KEY:-}
-      # Album ID set by the installer (wizard.py immich-album); "all" until then.
-      KIOSK_ALBUMS: ${IMMICH_ALBUM_ID:-all}
-    depends_on: [immich-server]
-    ports:
-      - "127.0.0.1:${SLIDESHOW_PORT:-3010}:3000"
 
   # ---------------------------------------------------------------- meet (Jitsi)
   jitsi-web:
@@ -237,14 +163,12 @@ services:
       - "443:443"
       - "443:443/udp"
       # Tailscale mode (one host name) serves each service on its own port.
-      - "9441-9444:9441-9444"
+      - "9443-9444:9443-9444"
 
 networks:
   nonna:
 
 volumes:
-  immich-db:
-  immich-model-cache:
   jitsi-web:
   jitsi-prosody:
   jitsi-jicofo:

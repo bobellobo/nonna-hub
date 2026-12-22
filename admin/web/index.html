@@ -85,11 +85,6 @@
             <div class="control"><input type="text" id="f-username" autocapitalize="none" spellcheck="false"><span class="status"></span></div>
             <p class="msg"></p>
           </div>
-          <div class="field" data-f="email" id="f-email-wrap">
-            <label class="flabel" for="f-email" data-t="f_email"></label>
-            <div class="control"><input type="email" id="f-email" autocapitalize="none" spellcheck="false"><span class="status"></span></div>
-            <p class="msg"></p>
-          </div>
           <div class="field" data-f="password">
             <label class="flabel" for="f-password" data-t="f_password"></label>
             <div class="control"><input type="text" id="f-password" autocapitalize="none" spellcheck="false"><span class="status"></span></div>
@@ -120,11 +115,27 @@
         <ul class="people" id="people"></ul>
         <section class="preview" id="preview"></section>
         <div id="loose"></div>
-        <div id="immich"></div>
         <input type="file" id="photo-input" accept="image/*" hidden>
       </section>
 
       <!-- Tablet -->
+      <!-- Photos: what the family sent from <hub>/send/ (the tablet's slideshow) -->
+      <section class="panel card" id="page-photos" hidden>
+        <header class="panel-head">
+          <div><h1 data-t="photos"></h1><p class="sub" id="photos-sub"></p></div>
+          <button type="button" class="btn ghost small" id="photos-refresh" data-t="refresh"></button>
+        </header>
+        <p class="form-error" id="photos-error" role="alert"></p>
+
+        <h2 data-t="send_title"></h2>
+        <p class="muted" id="send-help"></p>
+        <div class="message"><span id="send-link"></span><button type="button" class="btn ghost small" id="send-copy" data-t="copy"></button></div>
+
+        <h2 data-t="photos_all"></h2>
+        <p class="muted" id="photos-none" data-t="photos_none" hidden></p>
+        <ul class="shots" id="photos-grid"></ul>
+      </section>
+
       <section class="panel card" id="page-tablet" hidden>
         <header class="panel-head">
           <div><h1 data-t="tablet"></h1><p class="sub" id="tablet-sub"></p></div>

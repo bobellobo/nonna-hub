@@ -4,9 +4,8 @@
 #   ./INSTALL.sh             first install, or re-configure + restart
 #   ./INSTALL.sh caddy       (existing Caddy) copy NonnaHub's config to /etc/caddy and reload (= step proxy)
 #   ./INSTALL.sh step NAME   do or redo one setup step: basics, access, features, services, proxy,
-#                            homeassistant, photos, family
+#                            homeassistant, family
 #   ./INSTALL.sh ha-token    same as: step homeassistant
-#   ./INSTALL.sh immich-key  same as: step photos
 #   ./INSTALL.sh status      show containers, health and the setup checklist
 #   ./INSTALL.sh update      pull new images and restart
 #   ./INSTALL.sh links       print the access links again
@@ -53,10 +52,7 @@ wizard() {
   if host_python; then
     NONNA_HOST_OS="$(uname -s | tr '[:upper:]' '[:lower:]')" python3 "$ROOT/installer/wizard.py" "$@"
   else
-    # immich-album talks to the Immich API: join the Immich container's network to reach it.
-    local net=()
-    [[ "${1:-}" == immich-album ]] && net=(--network container:nonna-immich -e NONNA_IMMICH_URL=http://127.0.0.1:2283)
-    docker run --rm -it ${net[@]+"${net[@]}"} \
+    docker run --rm -it \
       --user "$(id -u):$(id -g)" \
       -e NONNA_HOST_OS="$(uname -s | tr '[:upper:]' '[:lower:]')" \
       -e NONNA_IN_CONTAINER=1 \
@@ -95,9 +91,6 @@ health() {
   local profiles; profiles=$(env_get COMPOSE_PROFILES)
   wait_for "Tablet hub" "http://127.0.0.1:$(env_get HUB_PORT)/config.json" 60 || true
   wait_for "Home Assistant" "http://127.0.0.1:$(env_get HA_PORT)/" 180 || true
-  if [[ ",$profiles," == *",photos,"* ]]; then
-    wait_for "Immich (photos)" "http://127.0.0.1:$(env_get PHOTOS_PORT)/api/server/ping" 240 || true
-  fi
   if [[ ",$profiles," == *",meet,"* ]]; then
     wait_for "Jitsi (video)" "http://127.0.0.1:$(env_get MEET_PORT)/" 120 || true
   fi
@@ -126,9 +119,6 @@ start_stack() {
     die "Docker could not start the stack (see above)."
   fi
   echo "$out" | tail -n 5
-  # Immich machine learning is opt-in (ENABLE_PHOTOS_ML=1); `up --remove-orphans` keeps a container
-  # whose profile was turned off, so remove it.
-  [[ ",$(env_get COMPOSE_PROFILES)," == *",photos-ml,"* ]] || compose rm -sf immich-machine-learning >/dev/null 2>&1 || true
 }
 
 # After a git pull: the hub mounts its Caddyfile as a single file, which keeps pointing at the
@@ -189,51 +179,18 @@ ha_step() {
   fi
 }
 
-# The photos step (installer/steps.py): creates the Immich admin account, or logs in to it, to
-# get the API key; then the tablet album. Without the host's Python, paste the key by hand.
-photos_step() {
-  [[ ",$(env_get COMPOSE_PROFILES)," == *",photos,"* ]] || return 0
-  if host_python; then
-    wizard step photos || true
-  elif [[ -z "$(env_get IMMICH_API_KEY)" ]]; then
-    paste_immich_key
-  else
-    tablet_album
-  fi
-}
-
-# The family step (installer/steps.py): a Home Assistant and an Immich account per person, the
-# tablet album shared with them, and a message to send them. Redo it to add people later.
+# The family step (installer/steps.py): a Home Assistant account per person and a message to
+# send them (the app, the photo link). Redo it to add people later.
 family_step() {
   if host_python; then
     wizard step family || true
   else
-    warn "Add the family's accounts by hand in Home Assistant and Immich (docs/*/03-*)."
+    warn "Add the family's accounts by hand in Home Assistant (docs/*/03-*)."
   fi
 }
 
 need_host_python() {
   host_python || die "This needs Python 3.9 or newer on this machine: sudo apt install python3"
-}
-
-paste_immich_key() {
-  echo
-  bold "Immich API key (tablet slideshow)"
-  echo "  1. Open $(wizard url photos | tr -d '\r') and create the Immich admin account."
-  echo "  2. Account settings > API Keys > New API Key (keep all permissions selected)."
-  echo "  3. Paste it here (or press Enter to do it later with ./INSTALL.sh immich-key)."
-  read -r -p "  API key: " key || true
-  if [[ -n "${key:-}" ]]; then
-    wizard set IMMICH_API_KEY "$key"
-    ok "Key saved."
-    tablet_album
-  fi
-}
-
-# Create (or find) the "Tablet" album and point the slideshow at it. Safe to re-run.
-tablet_album() {
-  wizard immich-album
-  compose up -d slideshow hub admin >/dev/null
 }
 
 # Existing Caddy on the host (PROXY_MODE=host): it runs as the `caddy` user, which usually
@@ -291,7 +248,6 @@ install() {
   # The links above only work once the host's Caddy serves the generated file.
   [[ "$(env_get PROXY_MODE)" == "host" ]] && host_caddy
   ha_step
-  photos_step
   family_step
   echo
   bold "Done. Next: set up the tablet (docs/*/02-*). Add family members later with: ./INSTALL.sh step family"
@@ -304,14 +260,13 @@ case "${1:-install}" in
   caddy)      if host_python; then wizard step proxy; else host_caddy; fi ;;
   step)       need_host_python; shift; wizard step "$@" ;;
   ha-token)   ha_step ;;
-  immich-key) photos_step ;;
   status)     compose ps; if host_python; then wizard status || true; else health; fi ;;
   update)     check_prereqs; wizard upgrade-env; wizard ha-bootstrap
               if host_python; then wizard step services || true; else start_stack; fi
               apply_repo_changes; host_python || health
-              ha_step; photos_step ;;
+              ha_step ;;
   links)      wizard summary ;;
   logs)       shift; compose logs -f --tail 100 "$@" ;;
   stop)       compose down ;;
-  *)          sed -n '2,16p' "$0"; exit 2 ;;
+  *)          sed -n '2,13p' "$0"; exit 2 ;;
 esac

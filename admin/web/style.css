@@ -292,8 +292,6 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
 .message .btn { position: absolute; top: .45rem; right: .45rem; }
 .plain { list-style: none; padding: 0; margin: .4rem 0 1rem; border-top: 1px solid var(--ink); }
 .plain li { padding: .5rem 0; border-bottom: 1px solid var(--ink); }
-.link-row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .4rem; }
-.link-row select { width: auto; min-width: 12rem; padding-block: .35rem; }
 
 /* The tablet's call screen in miniature: always in the tablet's own (light, rounded) look,
    shown as a drawing pinned on the sheet. */
@@ -310,6 +308,16 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
 }
 .mini-tile .face { width: 56px; height: 56px; font-size: 1.2rem; background: #1a5f9e; color: #fff; }
 .mini-tile .face.everyone { background: #276f44; }
+
+/* ---------------------------------------------------------------- photos (also /send/) */
+/* The family's photos: prints pinned on the sheet. */
+.shots { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.shots li { background: var(--n-surface); border: var(--bw) solid var(--ink); box-shadow: 4px 4px 0 var(--ink); display: flex; flex-direction: column; }
+.shots img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--n-surface-2); border-bottom: var(--bw) solid var(--ink); }
+.shots .meta { padding: .5rem .6rem .6rem; display: grid; gap: .15rem; flex: 1; }
+.shots .meta strong { font-family: var(--serif); font-size: 1.1rem; line-height: 1.15; }
+.shots .meta .muted { font-family: var(--mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
+.shots .meta .btn { margin-top: .4rem; width: 100%; }
 
 /* ---------------------------------------------------------------- tablet page */
 .inline-form .control input { width: 100%; }
@@ -355,5 +363,6 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
   .more-row { grid-column: 1 / -1; justify-content: flex-start; }
   .pairbox { grid-template-columns: 1fr; justify-items: start; }
   .message { padding-right: 1rem; }
+  .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
   .message .btn { position: static; float: right; margin: 0 0 .4rem .6rem; }
 }

@@ -81,7 +81,6 @@
       type("f-name", "Emma {Rossi}");
       await pause(500);
       type("f-username", "luca");
-      if (visible("f-email-wrap")) type("f-email", "emma@");
       type("f-password", "short");
       await pause(400);
       $("add-submit").click();
@@ -90,8 +89,6 @@
       await addForm();
       type("f-name", "Emma Rossi");
       await pause(500);
-      if (visible("f-email-wrap")) type("f-email", "emma@example.com");
-      await pause(300);
       $("add-submit").click();
     },
     password: async () => { more(await row("Luca Rossi")).querySelector("button").click(); },

@@ -20,7 +20,7 @@
   const SETTINGS_REFRESH_MS = 2 * 60 * 1000;
   const SETTINGS_CACHE_KEY = "nonna.settings";
 
-  let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", ownPhotos: "", cookieDomain: "", careUrl: "", showCall: true, showPhotos: true };
+  let config = { lang: "en", seniorName: "", meetUrl: "", ownPhotos: "", cookieDomain: "", careUrl: "", showCall: true, showPhotos: true };
   let settingsApplied = ""; // the dashboard's settings this page was drawn with (JSON)
   let t = window.NONNA_I18N.en;
 
@@ -44,7 +44,8 @@
 
   // --- Pairing -------------------------------------------------------------
   // The installer gives a start URL like https://hub/?key=XXXX. The key is stored as a cookie
-  // so the hub (and the slideshow, on a sub-domain) can check that requests come from the tablet.
+  // so the hub can check that requests come from the tablet (scoped to COOKIE_DOMAIN in public
+  // mode: sub-domains used to need it too, and an old cookie must keep working).
   function pairFromUrl() {
     const params = new URLSearchParams(window.location.search);
     const key = params.get("key");
@@ -547,30 +548,9 @@
     c.timer = setTimeout(hangUp, CALL_MAX_MS);
   }
 
-  // --- Photos (the slideshow in a frame, with a Home button) ---------------
-  // Ask the hub how many photos the tablet album holds, so an empty album shows a friendly
-  // message instead of the slideshow's "Error retrieving asset". Any doubt (error, timeout,
-  // album not set up yet) opens the slideshow as before: never block photos on this check.
-  async function albumIsEmpty() {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), PHOTOS_CHECK_TIMEOUT_MS);
-    try {
-      const res = await fetch("api/photos", { cache: "no-store", credentials: "same-origin", signal: ctrl.signal });
-      if (!res.ok) return false;
-      // Immich timeline buckets: [{ timeBucket, count }, ...]; an empty album gives [].
-      const buckets = await res.json();
-      return Array.isArray(buckets) && buckets.every((b) => !(b && b.count > 0));
-    } catch (e) {
-      return false;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  // The family's own photos (sent from <hub>/send/) come first; the Immich slideshow is the
-  // fallback while an install still has it and no photo of its own yet.
+  // --- Photos: the family's own (sent from <hub>/send/), drawn by this page, with a Home button.
   function photosSetUp() {
-    return config.ownPhotos === "1" || !!config.photosUrl;
+    return config.ownPhotos === "1";
   }
 
   // The family's photos, newest first: an array, or null when they can't be fetched.
@@ -591,19 +571,9 @@
 
   async function openPhotos() {
     if (!photosSetUp() || !config.showPhotos) return;
-    const own = config.ownPhotos === "1" ? await loadSlides() : [];
+    const own = await loadSlides();
     if (own && own.length) {
       startSlides(own);
-      return;
-    }
-    if (config.photosUrl) {
-      if (await albumIsEmpty()) {
-        openModal(t.noPhotosTitle, t.noPhotosBody, [{ label: t.ok, onClick: closeModal }]);
-        return;
-      }
-      $("photos-frame").src = config.photosUrl;
-      $("photos-frame").hidden = false;
-      $("photos-screen").hidden = false;
       return;
     }
     if (own === null) openModal(t.photosErrorTitle, t.photosErrorBody, [{ label: t.ok, onClick: closeModal }]);
@@ -678,9 +648,6 @@
   function closePhotos() {
     stopSlides();
     $("photos-screen").hidden = true;
-    $("photos-frame").hidden = true;
-    $("photos-frame").removeAttribute("src");
-    $("photos-frame").src = "about:blank"; // stops the slideshow
   }
 
   // --- Emergency ------------------------------------------------------------

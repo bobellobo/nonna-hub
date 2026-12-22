@@ -6,12 +6,12 @@
 
   const TEXTS = {
     en: {
-      title: "Send a photo to {senior}", brand_sub: "Family photos", login_intro: "Log in with the username and password from your invitation message.",
+      title: "Send a photo to {senior}", brand_sub: "Family photos", login_intro: "Log in with your HomeAssistant username and password.",
       username: "Username", password: "Password", mfa_code: "Two-factor code", login: "Log in", logout: "Log out",
       invalid_auth: "Wrong username or password.", invalid_code: "Wrong two-factor code.",
       mfa_required: "This account uses two-factor authentication: enter the code from your app.",
       throttled: "Too many attempts. Try again in {s} seconds.", login_failed: "Home Assistant could not log you in right now.",
-      choose: "Choose photos", choose_help: "They appear in {senior}'s slideshow. You can choose several at once.",
+      choose: "Choose photos", choose_help: "They appear in {senior}'s slideshow.",
       recent: "Recent photos", none_yet: "No photos yet. Yours will be the first!",
       sending: "Sending…", sent: "Sent", preparing: "Preparing…",
       unreadable: "This photo can't be read on this phone. Try another one, or a screenshot of it.",
@@ -24,12 +24,12 @@
       ago_now: "just now", ago_m: "{n} min ago", ago_h: "{n} h ago", ago_d: "{n} d ago"
     },
     fr: {
-      title: "Envoyer une photo à {senior}", brand_sub: "Photos de famille", login_intro: "Connectez-vous avec le nom d'utilisateur et le mot de passe de votre message d'invitation.",
+      title: "Envoyer une photo à {senior}", brand_sub: "Photos de famille", login_intro: "Connectez-vous avec le nom d'utilisateur et le mot de passe HomeAssistant.",
       username: "Nom d'utilisateur", password: "Mot de passe", mfa_code: "Code à deux facteurs", login: "Se connecter", logout: "Se déconnecter",
       invalid_auth: "Nom d'utilisateur ou mot de passe incorrect.", invalid_code: "Code à deux facteurs incorrect.",
       mfa_required: "Ce compte utilise l'authentification à deux facteurs : saisissez le code de votre application.",
       throttled: "Trop de tentatives. Réessayez dans {s} secondes.", login_failed: "Home Assistant ne peut pas vous connecter pour le moment.",
-      choose: "Choisir des photos", choose_help: "Elles apparaissent dans le diaporama de {senior}. Vous pouvez en choisir plusieurs.",
+      choose: "Choisir des photos", choose_help: "Les photos apparaissent dans le diaporama de {senior}.",
       recent: "Photos récentes", none_yet: "Pas encore de photos. La vôtre sera la première !",
       sending: "Envoi…", sent: "Envoyée", preparing: "Préparation…",
       unreadable: "Cette photo ne peut pas être lue sur ce téléphone. Essayez-en une autre, ou une capture d'écran.",

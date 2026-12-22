@@ -3,14 +3,14 @@
    status lines, .face) come from /nonna.css, served by the hub and loaded first.
 
    Look: between web brutalism and a blueprint. Light = a white drawing sheet on a faint blue grid,
-   black ink, thick borders, square corners, hard offset shadows, Times headings, mono labels,
+   black ink, thick borders, square corners, hard offset shadows, DIN-like sans headings, mono labels,
    blue underlined links, a vivid red highlighter. Dark = the same drawing as a blueprint: white ink
    on a blue sheet, red accents. Everything is overridden here, for the dashboard only: the tablet keeps
-   nonna.css as it is. No web fonts (the CSP allows 'self' only): system serif and mono. */
+   nonna.css as it is. No web fonts (the CSP allows 'self' only): system sans (DIN-like where there is one) and mono. */
 
 /* Same selector weight as nonna.css's dark block, and loaded after it, so these win. */
 :root:not([data-theme]) {
-  --serif: "Times New Roman", Times, "Liberation Serif", Georgia, serif;
+  --title: Bahnschrift, "DIN Alternate", "DIN 2014", "Roboto Condensed", "Arial Narrow", "DejaVu Sans Condensed", "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
   --ink: #1a1a1a;
   --hl: #ff4433;            /* vivid red highlighter: current section, logo, selection (5:1 with --hl-ink) */
@@ -82,9 +82,9 @@ a { color: var(--n-accent); text-decoration: underline; text-underline-offset: 2
 :focus-visible { outline: 3px solid var(--n-focus); outline-offset: 3px; }
 
 .muted { color: var(--n-muted); }
-h1 { margin: .1rem 0; font-family: var(--serif); font-weight: 400; font-size: 2.6rem; line-height: 1; letter-spacing: -.01em; }
+h1 { margin: .1rem 0; font-family: var(--title); font-weight: 700; font-size: 2.6rem; line-height: 1; letter-spacing: -.01em; }
 h2 {
-  font-family: var(--serif); font-weight: 700; font-size: 1.45rem; line-height: 1.15;
+  font-family: var(--title); font-weight: 700; font-size: 1.45rem; line-height: 1.15;
   margin: 2rem 0 .6rem; padding-top: .7rem; border-top: var(--bw) solid var(--ink);
 }
 h3 { font-size: 1.05rem; margin: 0 0 .4rem; }
@@ -139,7 +139,7 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
   display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto;
 }
 .brand { display: flex; align-items: center; gap: .8rem; padding: 1.2rem; border-bottom: var(--bw) solid var(--ink); }
-.brand strong { display: block; font-family: var(--serif); font-weight: 700; font-size: 1.5rem; line-height: 1; color: var(--n-text); }
+.brand strong { display: block; font-family: var(--title); font-weight: 700; font-size: 1.5rem; line-height: 1; color: var(--n-text); }
 .brand small {
   display: block; margin-top: .3rem; color: var(--n-muted);
   font-family: var(--mono); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em;
@@ -147,7 +147,7 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
 .logo {
   width: 44px; height: 44px; display: grid; place-items: center; flex: none;
   background: var(--hl); color: var(--hl-ink); border: var(--bw) solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
-  font-family: var(--serif); font-weight: 700; font-size: 1.7rem;
+  font-family: var(--title); font-weight: 700; font-size: 1.7rem;
 }
 .nav ol { list-style: none; margin: 0; padding: 0; }
 .nav li { border-bottom: 1px solid var(--ink); }
@@ -173,7 +173,7 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
 
 .main { padding: 2.4rem clamp(1rem, 4vw, 3rem) 4rem; min-width: 0; }
 .panel { max-width: 820px; margin: 0 auto; padding: 0 clamp(1rem, 3vw, 2.2rem) 2rem; position: relative; }
-/* The title block of a drawing: a mono sheet number, a big serif title, a thick rule under it. */
+/* The title block of a drawing: a mono sheet number, a big sans title, a thick rule under it. */
 .panel-head {
   display: flex; justify-content: space-between; gap: 1rem; align-items: flex-end;
   margin: 0 calc(-1 * clamp(1rem, 3vw, 2.2rem)) 1.4rem; padding: 1.4rem clamp(1rem, 3vw, 2.2rem) 1.2rem;
@@ -251,11 +251,11 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
 }
 .person.off { background: var(--n-surface-2); box-shadow: none; border-style: dashed; }
 .person .face.avatar {
-  width: 64px; height: 64px; font-size: 1.4rem; border-radius: 0; border: var(--bw) solid var(--ink); font-family: var(--serif);
+  width: 64px; height: 64px; font-size: 1.4rem; border-radius: 0; border: var(--bw) solid var(--ink); font-family: var(--title);
   background: var(--n-accent); color: var(--n-accent-text);
 }
 .ptitle { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-.ptitle strong { font-family: var(--serif); font-size: 1.4rem; font-weight: 700; line-height: 1.1; }
+.ptitle strong { font-family: var(--title); font-size: 1.4rem; font-weight: 700; line-height: 1.1; }
 .pmain { min-width: 0; }
 .pmain p { margin: .3rem 0 0; font-size: .95rem; }
 .pmeta { color: var(--n-muted); font-family: var(--mono); font-size: .8rem; }
@@ -284,12 +284,15 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
   margin: 1.4rem 0; padding: 1.2rem 1.3rem; border: var(--bw) dashed var(--n-accent); background: var(--n-surface);
 }
 .addbox h2, .resultbox h2 { margin-top: 0; padding-top: 0; border-top: 0; }
+/* Text to copy, with its Copy button on the right whatever the order in the markup. A one-line
+   text (a link) is centred on the button; a longer one keeps the button at its top. */
 .message {
-  position: relative; margin: .6rem 0; padding: .8rem 1rem; padding-right: 6.5rem;
-  background: var(--n-surface-2); border: 1px solid var(--ink); white-space: pre-wrap;
-  font-family: var(--mono); font-size: .88rem; overflow-wrap: anywhere;
+  display: flex; align-items: flex-start; gap: .8rem; margin: .6rem 0; padding: .6rem .6rem .6rem 1rem;
+  background: var(--n-surface-2); border: 1px solid var(--ink);
+  font-family: var(--mono); font-size: .88rem;
 }
-.message .btn { position: absolute; top: .45rem; right: .45rem; }
+.message > span { flex: 1; min-width: 0; align-self: center; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message .btn { order: 2; flex: none; margin: 0 2px 2px 0; }
 .plain { list-style: none; padding: 0; margin: .4rem 0 1rem; border-top: 1px solid var(--ink); }
 .plain li { padding: .5rem 0; border-bottom: 1px solid var(--ink); }
 
@@ -315,7 +318,7 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
 .shots li { background: var(--n-surface); border: var(--bw) solid var(--ink); box-shadow: 4px 4px 0 var(--ink); display: flex; flex-direction: column; }
 .shots img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--n-surface-2); border-bottom: var(--bw) solid var(--ink); }
 .shots .meta { padding: .5rem .6rem .6rem; display: grid; gap: .15rem; flex: 1; }
-.shots .meta strong { font-family: var(--serif); font-size: 1.1rem; line-height: 1.15; }
+.shots .meta strong { font-family: var(--title); font-size: 1.1rem; line-height: 1.15; }
 .shots .meta .muted { font-family: var(--mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
 .shots .meta .btn { margin-top: .4rem; width: 100%; }
 
@@ -362,7 +365,5 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
   .pactions { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; }
   .more-row { grid-column: 1 / -1; justify-content: flex-start; }
   .pairbox { grid-template-columns: 1fr; justify-items: start; }
-  .message { padding-right: 1rem; }
   .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
-  .message .btn { position: static; float: right; margin: 0 0 .4rem .6rem; }
 }

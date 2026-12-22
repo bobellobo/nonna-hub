@@ -14,6 +14,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import socket
@@ -135,6 +136,9 @@ TEXTS = {
         "sv_port": "A port is already used by another program. Change the matching *_PORT in docker/.env, or stop the other program, then retry.",
         "sv_up_failed": "Docker could not start the stack (see above).",
         "sv_ml_removed": "Removed Immich machine learning (container, image, model cache): not used by the tablet",
+        "sv_removed": "Removed the containers of features that are off: {what}",
+        "sv_old_images": "Removed {n} previous NonnaHub image(s): {size} freed",
+        "sv_disk_low": "Only {free} free for Docker: downloading new images may fail (Home Assistant alone is about 3.5 GB). NonnaHub's previous images are removed after the update.",
         "sv_down": "{what} does not answer at {url}",
         "sv_ok": "{what} answers ({url})",
         "sv_edge": "the bundled Caddy (edge) is not running",
@@ -327,6 +331,9 @@ TEXTS = {
         "sv_port": "Un port est déjà utilisé par un autre programme. Changez le *_PORT correspondant dans docker/.env, ou arrêtez l'autre programme, puis réessayez.",
         "sv_up_failed": "Docker n'a pas pu démarrer l'ensemble (voir ci-dessus).",
         "sv_ml_removed": "Apprentissage automatique d'Immich supprimé (conteneur, image, modèles) : inutile pour la tablette",
+        "sv_removed": "Conteneurs des fonctions désactivées supprimés : {what}",
+        "sv_old_images": "{n} ancienne(s) image(s) de NonnaHub supprimée(s) : {size} libérés",
+        "sv_disk_low": "Seulement {free} libres pour Docker : le téléchargement des nouvelles images peut échouer (Home Assistant seul fait environ 3,5 Go). Les anciennes images de NonnaHub sont supprimées après la mise à jour.",
         "sv_down": "{what} ne répond pas à {url}",
         "sv_ok": "{what} répond ({url})",
         "sv_edge": "le Caddy intégré (edge) ne tourne pas",
@@ -480,6 +487,70 @@ class TerminalUI:
 def compose(*args):
     return subprocess.run(["docker", "compose", *args], cwd=wizard.DOCKER_DIR,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+
+
+PROJECT = "nonna-hub"  # `name:` in docker/docker-compose.yml
+
+
+def project_image_ids():
+    """Image IDs of NonnaHub's containers (running or not)."""
+    p = subprocess.run(["docker", "ps", "-aq", "--filter", f"label=com.docker.compose.project={PROJECT}"],
+                       capture_output=True, text=True)
+    return container_image_ids(p.stdout.split()) if p.returncode == 0 else set()
+
+
+def container_image_ids(containers):
+    if not containers:
+        return set()
+    p = subprocess.run(["docker", "inspect", "-f", "{{.Image}}", *containers], capture_output=True, text=True)
+    return set(p.stdout.split())
+
+
+def remove_unused_images(before):
+    """Remove the images NonnaHub's containers used before an update and that no container on this
+    server uses any more (`docker image prune -a` would also take other stacks' images).
+    (how many, bytes freed: the layers no other image shares, as Docker counts them)."""
+    p = subprocess.run(["docker", "ps", "-aq"], capture_output=True, text=True)
+    unused = before - container_image_ids(p.stdout.split()) if p.returncode == 0 else set()
+    if not unused:
+        return 0, 0
+    unique = {}
+    df = subprocess.run(["docker", "system", "df", "-v", "--format", "{{json .Images}}"], capture_output=True, text=True)
+    try:
+        unique = {i["ID"]: docker_size(i.get("UniqueSize", "")) for i in json.loads(df.stdout or "[]")}
+    except (ValueError, TypeError, KeyError):
+        pass
+    removed = freed = 0
+    for image in unused:  # without -f: refused (and kept) if it is tagged twice or still needed
+        if subprocess.run(["docker", "image", "rm", image], capture_output=True).returncode == 0:
+            removed, freed = removed + 1, freed + unique.get(image, 0)
+    return removed, freed
+
+
+def docker_size(text):
+    """Docker's human sizes ("577MB", "1.2GB", "12.3kB") in bytes; 0 if unreadable."""
+    m = re.fullmatch(r"([\d.]+)\s*([kMGT]?B)", text.strip())
+    units = {"B": 1, "kB": 1e3, "MB": 1e6, "GB": 1e9, "TB": 1e12}
+    return int(float(m[1]) * units[m[2]]) if m else 0
+
+
+def docker_free_bytes():
+    """Free space where Docker keeps its images (its folder itself is often root-only)."""
+    p = subprocess.run(["docker", "info", "-f", "{{.DockerRootDir}}|{{.OperatingSystem}}"],
+                       capture_output=True, text=True)
+    path, _, system = p.stdout.strip().partition("|") if p.returncode == 0 else ("", "", "")
+    if not path or "Docker Desktop" in system:  # the images live inside its VM
+        return None
+    while path and path != os.path.dirname(path):
+        try:
+            return shutil.disk_usage(path).free
+        except OSError:
+            path = os.path.dirname(path)
+    return None
+
+
+def gigabytes(n):
+    return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB"
 
 
 def container_running(name):
@@ -885,6 +956,10 @@ class ServicesStep(Step):
 
     def apply(self, v, values, ui):
         t = texts(v)
+        free = docker_free_bytes()
+        if free is not None and free < 5e9:
+            ui.warn(t["sv_disk_low"].format(free=gigabytes(free)))
+        before = project_image_ids()  # to remove the ones this update replaces
         ui.say("  " + t["sv_pull"])
         ui.run(["docker", "compose", "pull"], cwd=wizard.DOCKER_DIR)
         ui.say("  " + t["sv_up"])
@@ -898,6 +973,11 @@ class ServicesStep(Step):
         ui.say("\n".join(p.stdout.strip().splitlines()[-5:]))
         if "photos-ml" not in v.get("COMPOSE_PROFILES", "").split(",") and self.remove_ml():
             ui.ok(t["sv_ml_removed"])
+        if gone := self.remove_inactive():
+            ui.ok(t["sv_removed"].format(what=", ".join(gone)))
+        removed, freed = remove_unused_images(before)
+        if removed:
+            ui.ok(t["sv_old_images"].format(n=removed, size=gigabytes(freed)))
         for what, url, timeout in self.targets(v):
             if ui.wait(what, lambda: self.answers(url), timeout):
                 ui.ok(t["sv_ok"].format(what=what, url=url))
@@ -905,6 +985,23 @@ class ServicesStep(Step):
                 ui.warn(t["sv_down"].format(what=what, url=url))
         done, reasons = self.check(v)
         return done
+
+    @staticmethod
+    def remove_inactive():
+        """Containers of services whose profile is off (photos, meet or edge turned off): `up
+        --remove-orphans` keeps them, and an old edge would keep ports 80/443. Volumes and data stay."""
+        active = subprocess.run(["docker", "compose", "config", "--services"], cwd=wizard.DOCKER_DIR,
+                                capture_output=True, text=True)
+        if active.returncode != 0:
+            return []
+        running = subprocess.run(["docker", "ps", "-a", "--filter", f"label=com.docker.compose.project={PROJECT}",
+                                  "--format", '{{.Label "com.docker.compose.service"}}'],
+                                 capture_output=True, text=True)
+        gone = sorted(set(running.stdout.split()) - set(active.stdout.split()) - {"immich-machine-learning"})
+        if gone and running.returncode == 0:
+            compose("rm", "-sf", *gone)
+            return gone
+        return []
 
     @staticmethod
     def remove_ml():

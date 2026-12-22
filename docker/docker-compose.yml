@@ -130,7 +130,11 @@ services:
     profiles: [meet]
     image: jitsi/jicofo:${JITSI_VERSION:-stable-11031}
     container_name: nonna-jitsi-jicofo
-    environment: *jitsi-env
+    environment:
+      <<: *jitsi-env
+      # Java heap ceiling: Jitsi's default (3 GB) is sized for big servers; a family's few calls
+      # need a fraction of it, and the cap keeps a busy call from pushing Home Assistant into swap.
+      JICOFO_MAX_MEMORY: ${JICOFO_MAX_MEMORY:-256m}
     volumes:
       - jitsi-jicofo:/config
     depends_on: [jitsi-prosody]
@@ -140,7 +144,10 @@ services:
     profiles: [meet]
     image: jitsi/jvb:${JITSI_VERSION:-stable-11031}
     container_name: nonna-jitsi-jvb
-    environment: *jitsi-env
+    environment:
+      <<: *jitsi-env
+      # Java heap ceiling (default 3 GB): enough for calls of a few people through the bridge.
+      VIDEOBRIDGE_MAX_MEMORY: ${JVB_MAX_MEMORY:-512m}
     volumes:
       - jitsi-jvb:/config
     depends_on: [jitsi-prosody]

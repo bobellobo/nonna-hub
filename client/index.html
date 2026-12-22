@@ -101,9 +101,15 @@
     </div>
   </div>
 
-  <!-- The slideshow, in a frame on this page so the Home button can always bring Nonna back. -->
+  <!-- The slideshow on this page, so the Home button can always bring Nonna back: the family's
+       photos (sent from <hub>/send/), or else the Immich slideshow in a frame. -->
   <div class="photos-screen" id="photos-screen" hidden>
-    <iframe class="photos-frame" id="photos-frame" title="Photos" referrerpolicy="no-referrer"></iframe>
+    <div class="slides" id="slides" hidden>
+      <img class="slide" id="slide-a" alt="">
+      <img class="slide" id="slide-b" alt="">
+      <p class="slide-from" id="slide-from"></p>
+    </div>
+    <iframe class="photos-frame" id="photos-frame" title="Photos" referrerpolicy="no-referrer" hidden></iframe>
     <button class="btn quiet big photos-home" id="photos-home" type="button">
       <svg class="icon-svg"><use href="#i-home"/></svg><span data-i18n="home"></span>
     </button>

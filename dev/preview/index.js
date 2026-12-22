@@ -9,7 +9,8 @@
     ["default", "picker"], ["nofaces", "picker"], ["manycontacts", "picker"], ["nocontacts", "picker"],
     ["default", "call"], ["callslow", "call"], ["callfail", "call-everyone"], ["ringing"],
     ["default", "emergency"], ["default", "emergency-send"], ["alertfail", "emergency-send"],
-    ["unpaired", "emergency-send"], ["default", "photos"], ["emptyalbum", "photos"],
+    ["unpaired", "emergency-send"], ["default", "photos"], ["immichonly", "photos"], ["emptyalbum", "photos"],
+    ["slideserror", "photos"],
     ["nomeet", "picker"], ["noservices"], ["offline"], ["offline", "emergency-send"], ["unpaired"],
   ];
   const ADMIN = [

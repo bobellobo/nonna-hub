@@ -92,7 +92,7 @@ MANY = ["Marie", "Luca", "Sophie", "Paul", "Emma", "Hugo", "Chiara", "Léonard D
 
 # Tablet scenarios: what /config.json and /api/* answer. Unset keys take DEFAULT_TABLET's.
 DEFAULT_TABLET = {"note": "default", "contacts": "family", "ringing": False, "api": "ok", "emergency": 200,
-                  "album": 42, "meet": True, "photos": True, "jitsi": "ok", "cache": None,
+                  "album": 42, "slides": "family", "meet": True, "photos": True, "jitsi": "ok", "cache": None,
                   "show_call": True, "note_size": "normal", "tablet_lang": ""}
 TABLET = {
     "default": {},
@@ -106,7 +106,9 @@ TABLET = {
     "offline": {"api": "down", "cache": "note"},
     "unpaired": {"api": "unpaired"},
     "alertfail": {"emergency": 500},
-    "emptyalbum": {"album": 0},
+    "emptyalbum": {"album": 0, "slides": "none"},
+    "immichonly": {"slides": "none"},
+    "slideserror": {"slides": "error", "immich_url": False},
     "nomeet": {"meet": False},
     "noservices": {"meet": False, "photos": False},
     "callfail": {"jitsi": "missing"},
@@ -161,7 +163,9 @@ SCENARIO_HELP = {
         "offline": "Home Assistant down (502): last note cached",
         "unpaired": "Tablet not paired (no key cookie): every call answers 401",
         "alertfail": "The emergency alert fails (500)",
-        "emptyalbum": "The tablet album is empty",
+        "emptyalbum": "No photos at all: none sent from /send/, and the Immich album is empty",
+        "immichonly": "No photos sent from /send/ yet: the Immich slideshow is shown (an install before the change)",
+        "slideserror": "The family's photos can't be fetched and there is no Immich slideshow",
         "nomeet": "Video calls not set up",
         "noservices": "Neither video calls nor photos set up",
         "callfail": "Jitsi can't be reached (its script fails to load)",
@@ -202,7 +206,7 @@ ACTIONS = {
         "call": "Video call to the first person (placeholder frame)",
         "call-everyone": "Video call to everyone",
         "note": "Press Read more on the family note (with s=longnote)",
-        "photos": "Press Photos (the slideshow in its frame with Home, or No photos yet)",
+        "photos": "Press Photos (the family's photos with Home; the Immich slideshow; or No photos yet)",
         "emergency": "Press Emergency (the confirmation)",
         "emergency-send": "Press Emergency, then Yes (sent, or failed with s=alertfail / offline / unpaired)",
     },
@@ -273,6 +277,44 @@ def avatar(pid, size=192):
     return png
 
 
+# Made-up family photos for the slideshow: a sky, a sun and hills, in a few colours and shapes.
+SLIDES = [("Marie Rossi", 600, 1920, 1440), ("Luca", 5400, 1440, 1920), ("Sophie", 86400 * 2, 1920, 1280),
+          ("", 86400 * 6, 1920, 1440)]
+_scenes = {}
+
+
+def scene(n, w, h):
+    if (n, w, h) in _scenes:
+        return _scenes[(n, w, h)]
+    skies = [((120, 170, 230), (235, 220, 200)), ((250, 160, 110), (255, 225, 170)), ((60, 80, 150), (190, 150, 200)),
+             ((150, 200, 220), (240, 240, 230))]
+    top, low = skies[n % len(skies)]
+    hill = COLOURS[(n * 3) % len(COLOURS)]
+    sun = (.25 + .5 * ((n * 37) % 10) / 10, .3)
+    rows = []
+    for y in range(h):
+        v = y / h
+        sky = bytes(int(a + (b - a) * v) for a, b in zip(top, low))
+        row = bytearray([0])
+        for x in range(w):
+            u = x / w
+            ground = v > .62 + .08 * __import__("math").sin(u * 6 + n)
+            if ground:
+                row += bytes(int(c * (1.1 - .4 * v)) for c in hill)
+            elif ((u - sun[0]) * w / h) ** 2 + (v - sun[1]) ** 2 < .012:
+                row += b"\xff\xf0\xb4"
+            else:
+                row += sky
+        rows.append(bytes(row))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    png = (bytes([137, 80, 78, 71, 13, 10, 26, 10]) + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(b"".join(rows), 6)) + chunk(b"IEND", b""))
+    _scenes[(n, w, h)] = png
+    return png
+
+
 # ---------------------------------------------------------------- tablet API
 def tablet_api(h, method, path, sc, lang):
     if sc["api"] == "unpaired":
@@ -285,6 +327,17 @@ def tablet_api(h, method, path, sc, lang):
     if path == "/api/incoming" and method == "GET":
         return h.json(200, {"entity_id": "input_boolean.nonnahub_incoming_call",
                             "state": "on" if sc["ringing"] else "off", "last_changed": RING_SINCE})
+    if path == "/api/slides" and method == "GET":
+        if sc["slides"] == "error":
+            return h.send(502, b"", "text/plain")
+        now = int(time.time())
+        return h.json(200, {"photos": [] if sc["slides"] == "none" else [
+            {"id": f"slide{i}", "name": n, "at": now - a, "w": w, "h": hh}
+            for i, (n, a, w, hh) in enumerate(SLIDES)]})
+    m = re.fullmatch(r"/api/slides/slide(\d+)\.jpg", path)
+    if m and method == "GET" and int(m.group(1)) < len(SLIDES):
+        _, _, w, hh = SLIDES[int(m.group(1))]
+        return h.send(200, scene(int(m.group(1)), w // 4, hh // 4), "image/png")
     if path == "/api/photos" and method == "GET":
         return h.json(200, [{"timeBucket": "2026-11-01T00:00:00.000Z", "count": sc["album"]}] if sc["album"] else [])
     if path == "/api/contacts" and method == "GET":
@@ -719,7 +772,9 @@ class Handler(BaseHTTPRequestHandler):
                 o = self.origin()
                 return self.json(200, {"lang": lang, "seniorName": name,
                                        "meetUrl": f"{o}/NonnaHub" if sc["meet"] else "",
-                                       "photosUrl": f"{o}/__preview/slideshow.html" if sc["photos"] else "",
+                                       "photosUrl": f"{o}/__preview/slideshow.html"
+                                       if sc["photos"] and sc.get("immich_url", True) else "",
+                                       "ownPhotos": "1" if sc["photos"] else "0",
                                        "cookieDomain": "", "careUrl": "https://nonna.example.ts.net:9444"})
             if path == "/external_api.js":  # Jitsi's IFrame API, faked: see dev/preview/external_api.js
                 if sc["jitsi"] == "missing":

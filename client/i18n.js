@@ -49,6 +49,9 @@ window.NONNA_I18N = {
     emergencyFailedBody: "Use the telephone to call for help.",
     retry: "Try again",
     ok: "OK",
+    photoFrom: "From {who}",
+    photosErrorTitle: "Photos unavailable",
+    photosErrorBody: "The photos can't be shown right now.\nPlease try again a little later.",
     noPhotosTitle: "No photos yet",
     noPhotosBody: "Your family hasn't shared any photos yet.\nThey will appear here as soon as they add some."
   },
@@ -100,6 +103,9 @@ window.NONNA_I18N = {
     emergencyFailedBody: "Prenez le téléphone pour appeler à l'aide.",
     retry: "Réessayer",
     ok: "OK",
+    photoFrom: "De {who}",
+    photosErrorTitle: "Photos indisponibles",
+    photosErrorBody: "Les photos ne peuvent pas être affichées pour le moment.\nRéessayez un peu plus tard.",
     noPhotosTitle: "Pas encore de photos",
     noPhotosBody: "La famille n'a pas encore partagé de photos.\nElles s'afficheront ici dès qu'elle en ajoutera."
   }

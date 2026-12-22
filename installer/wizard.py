@@ -676,12 +676,25 @@ def features_missing(v):
 
 
 # Derived values and files. -------------------------------------------------------------------
+def data_owner(v):
+    """(uid, gid) as text for the admin container: the owner of DATA_DIR (so a one-off `sudo
+    ./INSTALL.sh` doesn't hand it to root), else whoever runs this. ("", "") on Windows."""
+    if not hasattr(os, "getuid"):
+        return "", ""
+    try:
+        st = (DOCKER_DIR / (v.get("DATA_DIR") or "../data")).stat()
+        return str(st.st_uid), str(st.st_gid)
+    except OSError:
+        return str(os.getuid()), str(os.getgid())
+
+
 def derive(v):
     """Secrets (generated once, kept forever: changing them breaks data and pairing), compose
     profiles and the values computed from the answers. Changes v only."""
     for key in SECRET_KEYS:
         if not v.get(key) or v[key].startswith("change-me"):
             v[key] = gen_secret(8) if key == "JITSI_ROOM" else gen_secret()
+    v["NONNA_UID"], v["NONNA_GID"] = data_owner(v)
     profiles = [p for p, on in (("photos", v.get("ENABLE_PHOTOS")), ("meet", v.get("ENABLE_MEET"))) if on == "1"]
     if "photos" in profiles and v.get("ENABLE_PHOTOS_ML") == "1":
         profiles.insert(1, "photos-ml")

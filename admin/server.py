@@ -5,7 +5,7 @@ hub's Caddy (docker/hub/Caddyfile). It also serves the cookie-gated tablet endpo
 /api/contacts, /api/settings, /api/hello and /api/slides (the family's photos). Stdlib only.
 
 Login: a Home Assistant admin account (HA's own login flow; the HA session is revoked at once).
-The dashboard then keeps its own session cookie and does its work with HA_TOKEN / IMMICH_API_KEY.
+The dashboard then keeps its own session cookie and does its work with HA_TOKEN.
 It never logs request paths, passwords or tokens.
 
 It also serves the family's "Send a photo" page at <hub URL>/send/ (any Home Assistant user, own
@@ -154,9 +154,8 @@ def api_status():
     with ThreadPoolExecutor(max_workers=8) as pool:
         codes = list(pool.map(lambda c: family.http_code(c[1]), checks))
         ha_future = pool.submit(ha_summary)
-        im_future = pool.submit(immich_summary) if env("ENABLE_PHOTOS") == "1" else None
         out["ha"] = ha_future.result()
-        out["photos"] = im_future.result() if im_future else {"enabled": False}
+    out["photos"] = photos_summary()
     for (name, _, ok), (code, ms) in zip(checks, codes):
         out["services"].append({"name": name, "ok": ok(code), "code": code, "ms": ms})
     seen = S.tablet_seen
@@ -197,56 +196,36 @@ def fingerprint(secret):
 
 
 def api_health():
-    """For the installer's checks (installer/steps.py): can the dashboard use Home Assistant and
-    Immich, and with which secrets? States: ok, missing, refused, down (photos: also off)."""
-    out = {"ha": "missing", "photos": "off", "ha_token": fingerprint(env("HA_TOKEN")),
-           "immich_key": fingerprint(env("IMMICH_API_KEY")), "album": fingerprint(env("IMMICH_ALBUM_ID"))}
+    """For the installer's checks (installer/steps.py): can the dashboard use Home Assistant, and
+    with which token? States: ok, missing, refused, down."""
+    out = {"ha": "missing", "ha_token": fingerprint(env("HA_TOKEN"))}
     if env("HA_TOKEN"):
         try:
             code, _ = ha.http("GET", "/api/", token=env("HA_TOKEN"), timeout=5)
             out["ha"] = "ok" if code == 200 else "refused" if code in (401, 403) else "down"
         except OSError:
             out["ha"] = "down"
-    if env("ENABLE_PHOTOS") == "1":
-        if not env("IMMICH_API_KEY"):
-            out["photos"] = "missing"
-        else:
-            try:
-                code, _ = family.immich("GET", "/users/me", timeout=5)
-            except OSError:
-                code = None
-            out["photos"] = "ok" if code == 200 else "refused" if code in (401, 403) else "down"
     return out
 
 
-def immich_summary():
-    if not env("IMMICH_API_KEY"):
-        return {"enabled": True, "key": "missing"}
-    out = {"enabled": True, "key": "ok"}
-    code, ver = family.immich("GET", "/server/version", timeout=5)
-    if code == 200 and isinstance(ver, dict):
-        out["version"] = f"v{ver.get('major')}.{ver.get('minor')}.{ver.get('patch')}"
-    album = env("IMMICH_ALBUM_ID")
-    if album:
-        code, buckets = family.immich("GET", f"/timeline/buckets?albumId={album}", timeout=5)
-        if code == 200 and isinstance(buckets, list):
-            out["album_photos"] = sum(b.get("count", 0) for b in buckets if isinstance(b, dict))
-        elif code in (401, 403):
-            out["key"] = "refused"
-    return out
+def photos_summary():
+    """The Status page's line about photos: how many, and the newest."""
+    if env("ENABLE_PHOTOS") != "1":
+        return {"enabled": False}
+    items = photos.listing()
+    return {"enabled": True, "count": len(items), "latest": items[0].get("at") if items else None}
 
 
 def api_family():
     with ha.Ws(env("HA_TOKEN")) as ws:
         people, loose, _ = family.people(ws)
-    out = {"people": people, "loose_phones": loose, "photos": {"enabled": env("ENABLE_PHOTOS") == "1"}}
-    if family.photos_on():
-        im = family.immich_family()
-        out["photos"] = {"enabled": True, "reachable": im is not None, **({k: im[k] for k in ("album", "album_ok", "users")} if im else {})}
-        for p in people:  # their photo account (shown in their card, offered when removing them
-            match = family.immich_match(im, p["id"], p["name"])  # or resetting a password)
-            p["immich"] = {"id": match["id"], "email": match["email"], "in_album": match["in_album"]} if match else None
-    return out
+    return {"people": people, "loose_phones": loose, "photos": {"enabled": env("ENABLE_PHOTOS") == "1"}}
+
+
+def send_url():
+    """Where the family sends photos, or "" when photos are off."""
+    hub = env("HUB_URL").rstrip("/")
+    return hub + "/send/" if hub and env("ENABLE_PHOTOS") == "1" else ""
 
 
 def start_link():
@@ -272,6 +251,19 @@ def api_tablet():
     return out
 
 
+def api_photos():
+    """Every photo the family sent (newest first), what they take, and the link to send more."""
+    items = photos.listing()
+    try:
+        free = photos.shutil.disk_usage(photos.PHOTOS_DIR).free
+    except OSError:
+        free = None
+    return {"photos": [{"id": p["id"], "name": p.get("name", ""), "at": p.get("at", 0), "bytes": p.get("bytes", 0)}
+                       for p in items],
+            "bytes": sum(p.get("bytes", 0) for p in items), "free": free, "max": photos.MAX_PHOTOS,
+            "send_url": send_url()}
+
+
 def api_save_settings(body):
     values, errors = settings.validate(body)
     if errors:
@@ -295,31 +287,21 @@ def api_note(body):
 
 
 def api_remove(pid, body):
-    """Remove a family member (HA user, person, phones) and, if asked, their Immich account."""
-    im_user = im_down = None
+    """Remove a family member (HA user, person, phones). The photos they sent stay on the tablet."""
     end_family_sessions(pid)
-    if body.get("immich") and family.photos_on():
-        with ha.Ws(env("HA_TOKEN")) as ws:
-            person, _ = family._person_and_user(ws, pid)
-        im = family.immich_family()
-        im_down = im is None
-        im_user = family.immich_match(im, pid, person.get("name") or "")
     try:
         phones = family.remove_person(pid)
     except PermissionError:
         return 403, {"error": "remove_admin"}
-    # immich: True deleted, False asked but not done (the page says to do it in Immich), None not asked
-    out = {"phones": phones, "immich": False if im_down else None}
-    if im_user:
-        out["immich"] = family.remove_immich_user(im_user["id"])
+    out = {"phones": phones}
     log("family member removed")
     S.contacts_cache = (0.0, None)
     return 200, out
 
 
 def api_password(pid, body):
-    end_family_sessions(pid)
-    """New password for a family member, in Home Assistant and in their Immich account."""
+    """New password for a family member (Home Assistant: also the "Send a photo" page, whose
+    sessions on their phones end)."""
     password = str(body.get("password", "")) or family.readable_password()
     if len(password) < 8 or " " in password:
         return 422, {"error": "password_invalid"}
@@ -327,49 +309,23 @@ def api_password(pid, body):
         name, username = family.reset_ha_password(pid, password)
     except PermissionError:
         return 403, {"error": "password_admin"}
+    end_family_sessions(pid)
     out = {"name": name, "username": username, "password": password, "care": env("CARE_URL"),
-           "senior": settings.senior()}
-    if family.photos_on():
-        im = family.immich_family()
-        match = family.immich_match(im, pid, name or "")
-        if match:
-            out.update(email=match["email"], photos=env("PHOTOS_URL"), album=im["album"],
-                       immich=family.set_immich_password(match["id"], password))
+           "senior": settings.senior(), "send": send_url()}
     log("family member password reset")
     return 200, out
 
 
 def api_rename(pid, body):
-    """New name for a person in Home Assistant (person and user) and in their Immich account."""
+    """New name for a person in Home Assistant (person and user)."""
     name = " ".join(str(body.get("name", "")).split())
     if not family.is_name(name):
         return 422, {"error": "name_invalid"}
-    match = None
-    if family.photos_on():  # found before renaming, while the names still match
-        with ha.Ws(env("HA_TOKEN")) as ws:
-            person, _ = family._person_and_user(ws, pid)
-        match = family.immich_match(family.immich_family(), pid, person.get("name") or "")
     family.rename_person(pid, name)
-    # immich: True renamed, False failed (the page says to do it in Immich), None no account
-    out = {"name": name, "immich": family.set_immich_name(match["id"], name) if match else None}
+    out = {"name": name}
     log("family member renamed")
     S.contacts_cache = (0.0, None)
     return 200, out
-
-
-def api_link(pid, body):
-    """Link a person to an Immich account (one renamed in Immich or Home Assistant, say)."""
-    immich_id = str(body.get("immich_id", ""))
-    im = family.immich_family()
-    if im is None:
-        return 503, {"error": "photos_down"}
-    if immich_id not in {u["id"] for u in im["users"]}:
-        return 404, {"error": "not found"}
-    with ha.Ws(env("HA_TOKEN")) as ws:
-        family._person_and_user(ws, pid)  # LookupError: no such person
-    family.link_immich(pid, immich_id)
-    log("photo account linked")
-    return 200, {"ok": True}
 
 
 def api_check(body):
@@ -382,20 +338,13 @@ def api_check(body):
         with ha.Ws(env("HA_TOKEN")) as ws:
             _, _, usernames = family.people(ws)
         return {"state": "bad", "code": "username_taken"} if value in usernames else {"state": "ok"}
-    if field == "email":
-        value = value.strip().lower()
-        if not family.EMAIL_RE.match(value):
-            return {"state": "bad", "code": "email_invalid"}
-        im = family.immich_family() if family.photos_on() else None
-        return {"state": "bad", "code": "email_taken"} if im and value in im["emails"] else {"state": "ok"}
     return {"state": "ok"}
 
 
 def api_add(body):
-    """Add a family member: HA user + person; Immich user with the tablet album."""
+    """Add a family member: HA user + person (the same account sends photos from /send/)."""
     name = str(body.get("name", "")).strip()
     username = str(body.get("username", "")).strip().casefold() or family.slug(name)
-    email = str(body.get("email", "")).strip().lower()
     password = str(body.get("password", "")) or family.readable_password()
     errors = {}
     if not family.is_name(name):
@@ -404,17 +353,6 @@ def api_add(body):
         errors["username"] = "username_invalid"
     if len(password) < 8 or " " in password:
         errors["password"] = "password_invalid"
-    photos = family.photos_on()
-    im = None
-    if photos:
-        if not family.EMAIL_RE.match(email):
-            errors["email"] = "email_invalid"
-        else:
-            im = family.immich_family()
-            if im is None:
-                errors[""] = "photos_down"
-            elif email in im["emails"]:
-                errors["email"] = "email_taken"
     if errors:
         return 422, {"errors": errors}
     with ha.Ws(env("HA_TOKEN")) as ws:
@@ -425,22 +363,10 @@ def api_add(body):
         except ha.HaError as e:
             return 422, {"errors": {"": "ha_failed"}, "detail": str(e)[:200]}
     result = {"name": name, "username": username, "password": password, "person": person_ok,
-              "care": env("CARE_URL"), "senior": settings.senior()}
-    if photos:
-        ok, detail = family.add_immich_user(name, email, password)
-        result.update(email=email, photos=env("PHOTOS_URL"), album=im["album"], immich=ok,
-                      immich_detail=detail if not ok else "")
+              "care": env("CARE_URL"), "senior": settings.senior(), "send": send_url()}
     log("family member added")
     S.contacts_cache = (0.0, None)
     return 200, result
-
-
-def api_share_all():
-    im = family.immich_family()
-    if im is None:
-        return 503, {"error": "photos_down"}
-    missing = [u["id"] for u in im["users"] if not u["in_album"]]
-    return (200, {"shared": len(missing)}) if family.share_album(missing) else (502, {"error": "share_failed"})
 
 
 def tablet_contacts():
@@ -719,9 +645,6 @@ class Handler(BaseHTTPRequestHandler):
             body = self.json_body()
             return self.send(200, {"username": family.slug(str(body.get("name", ""))),
                                    "password": family.readable_password()})
-        if rest == "family/share-album" and method == "POST":
-            code, res = api_share_all()
-            return self.send(code, res)
         if rest == "family/order" and method == "POST":
             order = self.json_body().get("order")
             if not isinstance(order, list) or not all(isinstance(x, str) and ID_RE.fullmatch(x) for x in order):
@@ -737,6 +660,19 @@ class Handler(BaseHTTPRequestHandler):
             ok = family.test_phone(entity, str(body.get("lang", "")), settings.senior())
             log("test alert sent" if ok else "test alert failed")
             return self.send(200 if ok else 422, {"ok": True} if ok else {"error": "phone_unknown"})
+        if rest == "photos" and method == "GET":
+            return self.send(200, api_photos())
+        m = re.fullmatch(r"photos/([0-9a-f-]{24})/(thumb|delete)", rest)
+        if m and m.group(2) == "thumb" and method == "GET":
+            data = photos.file(m.group(1), thumb=True)
+            if not data:
+                return self.send(404, {"error": "not found"})
+            return self.send(200, data, "image/jpeg", {"Cache-Control": "private, max-age=86400"})
+        if m and m.group(2) == "delete" and method == "POST":
+            if not photos.remove(m.group(1)):
+                return self.send(404, {"error": "not found"})
+            log("photo removed from the dashboard")
+            return self.send(200, {"ok": True})
         if rest == "tablet" and method == "GET":
             return self.send(200, api_tablet())
         if rest == "settings" and method == "GET":
@@ -758,7 +694,7 @@ class Handler(BaseHTTPRequestHandler):
             family.ring(on)
             log("tablet ringing from the dashboard" if on else "tablet ringing stopped from the dashboard")
             return self.send(200, {"ringing": "on" if on else "off"})
-        parts = rest.split("/")  # family / <person id> / photo|tablet|remove|password|rename|immich
+        parts = rest.split("/")  # family / <person id> / photo|tablet|remove|password|rename
         if len(parts) == 3 and parts[0] == "family" and ID_RE.fullmatch(parts[1]):
             pid, what = parts[1], parts[2]
             if what == "photo" and method == "GET":
@@ -781,9 +717,8 @@ class Handler(BaseHTTPRequestHandler):
                 family.set_hidden(pid, not bool(self.json_body().get("show")))
                 S.contacts_cache = (0.0, None)
                 return self.send(200, {"ok": True})
-            if what in ("remove", "password", "rename", "immich") and method == "POST":
-                handler = {"remove": api_remove, "password": api_password, "rename": api_rename,
-                           "immich": api_link}[what]
+            if what in ("remove", "password", "rename") and method == "POST":
+                handler = {"remove": api_remove, "password": api_password, "rename": api_rename}[what]
                 try:
                     code, res = handler(pid, self.json_body())
                 except LookupError:

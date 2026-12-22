@@ -2,14 +2,14 @@
 
 *[English version](../en/03-caregiver-guide.md)*
 
-Au quotidien, la famille passe par deux applis gratuites :
+Au quotidien, la famille passe par une appli gratuite et une page web :
 - **Home Assistant** (lien « Famille / aidants ») : écrire les messages, recevoir les alertes.
-- **Immich** (lien « Photos de famille ») : envoyer des photos à la tablette.
+- **Envoyer une photo** (`<lien de la tablette>/send/`, lien « Photos de famille ») : envoyer des photos à la tablette, depuis le navigateur du téléphone.
 
 Les appels vidéo se font simplement avec un lien dans le navigateur (ou l'appli Jitsi Meet).
 
 ## Vos comptes
-L'administrateur ajoute chaque membre de la famille avec `./INSTALL.sh step family` (à refaire quand on veut pour ajouter quelqu'un). Cela crée votre compte Home Assistant et votre compte Immich avec le même mot de passe initial, vous donne accès à l'album de la tablette, et affiche un court message à vous envoyer : les deux liens, votre nom d'utilisateur, votre e-mail et votre mot de passe. Vous pouvez changer votre mot de passe dans chaque appli (votre profil).
+L'administrateur ajoute chaque membre de la famille avec `./INSTALL.sh step family` (à refaire quand on veut pour ajouter quelqu'un). Cela crée votre compte Home Assistant et affiche un court message à vous envoyer : les liens, votre nom d'utilisateur et votre mot de passe. Les mêmes identifiants servent sur la page des photos. Vous pouvez changer votre mot de passe dans l'appli Home Assistant (votre profil).
 
 Home Assistant s'ouvre sur le tableau de bord **NonnaHub** (aussi dans son menu latéral), pour tous les comptes. Tout y est : faire sonner la tablette, le lien de la salle vidéo, le message affiché sur la tablette et l'activité récente (urgences, appels, sonneries).
 
@@ -32,12 +32,11 @@ Les alertes apparaissent aussi dans le panneau **Notifications** de Home Assista
 Sur le tableau de bord **NonnaHub**, tapez le texte dans **Message affiché sur la tablette** (255 caractères max) puis appuyez sur Entrée. La tablette l'affiche en moins d'une minute.
 
 ## Envoyer des photos
-1. Installez l'appli **Immich** et connectez-vous avec le lien photos, l'e-mail et le mot de passe du message de l'administrateur. Si vous changez de mot de passe, Immich demande **au moins 8 caractères** (sinon il affiche seulement une erreur).
-2. L'album de la tablette (ex. **Photos pour Nonna**) est déjà partagé avec vous : ajoutez-y des photos depuis votre téléphone.
+1. Ouvrez sur votre téléphone le lien photos du message de l'administrateur (`<lien de la tablette>/send/`) et connectez-vous avec votre nom d'utilisateur et votre mot de passe Home Assistant. Le téléphone reste connecté 90 jours après votre dernière visite ; un nouveau mot de passe le déconnecte.
+2. Appuyez sur **Choisir des photos** et choisissez-en une ou plusieurs. Chaque photo est réduite sur votre téléphone avant l'envoi (rapide même en 4G) et sa position est retirée. La tablette l'affiche d'ici quelques minutes, des plus récentes aux plus anciennes, avec « De » et votre nom.
+3. La page liste les dernières photos ; les vôtres ont un bouton **Supprimer**. L'administrateur peut supprimer n'importe quelle photo depuis le tableau de bord d'administration (**Photos**).
 
-Un compte créé à la main dans Immich (**Administration > Utilisateurs**) reçoit l'accès à l'album la prochaine fois que l'administrateur lance `./INSTALL.sh step family`.
-
-La tablette n'affiche que les photos de cet album. Vous pouvez renommer l'album, le diaporama le suit. S'il est supprimé, `./INSTALL.sh update` en crée un nouveau.
+Astuce : ajoutez la page à l'écran d'accueil du téléphone (menu du navigateur, **Ajouter à l'écran d'accueil**) pour la retrouver d'un geste.
 
 ## Appels vidéo
 - **Quand la tablette vous appelle :** vous recevez la notification 📞 : touchez-la (ou ouvrez le lien) pour rejoindre l'appel. Quand votre proche appuie sur **Appel vidéo**, la tablette affiche les membres de la famille avec leur photo, et **Toute la famille**. Si elle vous choisit, seuls vos téléphones sont prévenus ; **Toute la famille** prévient tout le monde. Une personne dont le téléphone n'est pas encore configuré ne peut pas être appelée seule : un appel vers elle prévient tout le monde.

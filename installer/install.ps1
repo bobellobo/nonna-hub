@@ -3,8 +3,8 @@
 #
 #   INSTALL.bat             first install, or re-configure + restart
 #   INSTALL.bat step NAME   do or redo one setup step (basics, access, features, services, proxy,
-#                           homeassistant, photos, family)
-#   INSTALL.bat status | update | links | logs [svc] | stop | ha-token | immich-key
+#                           homeassistant, family)
+#   INSTALL.bat status | update | links | logs [svc] | stop | ha-token
 #
 # The setup itself is Python (installer\wizard.py and steps.py, as on Linux). On first use this
 # script downloads python.org's official "embeddable" Python into installer\.python (about
@@ -155,7 +155,6 @@ function Test-Health {
     $profiles = ",$(Get-EnvValue 'COMPOSE_PROFILES'),"
     Test-Url "Tablet hub" "http://127.0.0.1:$(Get-EnvValue 'HUB_PORT')/config.json" 60
     Test-Url "Home Assistant" "http://127.0.0.1:$(Get-EnvValue 'HA_PORT')/" 180
-    if ($profiles -like "*,photos,*") { Test-Url "Immich (photos)" "http://127.0.0.1:$(Get-EnvValue 'PHOTOS_PORT')/api/server/ping" 240 }
     if ($profiles -like "*,meet,*") { Test-Url "Jitsi (video)" "http://127.0.0.1:$(Get-EnvValue 'MEET_PORT')/" 120 }
 }
 
@@ -170,11 +169,6 @@ function Start-Stack {
             Stop-WithError "A port is already used by another program. Edit the *_PORT values in docker\.env (or stop that program), then run INSTALL.bat again."
         }
         Stop-WithError "Docker could not start the stack (see above)."
-    }
-    # Immich machine learning is opt-in (ENABLE_PHOTOS_ML=1); "up --remove-orphans" keeps a container
-    # whose profile was turned off, so remove it.
-    if (",$(Get-EnvValue 'COMPOSE_PROFILES')," -notlike "*,photos-ml,*") {
-        Invoke-Compose rm -sf immich-machine-learning 2>&1 | Out-Null
     }
 }
 
@@ -228,26 +222,6 @@ function Read-HaToken {
     }
 }
 
-function Read-ImmichKey {
-    Write-Bold "`nImmich API key (tablet slideshow)"
-    $photosUrl = (Invoke-Wizard url photos | Out-String).Trim()
-    Write-Host "  1. Open $photosUrl and create the Immich admin account."
-    Write-Host "  2. Account settings > API Keys > New API Key (keep all permissions selected)."
-    Write-Host "  3. Paste it here (or press Enter to do it later with: INSTALL.bat immich-key)."
-    $key = Read-Host "  API key"
-    if ($key) {
-        Invoke-Wizard set IMMICH_API_KEY $key
-        Write-Ok "Key saved."
-        Set-TabletAlbum
-    }
-}
-
-# Create (or find) the "Tablet" album and point the slideshow at it. Safe to re-run.
-function Set-TabletAlbum {
-    Invoke-Wizard immich-album
-    Invoke-Compose up -d slideshow hub admin | Out-Null
-}
-
 function Install-NonnaHub {
     Test-Prereqs
     Write-Host ""
@@ -266,7 +240,6 @@ function Install-NonnaHub {
         Read-Host "  Press Enter once Caddy is reloaded / Appuyez sur Entree une fois Caddy recharge" | Out-Null
     }
     if (-not (Get-EnvValue "HA_TOKEN")) { Read-HaToken }
-    if ((",$(Get-EnvValue 'COMPOSE_PROFILES')," -like "*,photos,*") -and -not (Get-EnvValue "IMMICH_API_KEY")) { Read-ImmichKey }
     Write-Bold "`nDone. Next: set up the tablet (docs\*\02-*) and the family (docs\*\03-*)."
 }
 
@@ -279,7 +252,6 @@ switch ($Command) {
         Invoke-Step step @Rest
     }
     "ha-token"   { if (Get-Python) { Invoke-Step step homeassistant } else { Read-HaToken } }
-    "immich-key" { if (Get-Python) { Invoke-Step step photos } else { Read-ImmichKey } }
     "caddy"      { if (Get-Python) { Invoke-Step step proxy } else { Write-Warn "Copy docker\caddy\generated\edge.Caddyfile to your proxy and reload it." } }
     "status"     { Invoke-Compose ps; if (Get-Python) { Invoke-Step status } else { Test-Health } }
     "update"     {
@@ -288,13 +260,11 @@ switch ($Command) {
             Invoke-Step step services
             Update-RepoChanges
             Invoke-Step step homeassistant
-            Invoke-Step step photos
         } else {
             Start-Stack; Update-RepoChanges; Test-Health
             Set-HaProxy
             Invoke-HaApi default-dashboard
             Invoke-HaApi entity-names (Get-EnvValue 'NONNA_LANG')
-            if (",$(Get-EnvValue 'COMPOSE_PROFILES')," -like "*,photos,*") { Set-TabletAlbum }
         }
     }
     "links"      { Invoke-Wizard summary }

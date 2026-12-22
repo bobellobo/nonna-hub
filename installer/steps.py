@@ -63,53 +63,21 @@ TEXTS = {
         "ha_token_ok": "Token saved: the tablet can now show the family note.",
         "ha_gave_up": "Home Assistant step not finished. Redo it with: ./INSTALL.sh step homeassistant",
         "ha_failed": "Home Assistant refused",
-        "ph_title": "Photos (Immich admin account, API key, tablet album)",
-        "ph_down": "Immich (photos) is not answering (./INSTALL.sh status)",
-        "ph_no_admin": "no Immich admin account yet",
-        "ph_key_missing": "the installer has no Immich API key",
-        "ph_key_refused": "the Immich API key was refused",
-        "ph_not_admin": "the key's account is not the Immich administrator",
-        "ph_album": "the tablet album is not set up yet",
-        "ph_ml": "Immich's machine learning setting does not match ENABLE_PHOTOS_ML in docker/.env",
-        "ph_ml_off": "Immich machine learning turned off (not used by the tablet; ENABLE_PHOTOS_ML=1 turns it on)",
-        "ph_ml_on": "Immich machine learning turned on",
-        "ph_admin_stale": "the admin dashboard is not using the current Immich key or album: redo this step (./INSTALL.sh step photos)",
-        "ph_waiting": "Waiting for Immich",
-        "ph_admin_intro": "Create the Immich administrator account (you). It also manages the photos of\n"
-                          "  family members, who get their own accounts later.",
-        "ph_email": "Email (used to log in to Immich; no email is sent)",
-        "ph_email_login": "Immich administrator email",
-        "ph_login_intro": "Immich already has an administrator. Log in with it (the installer then creates its own\n"
-                          "  API key), or paste an API key.",
-        "ph_login_bad": "Wrong email or password.",
-        "ph_paste_intro": "In Immich: Account settings > API Keys > New API Key (all permissions). Paste it\n"
-                          "  here (Enter to skip).",
-        "ph_key": "API key",
-        "ph_admin_ok": "Immich administrator created; its welcome screens are done.",
-        "ph_key_ok": "Immich API key saved.",
-        "ph_gave_up": "Photos step not finished. Redo it with: ./INSTALL.sh step photos",
-        "ph_failed": "Immich refused",
         "not_used": "not used (photos are turned off)",
-        "fa_title": "Family (Home Assistant and Immich accounts, tablet album)",
+        "fa_title": "Family (a Home Assistant account for each person)",
         "fa_none": "no family member yet",
-        "fa_not_in_album": "no access to the tablet album yet: {}",
         "fa_needs": "do these steps first: {}",
         "fa_current": "Family now:",
         "fa_nobody": "  (nobody yet)",
-        "fa_shared": "Tablet album shared with {}.",
         "fa_add": "Add a family member?",
         "fa_add_more": "Add another family member?",
-        "fa_intro": "Each person gets a Home Assistant account (alerts, the note, ringing the tablet)\n"
-                    "  and an Immich account (photos for the tablet), with the same initial password.",
-        "fa_intro_ha": "Each person gets a Home Assistant account (alerts, the note, ringing the tablet).",
+        "fa_intro_ha": "Each person gets a Home Assistant account (alerts, the note, ringing the tablet,\n"
+                       "  sending photos to the tablet).",
         "fa_name": "Their name, as the family calls them (e.g. Julie)",
         "fa_username": "Home Assistant username (lowercase, no spaces)",
         "fa_username_taken": "That username is already used.",
-        "fa_email": "Email for Immich (only to log in; no email is sent)",
-        "fa_email_taken": "That email already has an Immich account.",
         "fa_password": "Initial password (at least 8 characters; Enter keeps the one shown)",
         "fa_ha_ok": "Home Assistant account created for {}.",
-        "fa_im_ok": "Immich account created for {}, with access to the tablet album.",
         "fa_failed": "Not created",
         "fa_send": "Send this to {} (by message, or read it to them):",
         "fa_message": (
@@ -119,11 +87,10 @@ TEXTS = {
             "   Username: {username}   Password: {password}\n"
             "   Allow notifications: that is how you get {senior}'s alerts and calls.\n"
             "{photos}"
-            "You can change your password in each app (your profile)."),
+            "You can change your password in the Home Assistant app (your profile)."),
         "fa_message_photos": (
-            "2. Install the \"Immich\" app. Server: {photos}\n"
-            "   Email: {email}   Password: {password}\n"
-            "   Add photos to the album \"{album}\": they appear on {senior}'s tablet.\n"),
+            "2. Photos for {senior}'s tablet: open {send} on your phone and log in with the same\n"
+            "   username and password. Keep the page (add it to your home screen) to send more.\n"),
         "ba_title": "Basics (language, name shown on the tablet, time zone)",
         "ac_title": "Access (how the family reaches NonnaHub, domain and DNS)",
         "fe_title": "Features (photos, video calls, data folder)",
@@ -135,7 +102,10 @@ TEXTS = {
         "sv_up": "Starting NonnaHub",
         "sv_port": "A port is already used by another program. Change the matching *_PORT in docker/.env, or stop the other program, then retry.",
         "sv_up_failed": "Docker could not start the stack (see above).",
-        "sv_ml_removed": "Removed Immich machine learning (container, image, model cache): not used by the tablet",
+        "sv_old_immich": "The old photo service (Immich) left its database and files behind ({size}). NonnaHub keeps\n"
+                         "  the family's photos itself now and doesn't use them. Delete them?",
+        "sv_old_immich_done": "Old Immich data deleted.",
+        "sv_old_immich_kept": "Kept. Delete it later by running ./INSTALL.sh update again.",
         "sv_removed": "Removed the containers of features that are off: {what}",
         "sv_old_images": "Removed {n} previous NonnaHub image(s): {size} freed",
         "sv_disk_low": "Only {free} free for Docker: downloading new images may fail (Home Assistant alone is about 3.5 GB). NonnaHub's previous images are removed after the update.",
@@ -172,7 +142,7 @@ TEXTS = {
         "ba_intro": "The tablet's language, the name it greets, and the time zone used for the clock and alerts.",
         "ba_name_help": "Shown on the tablet's home screen. Leave empty for no name.",
         "ac_intro": "How the family's phones and the tablet reach this server.",
-        "ac_domain_help": "Create DNS records for it and for its care., photos., slideshow. and meet. sub-domains (or one wildcard), pointing to this server.",
+        "ac_domain_help": "Create DNS records for it and for its care. and meet. sub-domains (or one wildcard), pointing to this server.",
         "ac_proxy_help": "Yes if this server already runs Caddy for other websites: NonnaHub then adds its sites to it.",
         "ts_ready": "Tailscale is ready on this server: {host} ({ip}).",
         "ts_missing": "Tailscale is not installed on this server (see https://tailscale.com/download/linux, then: sudo tailscale up).",
@@ -190,7 +160,7 @@ TEXTS = {
         "fa_invite": "Tailscale invitation link for them (Enter to skip; Tailscale admin console > Machines > ... of this server > Share...)",
         "fa_invite_help": "NonnaHub is only reachable through Tailscale: the link goes into the message to send them.",
         "fe_intro": "What the tablet offers, and where NonnaHub keeps its data.",
-        "fe_photos_help": "The family adds photos with the Immich app; the tablet shows them as a slideshow.",
+        "fe_photos_help": "The family sends photos from their phones (a web page, no app); the tablet shows them as a slideshow.",
         "fe_meet_help": "Jitsi video calls between the family and the tablet.",
         "fe_data_help": "Photos, Home Assistant settings and history. Back this folder up.",
         "sv_intro": "Downloads NonnaHub's programs (a few minutes the first time), starts them, and checks that each one answers.",
@@ -210,14 +180,6 @@ TEXTS = {
         "ha_paste_help": "In Home Assistant: your name (bottom-left) > Security > Long-lived access tokens > Create token.",
         "ha_login_submit": "Connect",
         "ha_all_set": "The owner account and the installer's token are in place. Run again to re-apply the proxy setting and the NonnaHub dashboard.",
-        "ph_down_form": "Immich is not answering yet (it can take a few minutes after the Services step). The button below waits up to 4 minutes for it.",
-        "ph_create": "Create the administrator",
-        "ph_method": "How to connect the installer to Immich",
-        "ph_method_login": "Log in with the administrator account",
-        "ph_method_key": "Paste an API key",
-        "ph_paste_help": "In Immich: Account settings > API Keys > New API Key (all permissions).",
-        "ph_login_submit": "Connect",
-        "ph_all_set": "The administrator and the installer's API key are in place. Run again to check the tablet album.",
         "fa_password_help": "Easy to read aloud. They can change it in each app.",
         "fa_add_submit": "Add this person",
         "done": "done",
@@ -258,53 +220,21 @@ TEXTS = {
         "ha_token_ok": "Jeton enregistré : la tablette peut afficher le mot de la famille.",
         "ha_gave_up": "Étape Home Assistant non terminée. Refaites-la avec : ./INSTALL.sh step homeassistant",
         "ha_failed": "Home Assistant a refusé",
-        "ph_title": "Photos (compte administrateur Immich, clé API, album de la tablette)",
-        "ph_down": "Immich (photos) ne répond pas (./INSTALL.sh status)",
-        "ph_no_admin": "pas encore de compte administrateur Immich",
-        "ph_key_missing": "l'installateur n'a pas de clé API Immich",
-        "ph_key_refused": "la clé API Immich est refusée",
-        "ph_not_admin": "le compte de la clé n'est pas l'administrateur Immich",
-        "ph_album": "l'album de la tablette n'est pas encore prêt",
-        "ph_ml": "le réglage d'apprentissage automatique d'Immich ne correspond pas à ENABLE_PHOTOS_ML dans docker/.env",
-        "ph_ml_off": "Apprentissage automatique d'Immich désactivé (inutile pour la tablette ; ENABLE_PHOTOS_ML=1 le réactive)",
-        "ph_ml_on": "Apprentissage automatique d'Immich activé",
-        "ph_admin_stale": "le tableau de bord d'administration n'utilise pas la clé ou l'album Immich actuels : refaites cette étape (./INSTALL.sh step photos)",
-        "ph_waiting": "Attente d'Immich",
-        "ph_admin_intro": "Créez le compte administrateur Immich (vous). Il gère aussi les photos de la\n"
-                          "  famille, dont chaque membre aura son propre compte ensuite.",
-        "ph_email": "E-mail (pour se connecter à Immich ; aucun e-mail n'est envoyé)",
-        "ph_email_login": "E-mail de l'administrateur Immich",
-        "ph_login_intro": "Immich a déjà un administrateur. Connectez-vous avec lui (l'installateur crée alors sa\n"
-                          "  propre clé API), ou collez une clé API.",
-        "ph_login_bad": "E-mail ou mot de passe incorrect.",
-        "ph_paste_intro": "Dans Immich : Paramètres du compte > Clés API > Nouvelle clé API (toutes les\n"
-                          "  permissions). Collez-la ici (Entrée pour passer).",
-        "ph_key": "Clé API",
-        "ph_admin_ok": "Administrateur Immich créé ; ses écrans d'accueil sont faits.",
-        "ph_key_ok": "Clé API Immich enregistrée.",
-        "ph_gave_up": "Étape Photos non terminée. Refaites-la avec : ./INSTALL.sh step photos",
-        "ph_failed": "Immich a refusé",
         "not_used": "non utilisée (photos désactivées)",
-        "fa_title": "Famille (comptes Home Assistant et Immich, album de la tablette)",
+        "fa_title": "Famille (un compte Home Assistant par personne)",
         "fa_none": "pas encore de membre de la famille",
-        "fa_not_in_album": "pas encore accès à l'album de la tablette : {}",
         "fa_needs": "faites d'abord ces étapes : {}",
         "fa_current": "La famille aujourd'hui :",
         "fa_nobody": "  (personne pour l'instant)",
-        "fa_shared": "Album de la tablette partagé avec {}.",
         "fa_add": "Ajouter un membre de la famille ?",
         "fa_add_more": "Ajouter un autre membre de la famille ?",
-        "fa_intro": "Chaque personne reçoit un compte Home Assistant (alertes, mot du jour, faire sonner la\n"
-                    "  tablette) et un compte Immich (photos de la tablette), avec le même mot de passe initial.",
-        "fa_intro_ha": "Chaque personne reçoit un compte Home Assistant (alertes, mot du jour, faire sonner la tablette).",
+        "fa_intro_ha": "Chaque personne reçoit un compte Home Assistant (alertes, mot du jour, faire sonner la\n"
+                       "  tablette, envoyer des photos à la tablette).",
         "fa_name": "Son prénom, comme la famille l'appelle (ex. Julie)",
         "fa_username": "Nom d'utilisateur Home Assistant (minuscules, sans espaces)",
         "fa_username_taken": "Ce nom d'utilisateur est déjà pris.",
-        "fa_email": "E-mail pour Immich (seulement pour se connecter ; aucun e-mail n'est envoyé)",
-        "fa_email_taken": "Cet e-mail a déjà un compte Immich.",
         "fa_password": "Mot de passe initial (8 caractères minimum ; Entrée garde celui affiché)",
         "fa_ha_ok": "Compte Home Assistant créé pour {}.",
-        "fa_im_ok": "Compte Immich créé pour {}, avec accès à l'album de la tablette.",
         "fa_failed": "Non créé",
         "fa_send": "Envoyez ceci à {} (par message, ou lisez-le-lui) :",
         "fa_message": (
@@ -314,11 +244,10 @@ TEXTS = {
             "   Nom d'utilisateur : {username}   Mot de passe : {password}\n"
             "   Autorisez les notifications : c'est ainsi que vous recevez les alertes et appels de {senior}.\n"
             "{photos}"
-            "Vous pouvez changer votre mot de passe dans chaque application (votre profil)."),
+            "Vous pouvez changer votre mot de passe dans l'application Home Assistant (votre profil)."),
         "fa_message_photos": (
-            "2. Installez l'application « Immich ». Serveur : {photos}\n"
-            "   E-mail : {email}   Mot de passe : {password}\n"
-            "   Ajoutez des photos à l'album « {album} » : elles s'affichent sur la tablette de {senior}.\n"),
+            "2. Des photos pour la tablette de {senior} : ouvrez {send} sur votre téléphone et connectez-vous\n"
+            "   avec le même nom d'utilisateur et mot de passe. Gardez la page (sur l'écran d'accueil) pour en envoyer d'autres.\n"),
         "ba_title": "Bases (langue, prénom affiché sur la tablette, fuseau horaire)",
         "ac_title": "Accès (comment la famille rejoint NonnaHub, domaine et DNS)",
         "fe_title": "Fonctions (photos, appels vidéo, dossier des données)",
@@ -330,7 +259,10 @@ TEXTS = {
         "sv_up": "Démarrage de NonnaHub",
         "sv_port": "Un port est déjà utilisé par un autre programme. Changez le *_PORT correspondant dans docker/.env, ou arrêtez l'autre programme, puis réessayez.",
         "sv_up_failed": "Docker n'a pas pu démarrer l'ensemble (voir ci-dessus).",
-        "sv_ml_removed": "Apprentissage automatique d'Immich supprimé (conteneur, image, modèles) : inutile pour la tablette",
+        "sv_old_immich": "L'ancien service de photos (Immich) a laissé sa base de données et ses fichiers ({size}).\n"
+                         "  NonnaHub garde maintenant lui-même les photos de la famille et ne s'en sert plus. Les supprimer ?",
+        "sv_old_immich_done": "Anciennes données d'Immich supprimées.",
+        "sv_old_immich_kept": "Gardées. Pour les supprimer plus tard, relancez ./INSTALL.sh update.",
         "sv_removed": "Conteneurs des fonctions désactivées supprimés : {what}",
         "sv_old_images": "{n} ancienne(s) image(s) de NonnaHub supprimée(s) : {size} libérés",
         "sv_disk_low": "Seulement {free} libres pour Docker : le téléchargement des nouvelles images peut échouer (Home Assistant seul fait environ 3,5 Go). Les anciennes images de NonnaHub sont supprimées après la mise à jour.",
@@ -366,7 +298,7 @@ TEXTS = {
         "ba_intro": "La langue de la tablette, le prénom qu'elle accueille, et le fuseau horaire de l'horloge et des alertes.",
         "ba_name_help": "Affiché sur l'écran d'accueil de la tablette. Laissez vide pour ne pas afficher de prénom.",
         "ac_intro": "Comment les téléphones de la famille et la tablette joignent ce serveur.",
-        "ac_domain_help": "Créez des enregistrements DNS pour ce domaine et ses sous-domaines care., photos., slideshow. et meet. (ou un joker), vers ce serveur.",
+        "ac_domain_help": "Créez des enregistrements DNS pour ce domaine et ses sous-domaines care. et meet. (ou un joker), vers ce serveur.",
         "ac_proxy_help": "Oui si ce serveur fait déjà tourner Caddy pour d'autres sites : NonnaHub y ajoute alors les siens.",
         "ts_ready": "Tailscale est prêt sur ce serveur : {host} ({ip}).",
         "ts_missing": "Tailscale n'est pas installé sur ce serveur (voir https://tailscale.com/download/linux, puis : sudo tailscale up).",
@@ -384,7 +316,7 @@ TEXTS = {
         "fa_invite": "Lien d'invitation Tailscale pour cette personne (Entrée pour passer ; console d'administration Tailscale > Machines > ... de ce serveur > Share...)",
         "fa_invite_help": "NonnaHub n'est joignable que par Tailscale : le lien est ajouté au message à lui envoyer.",
         "fe_intro": "Ce que propose la tablette, et où NonnaHub range ses données.",
-        "fe_photos_help": "La famille ajoute des photos avec l'appli Immich ; la tablette les montre en diaporama.",
+        "fe_photos_help": "La famille envoie des photos depuis son téléphone (une page web, sans appli) ; la tablette les montre en diaporama.",
         "fe_meet_help": "Appels vidéo Jitsi entre la famille et la tablette.",
         "fe_data_help": "Photos, réglages et historique de Home Assistant. Sauvegardez ce dossier.",
         "sv_intro": "Télécharge les programmes de NonnaHub (quelques minutes la première fois), les démarre, et vérifie que chacun répond.",
@@ -404,14 +336,6 @@ TEXTS = {
         "ha_paste_help": "Dans Home Assistant : votre nom (en bas à gauche) > Sécurité > Jetons d'accès longue durée > Créer un jeton.",
         "ha_login_submit": "Se connecter",
         "ha_all_set": "Le compte propriétaire et le jeton de l'installateur sont en place. Relancez pour réappliquer le réglage du proxy et le tableau de bord NonnaHub.",
-        "ph_down_form": "Immich ne répond pas encore (cela peut prendre quelques minutes après l'étape Services). Le bouton ci-dessous l'attend jusqu'à 4 minutes.",
-        "ph_create": "Créer l'administrateur",
-        "ph_method": "Comment relier l'installateur à Immich",
-        "ph_method_login": "Me connecter avec le compte administrateur",
-        "ph_method_key": "Coller une clé API",
-        "ph_paste_help": "Dans Immich : Paramètres du compte > Clés API > Nouvelle clé API (toutes les permissions).",
-        "ph_login_submit": "Se connecter",
-        "ph_all_set": "L'administrateur et la clé API de l'installateur sont en place. Relancez pour vérifier l'album de la tablette.",
         "fa_password_help": "Facile à lire à voix haute. Ils peuvent le changer dans chaque appli.",
         "fa_add_submit": "Ajouter cette personne",
         "done": "fait",
@@ -664,10 +588,6 @@ def is_name(x):
     return bool(x.strip()) and wizard.is_safe_text(x)
 
 
-def is_email(x):
-    return bool(EMAIL_RE.match(x.strip()))
-
-
 def lower(x):
     return x.strip().lower()
 
@@ -890,7 +810,7 @@ def fingerprint(secret):
 
 
 def admin_health(v, tries=5):
-    """What the admin dashboard (admin/server.py, `api/health`) sees of Home Assistant and Immich,
+    """What the admin dashboard (admin/server.py, `api/health`) sees of Home Assistant,
     asked through the hub's loopback port with the tablet key; None if it doesn't answer. Retried
     a few seconds: a step may have just recreated the container."""
     req = urllib.request.Request(f"http://127.0.0.1:{v.get('HUB_PORT') or 8100}/admin/api/health",
@@ -910,7 +830,7 @@ def admin_health(v, tries=5):
     return None
 
 
-def admin_problems(v, state_key, fp_key, secret, stale_text, album=None):
+def admin_problems(v, state_key, fp_key, secret, stale_text):
     """Reasons (texts) why the admin dashboard can't use the service with the current secrets.
     The `admin` container reads them at start-up only, so a stale one means it was not recreated
     after the secret changed (redoing the step does that)."""
@@ -919,8 +839,6 @@ def admin_problems(v, state_key, fp_key, secret, stale_text, album=None):
     if h is None:
         return [t["admin_down"]]
     stale = h.get(state_key) != "ok" or h.get(fp_key) != fingerprint(secret)
-    if album is not None and h.get("album") != fingerprint(album):
-        stale = True
     return [t[stale_text]] if stale else []
 
 
@@ -949,8 +867,6 @@ class ServicesStep(Step):
         out = [("Tablet hub", f"http://127.0.0.1:{v.get('HUB_PORT')}/config.json", 60),
                ("Admin dashboard", f"http://127.0.0.1:{v.get('HUB_PORT')}/admin/", 60),
                ("Home Assistant", f"http://127.0.0.1:{v.get('HA_PORT')}/", 180)]
-        if "photos" in profiles:
-            out.append(("Immich (photos)", f"http://127.0.0.1:{v.get('PHOTOS_PORT')}/api/server/ping", 240))
         if "meet" in profiles:
             out.append(("Jitsi (video)", f"http://127.0.0.1:{v.get('MEET_PORT')}/", 120))
         return out
@@ -989,8 +905,7 @@ class ServicesStep(Step):
             ui.warn(t["sv_port"] if busy else t["sv_up_failed"])
             return False
         ui.say("\n".join(p.stdout.strip().splitlines()[-5:]))
-        if "photos-ml" not in v.get("COMPOSE_PROFILES", "").split(",") and self.remove_ml():
-            ui.ok(t["sv_ml_removed"])
+        self.remove_old_immich(v, ui)
         if gone := self.remove_inactive():
             ui.ok(t["sv_removed"].format(what=", ".join(gone)))
         removed, freed = remove_unused_images(before)
@@ -1006,7 +921,7 @@ class ServicesStep(Step):
 
     @staticmethod
     def remove_inactive():
-        """Containers of services whose profile is off (photos, meet or edge turned off): `up
+        """Containers of services whose profile is off (meet or edge turned off): `up
         --remove-orphans` keeps them, and an old edge would keep ports 80/443. Volumes and data stay."""
         active = subprocess.run(["docker", "compose", "config", "--services"], cwd=wizard.DOCKER_DIR,
                                 capture_output=True, text=True)
@@ -1015,27 +930,43 @@ class ServicesStep(Step):
         running = subprocess.run(["docker", "ps", "-a", "--filter", f"label=com.docker.compose.project={PROJECT}",
                                   "--format", '{{.Label "com.docker.compose.service"}}'],
                                  capture_output=True, text=True)
-        gone = sorted(set(running.stdout.split()) - set(active.stdout.split()) - {"immich-machine-learning"})
+        gone = sorted(set(running.stdout.split()) - set(active.stdout.split()))
         if gone and running.returncode == 0:
             compose("rm", "-sf", *gone)
             return gone
         return []
 
     @staticmethod
-    def remove_ml():
-        """Machine learning is opt-in (profile photos-ml): `up --remove-orphans` keeps the container
-        of a profile that was turned off, so remove it here, with its image and model cache."""
-        p = subprocess.run(["docker", "inspect", "-f",
-                            '{{.Config.Image}}{{range .Mounts}}{{if eq .Type "volume"}} {{.Name}}{{end}}{{end}}',
-                            "nonna-immich-ml"], capture_output=True, text=True)
-        if p.returncode != 0:
-            return False
-        image, *volumes = p.stdout.split()
-        compose("rm", "-sf", "immich-machine-learning")
-        for what in (["image", "rm", image], ["volume", "rm", *volumes] if volumes else None):
-            if what:  # refused when something else still uses it: fine
-                subprocess.run(["docker", *what], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return True
+    def remove_old_immich(v, ui):
+        """Immich (the photos before 2026-12-22) is gone from docker-compose.yml, so `up
+        --remove-orphans` removed its containers and the images go with the old ones. Left: its
+        database volume, its model cache and DATA_DIR/immich. Asked once per update, never silent."""
+        p = subprocess.run(["docker", "volume", "ls", "-q", "--filter", f"name=^{PROJECT}_immich-"],
+                           capture_output=True, text=True)
+        volumes = p.stdout.split() if p.returncode == 0 else []
+        data = (wizard.DOCKER_DIR / (v.get("DATA_DIR") or "../data")).resolve()
+        folder = data / "immich"
+        if not volumes and not folder.exists():
+            return
+        df = subprocess.run(["docker", "system", "df", "-v", "--format", "{{json .Volumes}}"],
+                            capture_output=True, text=True)
+        try:
+            size = sum(docker_size(x.get("Size", "")) for x in json.loads(df.stdout or "[]") if x.get("Name") in volumes)
+        except (ValueError, TypeError, AttributeError):
+            size = 0
+        t = texts(v)
+        if not ui.ask_yes(t["sv_old_immich"].format(size=gigabytes(size) if size else "?"), True):
+            ui.say("  " + t["sv_old_immich_kept"])
+            return
+        if volumes:
+            subprocess.run(["docker", "volume", "rm", *volumes], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if folder.exists():  # Immich wrote it as root: delete it through Docker (no sudo)
+            image = subprocess.run(["docker", "inspect", "-f", "{{.Config.Image}}", "nonna-admin"],
+                                   capture_output=True, text=True).stdout.strip()
+            if image:
+                subprocess.run(["docker", "run", "--rm", "--user", "0:0", "-v", f"{data}:/d", "--entrypoint", "rm",
+                                image, "-rf", "/d/immich"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ui.ok(t["sv_old_immich_done"])
 
 
 # --------------------------------------------------------------------------- proxy (links)
@@ -1338,229 +1269,6 @@ class HomeAssistantStep(Step):
         return None
 
 
-# --------------------------------------------------------------------------- photos (Immich)
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-
-
-class PhotosStep(Step):
-    """Immich admin account and API key (no Immich UI needed), then the tablet album.
-
-    Immich's API, from its v3.4 source: `GET /api/server/config` says whether an admin exists
-    (`isInitialized`); `POST /api/auth/admin-sign-up` needs no login and works only until the
-    first admin exists; `POST /api/auth/login` gives a session token; `POST /api/api-keys` makes
-    the key. All plain HTTP, so this runs on the host against the published loopback port."""
-
-    name = "photos"
-
-    def used(self, v):
-        return "photos" in v.get("COMPOSE_PROFILES", "").split(",")
-
-    def title(self, v):
-        return texts(v)["ph_title"]
-
-    @staticmethod
-    def call(v, method, path, body=None, key=None, bearer=None):
-        """(HTTP status, JSON body or None); status None when Immich can't be reached."""
-        base = f"http://127.0.0.1:{v.get('PHOTOS_PORT') or 2283}/api"
-        headers = {"Accept": "application/json", "Content-Type": "application/json"}
-        if key:
-            headers["x-api-key"] = key
-        if bearer:
-            headers["Authorization"] = f"Bearer {bearer}"
-        data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(base + path, data=data, method=method, headers=headers)
-        try:
-            with urllib.request.urlopen(req, timeout=15) as r:
-                raw = r.read()
-                return r.status, (json.loads(raw) if raw else None)
-        except urllib.error.HTTPError as e:
-            try:
-                return e.code, json.loads(e.read() or b"null")
-            except ValueError:
-                return e.code, None
-        except (urllib.error.URLError, OSError, ValueError):
-            return None, None
-
-    def state(self, v, key=None):
-        key = v.get("IMMICH_API_KEY", "") if key is None else key
-        code, conf = self.call(v, "GET", "/server/config")
-        if code != 200:
-            return None
-        st = {"initialized": bool(conf.get("isInitialized")), "key": "missing", "admin": False, "album": False}
-        if key:
-            code, me = self.call(v, "GET", "/users/me", key=key)
-            st["key"] = "ok" if code == 200 else "refused"
-            st["admin"] = code == 200 and bool(me.get("isAdmin"))
-            album = v.get("IMMICH_ALBUM_ID")
-            if st["key"] == "ok" and album:
-                st["album"] = self.call(v, "GET", f"/albums/{album}?withoutAssets=true", key=key)[0] == 200
-            if st["admin"]:
-                st["ml"] = self.ml_enabled(v, key)
-        return st
-
-    @staticmethod
-    def ml_wanted(v):
-        return "photos-ml" in v.get("COMPOSE_PROFILES", "").split(",")
-
-    def ml_enabled(self, v, key):
-        """Immich's machine learning switch (system config), or None when it can't be read."""
-        code, conf = self.call(v, "GET", "/system-config", key=key)
-        ml = conf.get("machineLearning") if code == 200 and isinstance(conf, dict) else None
-        return bool(ml.get("enabled")) if isinstance(ml, dict) else None
-
-    def set_ml(self, v, key, on):
-        """Without the container, Immich's smart search, face and OCR jobs would keep failing
-        against it, so the setting follows ENABLE_PHOTOS_ML. PUT takes the whole config back."""
-        code, conf = self.call(v, "GET", "/system-config", key=key)
-        if code != 200 or not isinstance(conf, dict) or not isinstance(conf.get("machineLearning"), dict):
-            return False
-        conf["machineLearning"]["enabled"] = on
-        return self.call(v, "PUT", "/system-config", conf, key=key)[0] == 200
-
-    def check(self, v):
-        t = texts(v)
-        st = self.state(v)
-        if st is None:
-            return False, [t["ph_down"]]
-        if not st["initialized"]:
-            return False, [t["ph_no_admin"]]
-        if st["key"] != "ok":
-            return False, [t["ph_key_missing" if st["key"] == "missing" else "ph_key_refused"]]
-        if not st["admin"]:
-            return False, [t["ph_not_admin"]]
-        if not st["album"]:
-            return False, [t["ph_album"]]
-        if st.get("ml") is not None and st["ml"] != self.ml_wanted(v):
-            return False, [t["ph_ml"]]
-        reasons = admin_problems(v, "photos", "immich_key", v.get("IMMICH_API_KEY", ""), "ph_admin_stale",
-                                 album=v.get("IMMICH_ALBUM_ID", ""))
-        return not reasons, reasons
-
-    def wait_until_up(self, v, ui, timeout=240):
-        end = time.time() + timeout
-        ui.say(f"  \u2026 {texts(v)['ph_waiting']}")
-        while time.time() < end:
-            if self.call(v, "GET", "/server/ping")[0] == 200:
-                return True
-            time.sleep(3)
-        return False
-
-    def form(self, v, values=None):
-        t = texts(v)
-        st = self.state(v)
-        if st is None:
-            return Form(intro=t["ph_down_form"], submit=t["run"])
-        if not st["initialized"]:
-            return Form([
-                Field("name", t["ha_owner_name"], valid=is_name),
-                Field("email", t["ph_email"], "email", valid=is_email, normalize=lower),
-                Field("password", t["ha_password"], "password", min_length=8, invalid=t["ha_password_short"]),
-                Field("password2", t["ha_password2"], "password", match="password",
-                      invalid=t["ha_password_mismatch"]),
-            ], intro=t["ph_admin_intro"], submit=t["ph_create"])
-        if st["key"] != "ok" or not st["admin"]:
-            login = {"method": ["login"]}
-            return Form([
-                Field("method", t["ph_method"], "choice", default="login",
-                      options=[("login", t["ph_method_login"]), ("key", t["ph_method_key"])]),
-                Field("email", t["ph_email_login"], "email", show_if=login, valid=is_email, normalize=lower),
-                Field("password", t["ha_login_password"], "password", show_if=login),
-                Field("key", t["ph_key"], "password", show_if={"method": ["key"]}, help=t["ph_paste_help"],
-                      valid=lambda x: bool(re.fullmatch(r"[A-Za-z0-9._\-]+", x.strip()))),
-            ], intro=t["ph_login_intro"], submit=t["ph_login_submit"])
-        return Form(intro=t["ph_all_set"], submit=t["run_again"])
-
-    def apply(self, v, values, ui):
-        t = texts(v)
-        if not self.wait_until_up(v, ui) or (st := self.state(v)) is None:
-            ui.warn(t["ph_down"])
-            return False
-        if st["key"] != "ok" or not st["admin"]:
-            key = self.get_key(v, values, ui, st)
-            if not key:
-                return False
-            wizard.cmd_set("IMMICH_API_KEY", key)
-            v["IMMICH_API_KEY"] = key
-            ui.ok(t["ph_key_ok"])
-        wizard.immich_album()  # finds or creates the album and saves IMMICH_ALBUM_ID
-        on = self.ml_wanted(v)
-        if self.ml_enabled(v, v["IMMICH_API_KEY"]) not in (None, on) and self.set_ml(v, v["IMMICH_API_KEY"], on):
-            ui.ok(t["ph_ml_on" if on else "ph_ml_off"])
-        compose("up", "-d", "slideshow", "hub", "admin")  # they read the key and album at start-up
-        done, reasons = self.check(wizard.read_env(wizard.ENV_FILE))
-        for r in reasons:
-            ui.warn(r)
-        return done
-
-    def get_key(self, v, values, ui, st):
-        """An API key from the answers: new administrator, administrator login, or a pasted key."""
-        t = texts(v)
-        if not st["initialized"]:
-            if not values.get("password"):
-                ui.field_error("*", t["form_changed"])
-                return None
-            email, password = lower(values["email"]), values["password"]
-            code, res = self.call(v, "POST", "/auth/admin-sign-up",
-                                  {"email": email, "password": password, "name": values["name"].strip()})
-            if code not in (200, 201):
-                message = (res or {}).get("message") if isinstance(res, dict) else None
-                # 400 = Immich refused an answer; otherwise (e.g. an admin was created meanwhile) give up
-                retry = code == 400 and "not available" not in str(message)
-                ui.field_error("email" if retry else "", f"{t['ph_failed']}: {message or code}")
-                return None
-            res = self.login(v, email, password)
-            key = self.key_from_session(v, res["accessToken"], first_admin=True) if res else None
-            if key:
-                ui.ok(t["ph_admin_ok"])
-            else:
-                ui.field_error("", t["ph_failed"])
-            return key
-        if values.get("method") == "key":
-            key = (values.get("key") or "").strip()
-            st2 = (self.state(v, key) or {}) if key else {}
-            if st2.get("key") != "ok":
-                ui.field_error("key", t["ph_key_refused"])
-                return None
-            if not st2.get("admin"):
-                ui.field_error("key", t["ph_not_admin"])
-                return None
-            return key
-        if not values.get("password"):
-            ui.field_error("*", t["form_changed"])
-            return None
-        res = self.login(v, lower(values.get("email", "")), values["password"])
-        if not res:
-            ui.field_error("password", t["ph_login_bad"])
-            return None
-        if not res.get("isAdmin"):
-            self.call(v, "POST", "/auth/logout", {}, bearer=res["accessToken"])
-            ui.field_error("email", t["ph_not_admin"])
-            return None
-        key = self.key_from_session(v, res["accessToken"])
-        if not key:
-            ui.field_error("", t["ph_failed"])
-        return key
-
-    # -- key --------------------------------------------------------------
-    def key_from_session(self, v, token, first_admin=False):
-        """Create the installer's API key with a login session, then end the session."""
-        try:
-            if first_admin:  # skip Immich's welcome screens; every setting stays reachable later
-                self.call(v, "POST", "/system-metadata/admin-onboarding", {"isOnboarded": True}, bearer=token)
-                self.call(v, "PUT", "/users/me/onboarding", {"isOnboarded": True}, bearer=token)
-            name = "NonnaHub installer " + time.strftime("%Y-%m-%d %H:%M:%S")
-            code, res = self.call(v, "POST", "/api-keys", {"name": name, "permissions": ["all"]}, bearer=token)
-            return res.get("secret") if code in (200, 201) and res else None
-        finally:
-            self.call(v, "POST", "/auth/logout", {}, bearer=token)
-
-    def login(self, v, email, password):
-        code, res = self.call(v, "POST", "/auth/login", {"email": email, "password": password})
-        if code in (200, 201) and res and res.get("accessToken"):
-            return res
-        return None
-
-
 # --------------------------------------------------------------------------- family
 def readable_password():
     """Easy to read aloud or type on a phone: 3 groups of 4, no look-alike characters."""
@@ -1569,39 +1277,23 @@ def readable_password():
 
 
 class FamilyStep(Step):
-    """Accounts for each family member: Home Assistant (non-admin) and Immich, plus the tablet album.
-    Redoable to add people later. The apps are the list: nothing about the family is stored here."""
+    """A Home Assistant account (non-admin) for each family member: alerts, the note, ringing the
+    tablet, and sending photos (<hub>/send/). Redoable to add people later. Home Assistant is the
+    list: nothing about the family is stored here."""
 
     name = "family"
 
     def title(self, v):
         return texts(v)["fa_title"]
 
-    @staticmethod
-    def photos_used(v):
-        return PhotosStep().used(v)
-
     def ha_family(self, v):
         _, res = ha_api("family-list", env={"HA_TOKEN": v.get("HA_TOKEN", "")}, capture=True)
         return res if res and res.get("ok") else None
 
-    def immich_family(self, v):
-        """(non-admin users, IDs of users who can open the tablet album), or None."""
-        key, album = v.get("IMMICH_API_KEY"), v.get("IMMICH_ALBUM_ID")
-        code, users = PhotosStep.call(v, "GET", "/admin/users", key=key)
-        code2, info = PhotosStep.call(v, "GET", f"/albums/{album}?withoutAssets=true", key=key)
-        if code != 200 or code2 != 200:
-            return None
-        members = {au["user"]["id"] for au in info.get("albumUsers", [])}
-        return [u for u in users if not u.get("isAdmin") and not u.get("deletedAt")], members
-
     def prerequisites(self, v):
         """Names of the steps that must be done first (their access is reused here)."""
         st = HomeAssistantStep().status(v) or {}
-        missing = [] if st.get("token") == "ok" and st.get("admin") else ["homeassistant"]
-        if self.photos_used(v) and not PhotosStep().check(v)[0]:
-            missing.append("photos")
-        return missing
+        return [] if st.get("token") == "ok" and st.get("admin") else ["homeassistant"]
 
     def check(self, v):
         t = texts(v)
@@ -1611,45 +1303,24 @@ class FamilyStep(Step):
         ha = self.ha_family(v)
         if ha is None:
             return False, [t["ha_down"]]
-        reasons = []
-        people = len(ha["family"])
-        if self.photos_used(v):
-            im = self.immich_family(v)
-            if im is None:
-                return False, [t["ph_down"]]
-            users, members = im
-            people += len(users)
-            outside = [u["name"] for u in users if u["id"] not in members]
-            if outside:
-                reasons.append(t["fa_not_in_album"].format(", ".join(outside)))
-        if not people:
-            reasons.append(t["fa_none"])
-        return not reasons, reasons
+        return (True, []) if ha["family"] else (False, [t["fa_none"]])
 
     def taken(self, v):
-        """(Home Assistant usernames, Immich emails) already used; cached a few seconds for the
-        page's live checks."""
+        """Home Assistant usernames already used; cached a few seconds for the page's live checks."""
         now = time.time()
         if getattr(self, "_taken", None) and now - self._taken[0] < 10:
             return self._taken[1]
-        ha = self.ha_family(v) or {}
-        users = set(ha.get("usernames", []))
-        emails = set()
-        if self.photos_used(v):
-            emails = {u["email"].lower() for u in PhotosStep.call(
-                v, "GET", "/admin/users", key=v.get("IMMICH_API_KEY"))[1] or []}
-        self._taken = (now, (users, emails))
-        return users, emails
+        users = set((self.ha_family(v) or {}).get("usernames", []))
+        self._taken = (now, users)
+        return users
 
     def form(self, v, values=None):
         t = texts(v)
         missing = self.prerequisites(v)
         if missing:
             return Form(intro=t["fa_needs"].format(", ".join(missing)))
-        photos = self.photos_used(v)
         ha = self.ha_family(v) or {"family": []}
-        users = (self.immich_family(v) or ([], set()))[0] if photos else []
-        names = sorted({p["name"] for p in ha["family"]} | {u["name"] for u in users}, key=str.casefold)
+        names = sorted({p["name"] for p in ha["family"]}, key=str.casefold)
         typed = {"name": "*"}
         fields = [
             Field("current", t["fa_current"] + " " + (", ".join(names) if names else t["fa_nobody"].strip()),
@@ -1657,51 +1328,26 @@ class FamilyStep(Step):
             Field("name", t["fa_name"], valid=is_name),
             Field("username", t["fa_username"], default=lambda vals: slug(vals.get("name", "")), derive="name",
                   valid=is_username, normalize=casefold, show_if=typed, live=True, term_check=True),
+            Field("password", t["fa_password"], default=lambda vals: readable_password(),
+                  valid=lambda x: len(x) >= 8 and " " not in x, show_if=typed, help=t["fa_password_help"]),
         ]
-        if photos:
-            fields.append(Field("email", t["fa_email"], "email", valid=is_email, normalize=lower, show_if=typed,
-                                live=True, term_check=True))
-        fields.append(Field("password", t["fa_password"], default=lambda vals: readable_password(),
-                            valid=lambda x: len(x) >= 8 and " " not in x, show_if=typed,
-                            help=t["fa_password_help"]))
         if v.get("NONNA_MODE") == "tailscale":
             fields.append(Field("ts_invite", t["fa_invite"], optional=True, show_if=typed,
                                 valid=lambda x: bool(re.fullmatch(r"https://\S+", x)), help=t["fa_invite_help"]))
-        return Form(fields, intro=t["fa_intro" if photos else "fa_intro_ha"], submit=t["fa_add_submit"])
+        return Form(fields, intro=t["fa_intro_ha"], submit=t["fa_add_submit"])
 
     def validate(self, v, values, name):
         t = texts(v)
-        users, emails = self.taken(v)
         if name == "username":
-            return ("bad", t["fa_username_taken"]) if values["username"] in users else ("ok", "")
-        if name == "email":
-            return ("bad", t["fa_email_taken"]) if values["email"] in emails else ("ok", "")
+            return ("bad", t["fa_username_taken"]) if values["username"] in self.taken(v) else ("ok", "")
         return None
 
-    def share_outsiders(self, v, ui):
-        """Everyone with an Immich account should see the tablet album (added by hand, too).
-        Returns (Home Assistant family, Immich users), or None when an app can't be reached."""
-        t = texts(v)
-        photos = self.photos_used(v)
-        ha = self.ha_family(v)
-        im = self.immich_family(v) if photos else ([], set())
-        if ha is None or im is None:
-            ui.warn(t["ha_down"] if ha is None else t["ph_down"])
-            return None
-        users, members = im
-        outside = [u for u in users if u["id"] not in members]
-        if outside and self.share_album(v, [u["id"] for u in outside]):
-            ui.ok(t["fa_shared"].format(", ".join(u["name"] for u in outside)))
-        return ha, users
-
     def apply(self, v, values, ui):
-        """The page: share the album with anyone missing, then add the person typed in (if any)."""
+        """The page: add the person typed in (if any)."""
         t = texts(v)
         missing = self.prerequisites(v)
         if missing:
             ui.warn(t["fa_needs"].format(", ".join(missing)))
-            return False
-        if self.share_outsiders(v, ui) is None:
             return False
         if (values.get("name") or "").strip() and not self.add_person(v, values, ui):
             return False
@@ -1717,18 +1363,17 @@ class FamilyStep(Step):
         if missing:
             ui.warn(t["fa_needs"].format(", ".join(missing)))
             return False
-        found = self.share_outsiders(v, ui)
-        if found is None:
+        ha = self.ha_family(v)
+        if ha is None:
+            ui.warn(t["ha_down"])
             return False
-        ha, users = found
-        photos = self.photos_used(v)
         ui.say("\n  " + t["fa_current"])
-        names = sorted({p["name"] for p in ha["family"]} | {u["name"] for u in users}, key=str.casefold)
+        names = sorted({p["name"] for p in ha["family"]}, key=str.casefold)
         ui.say("\n".join(f"    - {n}" for n in names) if names else t["fa_nobody"])
         first = True
         while ui.ask_yes(t["fa_add"] if first and not names else t["fa_add_more"], default=not names and first):
             first = False
-            ui.say("  " + t["fa_intro" if photos else "fa_intro_ha"])
+            ui.say("  " + t["fa_intro_ha"])
             self._taken = None
             self.add_person(v, forms.fill_terminal(self, v, ui), ui)
         done, reasons = self.check(v)
@@ -1736,28 +1381,15 @@ class FamilyStep(Step):
             ui.warn(r)
         return done
 
-    def share_album(self, v, user_ids):
-        code, _ = PhotosStep.call(v, "PUT", f"/albums/{v['IMMICH_ALBUM_ID']}/users",
-                                  {"albumUsers": [{"userId": i, "role": "editor"} for i in user_ids]},
-                                  key=v.get("IMMICH_API_KEY"))
-        return code == 200
-
     def add_person(self, v, values, ui):
         t = texts(v)
-        photos = self.photos_used(v)
         name = values["name"].strip()
         username = casefold(values.get("username", ""))
-        email = lower(values.get("email", "")) if photos else ""
         password = values.get("password", "")
         self._taken = None
-        users, emails = self.taken(v)
-        if username in users:
+        if username in self.taken(v):
             ui.field_error("username", t["fa_username_taken"])
             return False
-        if photos and email in emails:
-            ui.field_error("email", t["fa_email_taken"])
-            return False
-
         _, res = ha_api("family-add", env={"HA_TOKEN": v["HA_TOKEN"], "FAM_NAME": name,
                                            "FAM_USERNAME": username, "FAM_PASSWORD": password}, capture=True)
         if not (res and res.get("ok")):
@@ -1765,28 +1397,13 @@ class FamilyStep(Step):
             return False
         self._taken = None
         ui.ok(t["fa_ha_ok"].format(name))
-
-        photos_part = ""
-        if photos:
-            # No forced password change: the same password works in both apps, and the message
-            # tells them how to change it. Immich's minimum (8) is checked by the form.
-            code, user = PhotosStep.call(v, "POST", "/admin/users", {
-                "email": email, "password": password, "name": name, "shouldChangePassword": False,
-            }, key=v["IMMICH_API_KEY"])
-            if code in (200, 201) and user and self.share_album(v, [user["id"]]):
-                ui.ok(t["fa_im_ok"].format(name))
-                code, info = PhotosStep.call(v, "GET", f"/albums/{v['IMMICH_ALBUM_ID']}?withoutAssets=true",
-                                             key=v["IMMICH_API_KEY"])
-                album = (info or {}).get("albumName", "")
-                photos_part = t["fa_message_photos"].format(
-                    photos=wizard.build_urls(v).get("photos", ""), email=email, password=password,
-                    album=album, senior=v.get("SENIOR_NAME") or "Nonna")
-            else:
-                ui.warn(f"{t['fa_failed']} (Immich): {(user or {}).get('message') if isinstance(user, dict) else code}")
-
+        urls = wizard.build_urls(v)
+        senior = v.get("SENIOR_NAME") or "Nonna"
+        photos = t["fa_message_photos"].format(send=urls["hub"] + "/send/", senior=senior) \
+            if v.get("ENABLE_PHOTOS") == "1" else ""
         message = t["fa_message"].format(
-            name=name.split()[0], senior=v.get("SENIOR_NAME") or "Nonna", care=wizard.build_urls(v).get("care", ""),
-            username=username, password=password, photos=photos_part,
+            name=name.split()[0], senior=senior, care=urls.get("care", ""),
+            username=username, password=password, photos=photos,
             tailscale="" if v.get("NONNA_MODE") != "tailscale" else
             t["fa_message_ts"].format(invite=values["ts_invite"]) if (values.get("ts_invite") or "").strip()
             else t["fa_message_ts_nolink"])
@@ -1795,7 +1412,7 @@ class FamilyStep(Step):
 
 
 STEPS = [BasicsStep(), AccessStep(), FeaturesStep(), ServicesStep(), ProxyStep(),
-         HomeAssistantStep(), PhotosStep(), FamilyStep()]
+         HomeAssistantStep(), FamilyStep()]
 BY_NAME = {s.name: s for s in STEPS}
 
 
@@ -1843,7 +1460,7 @@ def cmd_install():
         return 1
     wizard.summary(v)
     run(BY_NAME["proxy"])
-    for name in ("homeassistant", "photos", "family"):
+    for name in ("homeassistant", "family"):
         run(BY_NAME[name])
     cmd_status()
     wizard.links(wizard.read_env(wizard.ENV_FILE))  # the recap, last, so it doesn't scroll away

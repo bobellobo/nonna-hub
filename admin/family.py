@@ -1,7 +1,7 @@
-"""The family as Home Assistant and Immich know it. NonnaHub keeps no list of its own: HA persons
+"""The family as Home Assistant knows it. NonnaHub keeps no list of its own: HA persons
 (linked to users) are the people Nonna can call, their HA person picture is their photo, their
-phones are the HA app installs attached to the person. Only the people hidden from the tablet,
-their order, and which Immich account is whose are stored here (contacts.json)."""
+phones are the HA app installs attached to the person. Only the people hidden from the tablet
+and their order are stored here (contacts.json)."""
 
 import json
 import os
@@ -16,7 +16,6 @@ from pathlib import Path
 
 import ha
 
-IMMICH_URL = os.environ.get("NONNA_IMMICH_URL", "http://immich-server:2283").rstrip("/")
 DATA_DIR = Path(os.environ.get("NONNA_ADMIN_DATA", "/data"))
 CONTACTS_FILE = DATA_DIR / "contacts.json"
 ADMIN_GROUP, USER_GROUP = "system-admin", "system-users"
@@ -27,10 +26,6 @@ _lock = threading.Lock()
 
 def env(name):
     return os.environ.get(name, "")
-
-
-def photos_on():
-    return env("ENABLE_PHOTOS") == "1" and bool(env("IMMICH_API_KEY"))
 
 
 # ---------------------------------------------------------------- validation (same rules as the installer)
@@ -63,16 +58,14 @@ def _contacts_file():
     data = data if isinstance(data, dict) else {}
     hide = [x for x in data.get("hidden", []) if isinstance(x, str)] if isinstance(data.get("hidden"), list) else []
     order = [x for x in data.get("order", []) if isinstance(x, str)] if isinstance(data.get("order"), list) else []
-    links = data.get("immich") if isinstance(data.get("immich"), dict) else {}
-    links = {k: v for k, v in links.items() if isinstance(k, str) and isinstance(v, str)}
-    return {"hidden": hide, "order": order, "immich": links}
+    return {"hidden": hide, "order": order}
 
 
 def _save_contacts(data):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     tmp = CONTACTS_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"hidden": sorted(set(data["hidden"])), "order": data["order"],
-                               "immich": data.get("immich", {})}, indent=2), encoding="utf-8")
+    tmp.write_text(json.dumps({"hidden": sorted(set(data["hidden"])), "order": data["order"]}, indent=2),
+                   encoding="utf-8")
     tmp.replace(CONTACTS_FILE)
 
 
@@ -104,7 +97,6 @@ def forget(person_id):
         data = _contacts_file()
         data["hidden"] = [x for x in data["hidden"] if x != person_id]
         data["order"] = [x for x in data["order"] if x != person_id]
-        data["immich"].pop(person_id, None)
         _save_contacts(data)
 
 
@@ -341,118 +333,11 @@ def reset_ha_password(person_id, password):
         return person.get("name") or user.get("name"), user.get("username") or (login or {}).get("username")
 
 
-# ---------------------------------------------------------------- Immich
-def immich(method, path, body=None, timeout=15):
-    """(status, parsed JSON); status None when Immich does not answer at all (stopped, starting)."""
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(IMMICH_URL + "/api" + path, data=data, method=method, headers={
-        "x-api-key": env("IMMICH_API_KEY"), "Accept": "application/json", "Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            raw = r.read()
-            return r.status, json.loads(raw) if raw else None
-    except urllib.error.HTTPError as e:
-        try:
-            return e.code, json.loads(e.read() or b"null")
-        except ValueError:
-            return e.code, None
-    except (OSError, ValueError):  # refused, timed out, not JSON
-        return None, None
-
-
-def immich_family():
-    """Non-admin Immich users, each with in_album; plus the album's name. None if unreachable."""
-    album = env("IMMICH_ALBUM_ID")
-    code, users = immich("GET", "/admin/users")
-    code2, info = immich("GET", f"/albums/{album}?withoutAssets=true") if album else (404, None)
-    if code != 200:
-        return None
-    members = {au["user"]["id"] for au in (info or {}).get("albumUsers", [])} if code2 == 200 else set()
-    return {
-        "album": (info or {}).get("albumName", "") if code2 == 200 else "",
-        "album_ok": code2 == 200,
-        "users": [{"id": u["id"], "name": u.get("name", ""), "email": u.get("email", ""),
-                   "in_album": u["id"] in members}
-                  for u in users if not u.get("isAdmin") and not u.get("deletedAt")],
-        "emails": sorted(u.get("email", "").lower() for u in users),
-    }
-
-
-def share_album(user_ids):
-    if not user_ids:
-        return True
-    code, _ = immich("PUT", f"/albums/{env('IMMICH_ALBUM_ID')}/users",
-                     {"albumUsers": [{"userId": i, "role": "editor"} for i in user_ids]})
-    return code == 200
-
-
-def add_immich_user(name, email, password):
-    """Immich user (same password, no forced change) with the tablet album. (ok, message)."""
-    code, user = immich("POST", "/admin/users", {
-        "email": email, "password": password, "name": name, "shouldChangePassword": False})
-    if code not in (200, 201) or not isinstance(user, dict) or "id" not in user:
-        return False, (user or {}).get("message") if isinstance(user, dict) else f"HTTP {code}"
-    if not share_album([user["id"]]):
-        return False, "album"
-    return True, ""
-
-
-def immich_match(im, person_id, name):
-    """The family's Immich account for a Home Assistant person. The link saved in contacts.json
-    first; else the one non-admin Immich user with the same name (the installer and the dashboard
-    create both with the same name), which is then saved, so renaming either side keeps it."""
-    if not im:
-        return None
-    users = {u["id"]: u for u in im["users"]}
-    links = _contacts_file()["immich"]
-    if links.get(person_id) in users:
-        return users[links[person_id]]
-    taken = {v for k, v in links.items() if k != person_id}
-    found = [u for u in im["users"] if u["id"] not in taken
-             and u["name"].strip().casefold() == (name or "").strip().casefold()]
-    if len(found) != 1:
-        return None
-    link_immich(person_id, found[0]["id"])
-    return found[0]
-
-
-def link_immich(person_id, immich_id):
-    """Save (or, with None, forget) which Immich account is this person's."""
-    with _lock:
-        data = _contacts_file()
-        if immich_id:
-            data["immich"] = {k: v for k, v in data["immich"].items() if v != immich_id}
-            data["immich"][person_id] = immich_id
-        else:
-            data["immich"].pop(person_id, None)
-        _save_contacts(data)
-
-
-def set_immich_name(user_id, name):
-    code, _ = immich("PUT", f"/admin/users/{user_id}", {"name": name})
-    return code == 200
-
-
-def remove_immich_user(user_id):
-    """Immich's own soft delete: the account and the photos it uploaded go after Immich's
-    deletion delay (Administration > Users can restore it until then)."""
-    code, _ = immich("DELETE", f"/admin/users/{user_id}", {"force": False})
-    return code in (200, 204)
-
-
-def set_immich_password(user_id, password):
-    code, _ = immich("PUT", f"/admin/users/{user_id}", {"password": password, "shouldChangePassword": False})
-    return code == 200
-
-
 # ---------------------------------------------------------------- status
 def service_checks():
     """(name, url, ok(code)) for each service, reached from inside the Docker network."""
     checks = [("hub", "http://hub:80/config.json", lambda c: c == 200),
               ("homeassistant", ha.HA_URL + "/manifest.json", lambda c: c == 200)]
-    if env("ENABLE_PHOTOS") == "1":
-        checks += [("photos", IMMICH_URL + "/api/server/ping", lambda c: c == 200),
-                   ("slideshow", "http://slideshow:3000/", lambda c: c is not None and c < 500)]
     if env("ENABLE_MEET") == "1":
         checks += [("meet", "http://jitsi-web:80/", lambda c: c is not None and c < 500)]
     return checks

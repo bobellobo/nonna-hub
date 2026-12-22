@@ -171,6 +171,11 @@ function Start-Stack {
         }
         Stop-WithError "Docker could not start the stack (see above)."
     }
+    # Immich machine learning is opt-in (ENABLE_PHOTOS_ML=1); "up --remove-orphans" keeps a container
+    # whose profile was turned off, so remove it.
+    if (",$(Get-EnvValue 'COMPOSE_PROFILES')," -notlike "*,photos-ml,*") {
+        Invoke-Compose rm -sf immich-machine-learning 2>&1 | Out-Null
+    }
 }
 
 # After a git pull: the hub mounts its Caddyfile as a single file, which keeps pointing at the

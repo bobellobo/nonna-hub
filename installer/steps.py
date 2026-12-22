@@ -69,6 +69,9 @@ TEXTS = {
         "ph_key_refused": "the Immich API key was refused",
         "ph_not_admin": "the key's account is not the Immich administrator",
         "ph_album": "the tablet album is not set up yet",
+        "ph_ml": "Immich's machine learning setting does not match ENABLE_PHOTOS_ML in docker/.env",
+        "ph_ml_off": "Immich machine learning turned off (not used by the tablet; ENABLE_PHOTOS_ML=1 turns it on)",
+        "ph_ml_on": "Immich machine learning turned on",
         "ph_admin_stale": "the admin dashboard is not using the current Immich key or album: redo this step (./INSTALL.sh step photos)",
         "ph_waiting": "Waiting for Immich",
         "ph_admin_intro": "Create the Immich administrator account (you). It also manages the photos of\n"
@@ -131,6 +134,7 @@ TEXTS = {
         "sv_up": "Starting NonnaHub",
         "sv_port": "A port is already used by another program. Change the matching *_PORT in docker/.env, or stop the other program, then retry.",
         "sv_up_failed": "Docker could not start the stack (see above).",
+        "sv_ml_removed": "Removed Immich machine learning (container, image, model cache): not used by the tablet",
         "sv_down": "{what} does not answer at {url}",
         "sv_ok": "{what} answers ({url})",
         "sv_edge": "the bundled Caddy (edge) is not running",
@@ -257,6 +261,9 @@ TEXTS = {
         "ph_key_refused": "la clé API Immich est refusée",
         "ph_not_admin": "le compte de la clé n'est pas l'administrateur Immich",
         "ph_album": "l'album de la tablette n'est pas encore prêt",
+        "ph_ml": "le réglage d'apprentissage automatique d'Immich ne correspond pas à ENABLE_PHOTOS_ML dans docker/.env",
+        "ph_ml_off": "Apprentissage automatique d'Immich désactivé (inutile pour la tablette ; ENABLE_PHOTOS_ML=1 le réactive)",
+        "ph_ml_on": "Apprentissage automatique d'Immich activé",
         "ph_admin_stale": "le tableau de bord d'administration n'utilise pas la clé ou l'album Immich actuels : refaites cette étape (./INSTALL.sh step photos)",
         "ph_waiting": "Attente d'Immich",
         "ph_admin_intro": "Créez le compte administrateur Immich (vous). Il gère aussi les photos de la\n"
@@ -319,6 +326,7 @@ TEXTS = {
         "sv_up": "Démarrage de NonnaHub",
         "sv_port": "Un port est déjà utilisé par un autre programme. Changez le *_PORT correspondant dans docker/.env, ou arrêtez l'autre programme, puis réessayez.",
         "sv_up_failed": "Docker n'a pas pu démarrer l'ensemble (voir ci-dessus).",
+        "sv_ml_removed": "Apprentissage automatique d'Immich supprimé (conteneur, image, modèles) : inutile pour la tablette",
         "sv_down": "{what} ne répond pas à {url}",
         "sv_ok": "{what} répond ({url})",
         "sv_edge": "le Caddy intégré (edge) ne tourne pas",
@@ -888,6 +896,8 @@ class ServicesStep(Step):
             ui.warn(t["sv_port"] if busy else t["sv_up_failed"])
             return False
         ui.say("\n".join(p.stdout.strip().splitlines()[-5:]))
+        if "photos-ml" not in v.get("COMPOSE_PROFILES", "").split(",") and self.remove_ml():
+            ui.ok(t["sv_ml_removed"])
         for what, url, timeout in self.targets(v):
             if ui.wait(what, lambda: self.answers(url), timeout):
                 ui.ok(t["sv_ok"].format(what=what, url=url))
@@ -895,6 +905,22 @@ class ServicesStep(Step):
                 ui.warn(t["sv_down"].format(what=what, url=url))
         done, reasons = self.check(v)
         return done
+
+    @staticmethod
+    def remove_ml():
+        """Machine learning is opt-in (profile photos-ml): `up --remove-orphans` keeps the container
+        of a profile that was turned off, so remove it here, with its image and model cache."""
+        p = subprocess.run(["docker", "inspect", "-f",
+                            '{{.Config.Image}}{{range .Mounts}}{{if eq .Type "volume"}} {{.Name}}{{end}}{{end}}',
+                            "nonna-immich-ml"], capture_output=True, text=True)
+        if p.returncode != 0:
+            return False
+        image, *volumes = p.stdout.split()
+        compose("rm", "-sf", "immich-machine-learning")
+        for what in (["image", "rm", image], ["volume", "rm", *volumes] if volumes else None):
+            if what:  # refused when something else still uses it: fine
+                subprocess.run(["docker", *what], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
 
 
 # --------------------------------------------------------------------------- proxy (links)
@@ -1253,7 +1279,28 @@ class PhotosStep(Step):
             album = v.get("IMMICH_ALBUM_ID")
             if st["key"] == "ok" and album:
                 st["album"] = self.call(v, "GET", f"/albums/{album}?withoutAssets=true", key=key)[0] == 200
+            if st["admin"]:
+                st["ml"] = self.ml_enabled(v, key)
         return st
+
+    @staticmethod
+    def ml_wanted(v):
+        return "photos-ml" in v.get("COMPOSE_PROFILES", "").split(",")
+
+    def ml_enabled(self, v, key):
+        """Immich's machine learning switch (system config), or None when it can't be read."""
+        code, conf = self.call(v, "GET", "/system-config", key=key)
+        ml = conf.get("machineLearning") if code == 200 and isinstance(conf, dict) else None
+        return bool(ml.get("enabled")) if isinstance(ml, dict) else None
+
+    def set_ml(self, v, key, on):
+        """Without the container, Immich's smart search, face and OCR jobs would keep failing
+        against it, so the setting follows ENABLE_PHOTOS_ML. PUT takes the whole config back."""
+        code, conf = self.call(v, "GET", "/system-config", key=key)
+        if code != 200 or not isinstance(conf, dict) or not isinstance(conf.get("machineLearning"), dict):
+            return False
+        conf["machineLearning"]["enabled"] = on
+        return self.call(v, "PUT", "/system-config", conf, key=key)[0] == 200
 
     def check(self, v):
         t = texts(v)
@@ -1268,6 +1315,8 @@ class PhotosStep(Step):
             return False, [t["ph_not_admin"]]
         if not st["album"]:
             return False, [t["ph_album"]]
+        if st.get("ml") is not None and st["ml"] != self.ml_wanted(v):
+            return False, [t["ph_ml"]]
         reasons = admin_problems(v, "photos", "immich_key", v.get("IMMICH_API_KEY", ""), "ph_admin_stale",
                                  album=v.get("IMMICH_ALBUM_ID", ""))
         return not reasons, reasons
@@ -1319,6 +1368,9 @@ class PhotosStep(Step):
             v["IMMICH_API_KEY"] = key
             ui.ok(t["ph_key_ok"])
         wizard.immich_album()  # finds or creates the album and saves IMMICH_ALBUM_ID
+        on = self.ml_wanted(v)
+        if self.ml_enabled(v, v["IMMICH_API_KEY"]) not in (None, on) and self.set_ml(v, v["IMMICH_API_KEY"], on):
+            ui.ok(t["ph_ml_on" if on else "ph_ml_off"])
         compose("up", "-d", "slideshow", "hub", "admin")  # they read the key and album at start-up
         done, reasons = self.check(wizard.read_env(wizard.ENV_FILE))
         for r in reasons:

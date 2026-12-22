@@ -2,7 +2,8 @@
 #
 # Always on : hub (Caddy serving the tablet page + small API gateway), admin (dashboard at
 #             <hub>/admin/), homeassistant
-# Profiles  : photos (Immich + slideshow), meet (Jitsi), edge (bundled reverse proxy)
+# Profiles  : photos (Immich + slideshow), photos-ml (Immich machine learning, opt-in), meet (Jitsi),
+#             edge (bundled reverse proxy)
 # Profiles are selected with COMPOSE_PROFILES in .env (the installer writes it).
 #
 # Every service publishes on 127.0.0.1 only. Outside access goes through a
@@ -96,9 +97,12 @@ services:
     ports:
       - "127.0.0.1:${PHOTOS_PORT:-2283}:2283"
 
+  # Opt-in (ENABLE_PHOTOS_ML=1): smart search, faces, duplicates. The tablet and the slideshow
+  # don't use it, and it costs ~1 GB of image plus models and RAM. Off by default; the photos step
+  # turns machine learning off in Immich's settings to match.
   immich-machine-learning:
     <<: *common
-    profiles: [photos]
+    profiles: [photos-ml]
     image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-v3.4.2}
     container_name: nonna-immich-ml
     environment: *immich-env

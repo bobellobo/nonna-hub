@@ -682,6 +682,8 @@ def derive(v):
         if not v.get(key) or v[key].startswith("change-me"):
             v[key] = gen_secret(8) if key == "JITSI_ROOM" else gen_secret()
     profiles = [p for p, on in (("photos", v.get("ENABLE_PHOTOS")), ("meet", v.get("ENABLE_MEET"))) if on == "1"]
+    if "photos" in profiles and v.get("ENABLE_PHOTOS_ML") == "1":
+        profiles.insert(1, "photos-ml")
     if v.get("PROXY_MODE") == "bundled":
         profiles.append("edge")
     v["COMPOSE_PROFILES"] = ",".join(profiles)

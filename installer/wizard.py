@@ -554,6 +554,7 @@ def bootstrap_homeassistant(v, urls):
     # The admin dashboard's few files (contacts.json: people hidden from the tablet). Made
     # here so it belongs to the user, not to root (Docker creates missing bind mounts as root).
     (data_dir / "admin").mkdir(parents=True, exist_ok=True)
+    (data_dir / "photos").mkdir(parents=True, exist_ok=True)  # the family's photos (<hub>/send/)
     cfg = ha / "configuration.yaml"
     if not cfg.exists():
         cfg.write_text(HA_TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")

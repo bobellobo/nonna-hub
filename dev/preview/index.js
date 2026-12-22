@@ -24,6 +24,7 @@
     ["default", "", "tablet"], ["ringing", "", "tablet"], ["nophotos", "", "tablet"], ["nolink", "", "tablet"],
     ["default", "pair"],
   ];
+  const SEND = [["default"], ["login"], ["empty"], ["off"], ["full"], ["offline"]];
 
   let help = null;
 
@@ -58,6 +59,7 @@
   function all() {
     render("tablet", "/", TABLET, "tablet");
     render("admin", "/admin/", ADMIN, "admin");
+    render("send", "/send/", SEND, "send");
   }
 
   fetch("/__preview/states.json").then((r) => r.json()).then((d) => { help = d; all(); });

@@ -2,12 +2,14 @@
 """NonnaHub preview: the real tablet page and admin dashboard with made-up answers.
 
 For working on the interface without a NonnaHub stack (no Docker, Home Assistant, Immich or
-Jitsi). Serves client/ at / and admin/web/ at /admin/, exactly as the hub and the admin container
-do, and answers the same API paths with sample data. Every state is chosen in the URL:
+Jitsi). Serves client/ at /, admin/web/ at /admin/ and the family's "Send a photo" page at /send/,
+exactly as the hub and the admin container do, and answers the same API paths with sample data.
+Every state is chosen in the URL:
 
     /?s=ringing                 a scenario (what the server answers)
     /?s=default&do=emergency    plus an action the preview performs on the page once it is ready
     /admin/?s=fresh#family      same for the dashboard (the hash picks the page)
+    /send/?s=empty              same for the "Send a photo" page
     &lang=fr                    the setup language (NONNA_LANG); &name=Maria the senior's name
 
 The list of every state is at /__preview/. Nothing is ever stored and nothing leaves the
@@ -47,6 +49,7 @@ import qr  # noqa: E402
 ADMIN_CSP = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; "
              "connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
 ADMIN_FILES = {"": "index.html", "app.js": "app.js", "style.css": "style.css", "favicon.svg": "favicon.svg"}
+SEND_FILES = {"": "send/index.html", "send.js": "send/send.js", "send.css": "send/send.css", "favicon.svg": "favicon.svg"}
 TABLET_KEY = "preview-not-a-secret"
 SAMPLE_CARE, SAMPLE_PHOTOS = "https://care.example.org/", "https://photos.example.org/"
 RING_SINCE = "2026-12-04T10:00:00.000000+00:00"
@@ -133,6 +136,18 @@ ADMIN = {
     "tailscale": {"tailscale": True},
 }
 
+DEFAULT_SEND = {"session": True, "photos": True, "list": "family", "upload": "ok"}
+SEND = {
+    "default": {},
+    "login": {"session": False},
+    "empty": {"list": "none"},
+    "off": {"photos": False},
+    "full": {"upload": "disk_full"},
+    "offline": {"upload": "offline"},
+}
+SEND_PHOTOS = [("s1", "Marie Rossi", 600, True), ("s2", "Luca", 5400, False), ("s3", "Sophie", 86400 * 2, False),
+               ("s4", "Marie Rossi", 86400 * 6, True), ("s5", "Luca", 86400 * 9, False)]
+
 SCENARIO_HELP = {
     "tablet": {
         "default": "Family note, four people to call (three with a photo), 42 photos",
@@ -169,6 +184,14 @@ SCENARIO_HELP = {
         "nolink": "No start link (hub address unknown)",
         "oldha": "Home Assistant without the ring-duration setting (package not reloaded yet)",
         "tailscale": "Tailscale mode: adding a family member asks for a Tailscale invitation link",
+    },
+    "send": {
+        "default": "Logged in as Marie Rossi, five recent photos (two hers, with Delete)",
+        "login": "Not logged in. Same test users as the dashboard (mfa, password wrong, throttle); any other logs in",
+        "empty": "No photos yet",
+        "off": "Photos are turned off (ENABLE_PHOTOS=0)",
+        "full": "Every upload is refused: the server is full",
+        "offline": "Every upload fails as if the phone had no connection",
     },
 }
 
@@ -544,6 +567,53 @@ def admin_api(h, method, rest, sc, lang, senior):
     return h.json(404, {"error": "not found"})
 
 
+def send_api(h, method, rest, sc, lang, senior):
+    """The family's "Send a photo" page (admin/server.py send_page): sample photos, nothing stored."""
+    if method != "GET" and h.headers.get("X-NonnaHub") != "1":
+        return h.json(404, {"error": "not found"})
+    log = h.cookies().get("pv_slog")  # "in" / "out": logged in or out from the page (like the dashboard's pv_out)
+    logged_in = log == "in" or (sc["session"] and log != "out")
+    if rest == "session" and method == "GET":
+        return h.json(200, {"user": "Marie Rossi" if logged_in else None, "lang": lang, "senior": senior,
+                            "photos": sc["photos"]})
+    if rest == "login" and method == "POST":
+        b = h.body_json()
+        user, password, code = str(b.get("username", "")).strip().casefold(), str(b.get("password", "")), b.get("code")
+        time.sleep(0.4)
+        if not user or not password or password == "wrong":
+            return h.json(401, {"error": "invalid_auth"})
+        if user == "mfa" and code != "123456":
+            return h.json(401, {"error": "invalid_code" if code else "mfa_required"})
+        if user == "throttle":
+            return h.json(429, {"error": "throttled", "wait": 30})
+        return h.json(200, {"user": "Marie Rossi"}, {"Set-Cookie": "pv_slog=in; Path=/send"})
+    if rest == "logout" and method == "POST":
+        return h.json(200, {"ok": True}, {"Set-Cookie": "pv_slog=out; Path=/send"})
+    if not logged_in:
+        return h.json(401, {"error": "login"})
+    if not sc["photos"]:
+        return h.json(403, {"error": "photos_off"})
+    if rest == "photos" and method == "GET":
+        items = [] if sc["list"] == "none" else SEND_PHOTOS
+        now = int(time.time())
+        return h.json(200, [{"id": i, "name": n, "at": now - a, "mine": m} for i, n, a, m in items])
+    if rest == "photos" and method == "POST":
+        time.sleep(0.6)
+        if sc["upload"] == "offline":
+            h.close_connection = True
+            return h.send(502, b"", "text/plain")
+        if sc["upload"] != "ok":
+            return h.json(413, {"error": sc["upload"]})
+        return h.json(200, {"id": "preview"})
+    parts = rest.split("/")
+    if len(parts) == 3 and parts[0] == "photos":
+        if parts[2] == "thumb" and method == "GET":
+            return h.send(200, avatar("photo-" + parts[1], 160), "image/png")
+        if parts[2] == "delete" and method == "POST":
+            return h.json(200, {"ok": True})
+    return h.json(404, {"error": "not found"})
+
+
 # ---------------------------------------------------------------- HTTP
 class Handler(BaseHTTPRequestHandler):
     server_version = "NonnaHub-preview"
@@ -637,6 +707,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.file(PREVIEW / name) if re.fullmatch(r"[\w-]+\.(html|js|css)", name) else self.json(404, {})
             if path.startswith("/admin"):
                 return self.admin(method, path)
+            if path == "/send" or path.startswith("/send/"):
+                return self.send_page(method, path)
             s, lang, name = self.state("pv_t")
             sc = scenario(TABLET, DEFAULT_TABLET, s)
             if path in ("/", "/index.html"):
@@ -682,6 +754,22 @@ class Handler(BaseHTTPRequestHandler):
         self.json(404, {"error": "not found"})
 
 
+    def send_page(self, method, path):
+        if path == "/send":
+            return self.send(308, b"", "text/plain", {"Location": "/send/"})
+        rest = path[len("/send/"):]
+        s, lang, name = self.state("pv_s")
+        sc = scenario(SEND, DEFAULT_SEND, s)
+        if method == "GET" and rest == "":
+            return self.page(ADMIN_WEB / SEND_FILES[""], "pv_s", "/send", "", "",
+                             {"Content-Security-Policy": ADMIN_CSP})
+        if method == "GET" and rest in SEND_FILES:
+            return self.file(ADMIN_WEB / SEND_FILES[rest], {"Content-Security-Policy": ADMIN_CSP})
+        if rest.startswith("api/"):
+            return send_api(self, method, rest[4:], sc, lang, name)
+        self.json(404, {"error": "not found"})
+
+
 def lan_address():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -706,6 +794,7 @@ def main():
           f"  every state: http://{shown}:{a.port}/__preview/\n"
           f"  tablet:      http://{shown}:{a.port}/\n"
           f"  dashboard:   http://{shown}:{a.port}/admin/\n"
+          f"  send photos: http://{shown}:{a.port}/send/\n"
           f"Ctrl+C to stop.", flush=True)
     try:
         server.serve_forever()

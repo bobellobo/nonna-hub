@@ -68,6 +68,7 @@ services:
     volumes:
       - ../admin:/app:ro
       - ${DATA_DIR:-../data}/admin:/data
+      - ${DATA_DIR:-../data}/photos:/photos  # what the family sends from <hub>/send/
 
   homeassistant:
     <<: *common

@@ -6,7 +6,7 @@
 
   const TEXTS = {
     en: {
-      title: "Send a photo to {senior}", login_intro: "Log in with the username and password from your invitation message.",
+      title: "Send a photo to {senior}", brand_sub: "Family photos", login_intro: "Log in with the username and password from your invitation message.",
       username: "Username", password: "Password", mfa_code: "Two-factor code", login: "Log in", logout: "Log out",
       invalid_auth: "Wrong username or password.", invalid_code: "Wrong two-factor code.",
       mfa_required: "This account uses two-factor authentication: enter the code from your app.",
@@ -24,7 +24,7 @@
       ago_now: "just now", ago_m: "{n} min ago", ago_h: "{n} h ago", ago_d: "{n} d ago"
     },
     fr: {
-      title: "Envoyer une photo à {senior}", login_intro: "Connectez-vous avec le nom d'utilisateur et le mot de passe de votre message d'invitation.",
+      title: "Envoyer une photo à {senior}", brand_sub: "Photos de famille", login_intro: "Connectez-vous avec le nom d'utilisateur et le mot de passe de votre message d'invitation.",
       username: "Nom d'utilisateur", password: "Mot de passe", mfa_code: "Code à deux facteurs", login: "Se connecter", logout: "Se déconnecter",
       invalid_auth: "Nom d'utilisateur ou mot de passe incorrect.", invalid_code: "Code à deux facteurs incorrect.",
       mfa_required: "Ce compte utilise l'authentification à deux facteurs : saisissez le code de votre application.",
@@ -101,32 +101,37 @@
     const vals = { senior: info.senior || "Nonna" };
     document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = fmt(t[e.dataset.t] || "", vals); });
     $("title").textContent = fmt(t.title, vals);
+    $("choose-help").textContent = fmt(t.choose_help, vals);
+    $("send-head").dataset.sheet = t.brand_sub;
     document.title = fmt(t.title, vals);
     $("who").textContent = info.user ? fmt(t.logged_as, { name: info.user }) : "";
   }
 
+  // The same menu on the login box and in the brand bar.
   function langMenu(current) {
-    const sel = $("lang");
-    sel.replaceChildren();
-    Object.entries(LANG_NAMES).forEach(([code, name]) => {
-      const o = el("option", null, name);
-      o.value = code;
-      o.lang = code;
-      o.selected = code === current;
-      sel.append(o);
+    ["lg-lang", "nav-lang"].forEach((id) => {
+      const sel = $(id);
+      sel.replaceChildren();
+      Object.entries(LANG_NAMES).forEach(([code, name]) => {
+        const o = el("option", null, name);
+        o.value = code;
+        o.lang = code;
+        o.selected = code === current;
+        sel.append(o);
+      });
+      sel.onchange = () => {
+        try { localStorage.setItem(LANG_KEY, sel.value); } catch (e) { /* private mode: this visit only */ }
+        ["lg-lang", "nav-lang"].forEach((other) => { $(other).value = sel.value; });
+        setLang(sel.value);
+        if (!$("app").hidden) loadList();
+      };
     });
-    sel.onchange = () => {
-      try { localStorage.setItem(LANG_KEY, sel.value); } catch (e) { /* private mode: this visit only */ }
-      setLang(sel.value);
-      if (!$("app").hidden) loadList();
-    };
   }
 
   // ------------------------------------------------------------------ login
   function showLogin() {
     $("app").hidden = true;
-    $("logout").hidden = true;
-    $("login").hidden = false;
+    $("login-wrap").hidden = false;
     info.user = null;
     setLang(document.documentElement.lang);
     $("lg-user").focus();
@@ -145,7 +150,7 @@
         info.user = r.data.user;
         $("lg-pass").value = "";
         $("lg-code").value = "";
-        $("login").hidden = true;
+        $("login-wrap").hidden = true;
         startApp();
         return;
       }
@@ -269,7 +274,7 @@
       img.loading = "lazy";
       img.src = "api/photos/" + encodeURIComponent(p.id) + "/thumb";
       const meta = el("div", "meta");
-      meta.append(el("div", null, p.mine ? t.from_you : fmt(t.from, { name: p.name })), el("div", "muted", ago(p.at)));
+      meta.append(el("strong", null, p.mine ? t.from_you : fmt(t.from, { name: p.name })), el("span", "muted", ago(p.at)));
       if (p.mine) {
         const b = el("button", "btn danger small", t.remove);
         b.type = "button";
@@ -289,7 +294,6 @@
 
   function startApp() {
     $("app").hidden = false;
-    $("logout").hidden = false;
     setLang(document.documentElement.lang);
     loadList();
   }
@@ -309,7 +313,7 @@
     langMenu(lang);
     setLang(lang);
     if (info.photos === false) {
-      $("off").hidden = false;
+      $("off-wrap").hidden = false;
       return;
     }
     if (info.user) startApp(); else showLogin();

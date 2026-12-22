@@ -7,20 +7,21 @@
   <meta name="robots" content="noindex">
   <title>NonnaHub</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <!-- The shared design system, served by the hub (this page always runs under it, at /send/). -->
+  <!-- The shared design system (served by the hub), then the dashboard's look (the same file as
+       /admin/style.css), then this page's own layout. -->
   <link rel="stylesheet" href="/nonna.css">
+  <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="send.css">
 </head>
 <body>
-  <main class="wrap">
-    <header class="top">
-      <span class="logo" aria-hidden="true">N</span>
-      <h1 id="title"></h1>
-    </header>
-
-    <!-- Login: the family member's Home Assistant account (the one from their invitation message) -->
-    <form class="card" id="login" novalidate hidden>
-      <p data-t="login_intro"></p>
+  <!-- Login: the family member's Home Assistant account (the one from their invitation message) -->
+  <div class="login-wrap" id="login-wrap" hidden>
+    <form class="panel card login" id="login" novalidate>
+      <div class="brand light">
+        <span class="logo" aria-hidden="true">N</span>
+        <div><strong>NonnaHub</strong><small data-t="brand_sub"></small></div>
+      </div>
+      <p class="muted" data-t="login_intro"></p>
       <label class="flabel" for="lg-user" data-t="username"></label>
       <input type="text" id="lg-user" autocomplete="username" autocapitalize="none" spellcheck="false" required>
       <label class="flabel" for="lg-pass" data-t="password"></label>
@@ -29,33 +30,55 @@
         <label class="flabel" for="lg-code" data-t="mfa_code"></label>
         <input type="text" id="lg-code" inputmode="numeric" autocomplete="one-time-code">
       </div>
-      <p class="badline" id="lg-error" role="alert"></p>
-      <button type="submit" class="btn big" id="lg-submit" data-t="login"></button>
+      <p class="form-error" id="lg-error" role="alert"></p>
+      <button type="submit" class="btn" id="lg-submit" data-t="login"></button>
+      <label class="lang"><span data-t="language"></span> <select class="lang-select" id="lg-lang"></select></label>
     </form>
+  </div>
 
-    <p class="card badline" id="off" data-t="photos_off" hidden></p>
+  <!-- Photos turned off for this tablet -->
+  <div class="login-wrap" id="off-wrap" hidden>
+    <div class="panel card login">
+      <div class="brand light">
+        <span class="logo" aria-hidden="true">N</span>
+        <div><strong>NonnaHub</strong><small data-t="brand_sub"></small></div>
+      </div>
+      <p class="form-error" data-t="photos_off"></p>
+    </div>
+  </div>
 
-    <section id="app" hidden>
-      <div class="card pick">
-        <label class="btn big go" for="files" id="pick-label">
+  <div class="send" id="app" hidden>
+    <header class="send-bar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">N</span>
+        <div><strong>NonnaHub</strong><small data-t="brand_sub"></small></div>
+      </div>
+      <div class="send-tools">
+        <label class="lang"><span data-t="language"></span> <select class="lang-select" id="nav-lang"></select></label>
+        <button type="button" class="btn ghost small" id="logout" data-t="logout"></button>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="panel card">
+        <header class="panel-head" id="send-head">
+          <div><h1 id="title"></h1><p class="sub" id="choose-help"></p></div>
+        </header>
+
+        <label class="btn pick" for="files">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg>
           <span data-t="choose"></span>
           <input type="file" id="files" accept="image/*" multiple>
         </label>
-        <p class="help" data-t="choose_help"></p>
         <ul class="queue" id="queue" aria-live="polite"></ul>
-      </div>
 
-      <h2 data-t="recent"></h2>
-      <p class="muted" id="empty" data-t="none_yet" hidden></p>
-      <ul class="grid" id="grid"></ul>
-    </section>
-
-    <footer class="foot">
-      <label><span data-t="language"></span> <select id="lang"></select></label>
-      <span id="who"></span>
-      <button type="button" class="btn quiet small" id="logout" data-t="logout" hidden></button>
-    </footer>
-  </main>
+        <h2 data-t="recent"></h2>
+        <p class="muted" id="empty" data-t="none_yet" hidden></p>
+        <ul class="shots" id="grid"></ul>
+        <p class="who" id="who"></p>
+      </section>
+    </main>
+  </div>
   <script src="send.js"></script>
 </body>
 </html>

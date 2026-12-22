@@ -5,7 +5,7 @@ Current focus: **lighter containers and optimization**. Keep this file current w
 Everything earlier (done work, feature plans, deferred items such as Windows as a server, the fresh-install friction log, the installer and dashboard design notes) was cleared on 2026-12-22 to keep this focus. It is in git history: `git show 993d859:docs/ROADMAP.md`.
 
 ## Start here (next session)
-**2026-12-22:** deployed on the maintainer's VPS; baseline below. Done since: Immich machine learning opt-in, housekeeping (log rotation, old images and disabled services removed on update), then **Immich replaced by NonnaHub's own photos** (plan below, phases 1–3; phase 3 on branch `feature/photos-dashboard`). Next: deploy phase 3 (`./INSTALL.sh update` asks before deleting Immich's old database and files), re-measure (idle, `docker system df`), look at the slideshow on the real tablet, an iPhone test; then the Jitsi and Home Assistant items below.
+**2026-12-22:** deployed on the maintainer's VPS. Done since: Immich machine learning opt-in, housekeeping (log rotation, old images and disabled services removed on update), **Immich replaced by NonnaHub's own photos** (deployed; slideshow looks good on the real tablet), stack re-measured (below: ≈ 0.6 GiB RAM, ≈ 5.9 GB of images, down from ≈ 1.5 GiB + 0.8 GiB swap and 10.7 GB), and Jitsi's Java heaps capped (branch `feature/jitsi-memory`). **The size work is done**: what remains below is small or risky, and is only worth it if the call or 24-hour measurements show a problem. Next: a 2- and 3-person call with the caps (jvb memory and CPU), an iPhone test of `/send/`.
 
 Constraints (see CLAUDE.md): work in a git worktree, test risky changes on a throwaway compose project, never weaken the emergency path (Home Assistant, the hub, the webhooks) to save memory.
 
@@ -30,9 +30,23 @@ Constraints (see CLAUDE.md): work in a git worktree, test risky changes on a thr
 
 Data: `data/` 6 MB (HA 5.8 MB), Jitsi volumes a few kB.
 
+**Idle, 10 min after a start, without Immich (2026-12-22, after phase 3 of "Own photos").** Home Assistant, hub and admin restarted by the update; Jitsi up 3 hours. Host: 3.7 GiB RAM, 1.3 GiB available, load ≈ 0.2–0.3 (the other stacks); 9.4 GB of disk free (2.5 GB before this work).
+
+| Container | RAM | Swap | Image (unique) |
+|---|---|---|---|
+| homeassistant | 367 MiB | 0 | 3.57 GB |
+| jitsi-jvb | 117 MiB | 85 MiB | 0.58 GB |
+| jitsi-jicofo | 79 MiB | 69 MiB | 0.37 GB |
+| jitsi-prosody | 31 MiB | 1 MiB | 0.18 GB |
+| jitsi-web | 6 MiB | 10 MiB | 0.44 GB (+ ≈ 0.76 GB of layers shared by the four Jitsi images) |
+| hub, admin | 12 + 17 MiB | 0 | 0.09 + 0.07 GB |
+| **Total** | **≈ 630 MiB** | **≈ 165 MiB** | **≈ 5.9 GB** |
+
+Every container < 1 % CPU. Volumes: Jitsi's only, a few kB. Data: 9 MB (Home Assistant 6.2 MB, its database 588 KB; 8 photos 2.9 MB, ≈ 360 KB each with the thumbnail).
+
 Still to record (same columns, plus host `free -m`/`uptime`; disk with `docker system df -v`, `du -sh <DATA_DIR>/*`, `home-assistant_v2.db`; time of `./INSTALL.sh update` and of a full start until every check is green):
 - [x] Idle, 10 minutes after a start (above; tablet page open not confirmed).
-- [ ] Idle, 10 minutes after a start, without Immich (phase 3 below): same table, to replace the one above.
+- [x] Idle, 10 minutes after a start, without Immich (above).
 - [ ] Idle after 24 h (Home Assistant history growth, logs).
 - [ ] Video call, 2 people (normally peer-to-peer) and 3 people (through the bridge): server CPU and jvb memory, bandwidth (`ifstat`/`vnstat` or `/proc/net/dev`).
 - [ ] Photos: about 100 phone photos sent from `/send/` at once. Peak memory of `admin`, disk used.
@@ -44,7 +58,8 @@ Goal: the default configuration runs only what the tablet, the dashboard and the
 Items 1–2 are moot since Immich was removed (phase 3 of "Own photos" below); kept for the record.
 1. [x] **Immich: no machine learning** (2026-12-22). `immich-machine-learning` is in its own `photos-ml` profile, on only with `ENABLE_PHOTOS_ML=1` in `.env` (no wizard question). The `services` step removes the leftover container, its image and the model cache on existing installs; the `photos` step sets Immich's `machineLearning.enabled` to match. Tested on a throwaway Immich v3.4.2: setting off/on, and a photo uploaded with it off gets its preview, no failed jobs, no errors. Saves ≈ 1 GB of image, ~1 GB of models and up to ~1 GB RAM during imports. Lost: smart search, faces, duplicates, OCR. *Deferred:* the bash/PowerShell fallbacks (no host Python) remove the container but leave the Immich setting on (its jobs then fail quietly); turn it off by hand in Immich's admin settings there.
 2. [-] **Immich: the rest** (dropped: Immich removed). Set through the admin API in the `photos` step (a config file would lock Immich's settings page): job concurrency 1, fewer video transcoding threads, reverse geocoding, map and new-version check off. Smaller Postgres memory (`shared_buffers`). *Keep:* thumbnails/previews (the slideshow shows them), Valkey and Postgres (required), the nightly database dumps (the only backup so far). *To decide:* video transcoding off altogether (some phone videos would then not play in browsers).
-3. [ ] **Jitsi:** cap the Java memory of `jvb` and `jicofo` (`VIDEOBRIDGE_MAX_MEMORY`, `JICOFO_MAX_MEMORY`; the defaults are sized for big servers), turn off what a family call doesn't use (lobby, breakout rooms, moderation, recording, transcription). *Keep:* peer-to-peer for 2-person calls (the video then bypasses the bridge) and VP8 first (`CODEC_ORDER_JVB*`: AV1 first broke video from the tablet, 2026-12-02). All four containers are needed. Check with a real call, 2 and 3 people.
+3. [x] **Jitsi Java memory** (2026-12-22, branch `feature/jitsi-memory`): `jvb` and `jicofo` defaulted to a 3 GB heap each (`-Xmx3072m` in `jvb.sh`/`jicofo.sh` of stable-11031); now `VIDEOBRIDGE_MAX_MEMORY` 512m and `JICOFO_MAX_MEMORY` 256m, overridable with `JVB_MAX_MEMORY`/`JICOFO_MAX_MEMORY` in `.env` (empty = these defaults). Idle use doesn't change (≈ 120 + 80 MiB): the cap bounds a busy call so it can't push Home Assistant into swap. Checked: the flag reaches Java (traced launch, `MaxHeapSize` 512 MiB), `compose config` keeps the shared Jitsi settings. *Not yet:* a real 2- and 3-person call with the caps.
+   [ ] **Jitsi, the rest** (low value): turn off what a family call doesn't use (lobby, breakout rooms, moderation, recording, transcription). *Keep:* peer-to-peer for 2-person calls (the video then bypasses the bridge) and VP8 first (`CODEC_ORDER_JVB*`: AV1 first broke video from the tablet, 2026-12-02). All four containers are needed. Check with a real call, 2 and 3 people.
 4. [ ] **Home Assistant:** replace `default_config:` in `homeassistant/configuration.yaml` with an explicit list.
    - *Remove:* voice assistant (`assist_pipeline`, `conversation`), discovery (`bluetooth`, `dhcp`, `ssdp`, `usb`, `zeroconf`), `cloud`, `energy`, `go2rtc`, `stream`, and `history` if nothing shows it.
    - *Keep:* `mobile_app` (every alert to the family), `webhook` (emergency and calls), `logbook` (recent activity on the NonnaHub dashboard), `frontend`, and what the admin dashboard uses (`person`, picture upload, `config`). Check that removed integrations are not pulled back in as dependencies.
@@ -52,7 +67,8 @@ Items 1–2 are moot since Immich was removed (phase 3 of "Own photos" below); k
    - Existing installs keep their own `configuration.yaml` (copied on first run only): decide whether `update` offers the change. Families who also use Home Assistant for their home need a documented way back to `default_config:`.
    - Test on a throwaway container: onboarding, token, reverse proxy, phone registration, notification, emergency, ring.
 5. [x] **All containers: log rotation** (2026-12-22): json-file, 3 × 10 MB per container, in the `x-common` anchor (applied on the next `update`, which recreates every container once). *Still open:* memory limits only once measured, with a wide margin: a limit that kills Home Assistant would break the emergency button.
-6. [ ] Then: choose between light by default with opt-ins, or an installer question (preferred: light by default, no extra question); apply it to existing installs on `update` without overriding settings the family changed; update the requirements in the README and docs (en + fr) with the measured numbers.
+6. [x] **Requirements** in the README (en + fr) updated to the measured numbers (2 GB RAM, 10 GB disk, 2026-12-22).
+7. [-] *Dropped unless a measurement asks for it:* choosing between light by default with opt-ins, or an installer question (preferred: light by default, no extra question); apply it to existing installs on `update` without overriding settings the family changed; update the requirements in the README and docs (en + fr) with the measured numbers.
 
 ## Own photos instead of Immich
 Why: Immich is the largest part of the stack (≈ 3.5 GB of images with Postgres, valkey and kiosk; ≈ 840 MiB RAM + 470 MiB swap idle here) and NonnaHub uses one album and a slideshow of it. Also: one account per family member instead of two, no Immich admin/API-key step, two fewer DNS names (`photos.`, `slideshow.`), no Immich version bumps. Lost: the Immich app's camera-roll backup, a family photo library, videos (at first). Decided 2026-12-22; no migration needed (Immich held no real photos).

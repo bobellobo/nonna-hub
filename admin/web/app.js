@@ -140,7 +140,7 @@
       status: "État", family: "Famille", refresh: "Actualiser",
       photos: "Photos", photos_count: { one: "{n} photo", other: "{n} photos" }, photos_free: "{size} libres sur le serveur",
       photos_all: "Photos disponibles", photos_none: "Pas encore de photos : utilisez le lien ci-dessus pour en ajouter.",
-      send_title: "Comment la famille envoyer des photos",
+      send_title: "Comment envoyer des photos",
       send_help: "Chaque membre de la famille ouvre ce lien sur son téléphone et se connecte avec son propre compte. Les photos apparaissent sur la tablette de {senior} en quelques minutes.",
       photo_from: "De {name}", photo_delete: "Supprimer",
       photo_delete_confirm: "Supprimer cette photo du diaporama de {senior} ? C'est définitif.",

@@ -1,0 +1,33 @@
+/* The family's "Send a photo" page (phones). Tokens and components come from /nonna.css. */
+body { margin: 0; background: var(--n-bg); color: var(--n-text); font-family: var(--n-font); line-height: var(--n-lh); }
+.wrap { max-width: 40rem; margin: 0 auto; padding: var(--n-s4); }
+.top { display: flex; align-items: center; gap: var(--n-s3); margin: var(--n-s2) 0 var(--n-s4); }
+.top h1 { margin: 0; font-size: var(--n-fs-xl); line-height: 1.2; }
+.logo { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: var(--n-r-md);
+  background: var(--n-photos); color: var(--n-on-colour); font-weight: 800; font-size: var(--n-fs-lg); }
+.card { margin-bottom: var(--n-s4); }
+form.card input { width: 100%; box-sizing: border-box; margin-bottom: var(--n-s3); }
+form.card .btn { width: 100%; }
+.muted { color: var(--n-muted); }
+
+.pick .btn { display: flex; width: 100%; box-sizing: border-box; justify-content: center; cursor: pointer; }
+.pick input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pick .btn:focus-within { outline: 3px solid var(--n-focus); outline-offset: 3px; }
+.queue { list-style: none; margin: var(--n-s3) 0 0; padding: 0; }
+.queue:empty { display: none; }
+.queue li { display: flex; align-items: center; gap: var(--n-s3); padding: var(--n-s2) 0; border-top: 1px solid var(--n-line); }
+.queue img { width: 3rem; height: 3rem; object-fit: cover; border-radius: var(--n-r-sm); background: var(--n-surface-2); }
+.queue .state { flex: 1; }
+
+h2 { font-size: var(--n-fs-lg); margin: var(--n-s5) 0 var(--n-s3); }
+.grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--n-s3);
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+.grid li { background: var(--n-surface); border: 1px solid var(--n-line); border-radius: var(--n-r-md); overflow: hidden; }
+.grid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--n-surface-2); }
+.grid .meta { padding: var(--n-s2); font-size: var(--n-fs-sm); }
+.grid .meta .btn { margin-top: var(--n-s2); width: 100%; }
+
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--n-s3); margin-top: var(--n-s6);
+  padding-top: var(--n-s4); border-top: 1px solid var(--n-line); font-size: var(--n-fs-sm); color: var(--n-muted); }
+.foot #who { flex: 1; }
+.foot select { width: auto; }

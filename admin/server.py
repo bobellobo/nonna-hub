@@ -7,8 +7,12 @@ hub's Caddy (docker/hub/Caddyfile). It also serves the cookie-gated tablet endpo
 Login: a Home Assistant admin account (HA's own login flow; the HA session is revoked at once).
 The dashboard then keeps its own session cookie and does its work with HA_TOKEN / IMMICH_API_KEY.
 It never logs request paths, passwords or tokens.
+
+It also serves the family's "Send a photo" page at <hub URL>/send/ (any Home Assistant user, own
+long session cookie on Path=/send; storage in photos.py).
 """
 
+import base64
 import hashlib
 import hmac
 import json
@@ -25,6 +29,7 @@ from pathlib import Path
 
 import family
 import ha
+import photos
 import qr
 import settings
 
@@ -35,8 +40,15 @@ FILES = {  # the only files served
     "style.css": ("style.css", "text/css; charset=utf-8"),
     "favicon.svg": ("favicon.svg", "image/svg+xml"),
 }
+SEND_FILES = {  # the family's "Send a photo" page, at /send/
+    "": ("send/index.html", "text/html; charset=utf-8"),
+    "send.js": ("send/send.js", "text/javascript; charset=utf-8"),
+    "send.css": ("send/send.css", "text/css; charset=utf-8"),
+    "favicon.svg": ("favicon.svg", "image/svg+xml"),
+}
 SESSION_HOURS = 12
 COOKIE = "nonna_admin"
+FAMILY_COOKIE = "nonna_family"
 MAX_PHOTO = 8 * 1024 * 1024
 CSP = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
@@ -95,6 +107,27 @@ class State:
 
 
 S = State()
+FAMILY = photos.Sessions()
+
+
+def ha_user_exists(user_id):
+    """For family sessions: True/False, or None when Home Assistant can't say right now."""
+    try:
+        with ha.Ws(env("HA_TOKEN")) as ws:
+            return any(u["id"] == user_id and u.get("is_active", True) for u in ws.call("config/auth/list"))
+    except (OSError, ha.HaError):
+        return None
+
+
+def end_family_sessions(person_id):
+    """A family member removed or given a new password: their phones must log in again."""
+    try:
+        with ha.Ws(env("HA_TOKEN")) as ws:
+            _, user = family._person_and_user(ws, person_id)
+    except (OSError, ha.HaError, LookupError):
+        return
+    if user:
+        FAMILY.end_user(user["id"])
 
 
 def cookies(header):
@@ -263,6 +296,7 @@ def api_note(body):
 def api_remove(pid, body):
     """Remove a family member (HA user, person, phones) and, if asked, their Immich account."""
     im_user = im_down = None
+    end_family_sessions(pid)
     if body.get("immich") and family.photos_on():
         with ha.Ws(env("HA_TOKEN")) as ws:
             person, _ = family._person_and_user(ws, pid)
@@ -283,6 +317,7 @@ def api_remove(pid, body):
 
 
 def api_password(pid, body):
+    end_family_sessions(pid)
     """New password for a family member, in Home Assistant and in their Immich account."""
     password = str(body.get("password", "")) or family.readable_password()
     if len(password) < 8 or " " in password:
@@ -470,6 +505,10 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return {}
 
+    def family_cookie(self, token, max_age):
+        return "; ".join([f"{FAMILY_COOKIE}={token}", "Path=/send", "HttpOnly", "SameSite=Strict", "Secure",
+                          f"Max-Age={max_age}"])
+
     def session_cookie(self, token, max_age):
         attrs = [f"{COOKIE}={token}", "Path=/admin", "HttpOnly", "SameSite=Strict", "Secure",
                  f"Max-Age={max_age}"]
@@ -497,6 +536,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.tablet(method, path)
             if path == "/admin":
                 return self.send(308, b"", headers={"Location": "/admin/"})
+            if path == "/send":
+                return self.send(308, b"", headers={"Location": "/send/"})
+            if path.startswith("/send/"):
+                return self.send_page(method, path[len("/send/"):])
             if not path.startswith("/admin/"):
                 return self.send(404, {"error": "not found"})
             rest = path[len("/admin/"):]
@@ -542,6 +585,93 @@ class Handler(BaseHTTPRequestHandler):
         if not data:
             return self.send(404, {"error": "no photo"})
         self.send(200, data, ctype, {"Cache-Control": "private, max-age=300"})
+
+    # -- the family's "Send a photo" page
+    def send_page(self, method, rest):
+        if method == "GET" and rest in SEND_FILES:
+            name, ctype = SEND_FILES[rest]
+            headers = {"Content-Security-Policy": CSP, "X-Frame-Options": "DENY"}
+            return self.send(200, (WEB_DIR / name).read_bytes(), ctype, headers)
+        if not rest.startswith("api/"):
+            return self.send(404, {"error": "not found"})
+        rest = rest[4:]
+        if method != "GET" and self.headers.get("X-NonnaHub") != "1":
+            return self.send(404, {"error": "not found"})
+        token = cookies(self.headers.get("Cookie")).get(FAMILY_COOKIE)
+        on = env("ENABLE_PHOTOS") == "1"
+        if rest == "login" and method == "POST":
+            return self.family_login()
+        s = FAMILY.get(token, ha_user_exists)
+        if rest == "session" and method == "GET":
+            return self.send(200, {"user": s["name"] if s else None, "lang": env("NONNA_LANG") or "en",
+                                   "senior": settings.senior(), "photos": on})
+        if rest == "logout" and method == "POST":
+            FAMILY.end(token)
+            return self.send(200, {"ok": True}, headers={"Set-Cookie": self.family_cookie("", 0)})
+        if not s:
+            return self.send(401, {"error": "login"})
+        if not on:
+            return self.send(403, {"error": "photos_off"})
+        if rest == "photos" and method == "GET":
+            mine = s["user"]
+            return self.send(200, [{"id": p["id"], "name": p.get("name", ""), "at": p.get("at", 0),
+                                    "mine": p.get("by") == mine} for p in photos.listing(60)])
+        if rest == "photos" and method == "POST":
+            try:
+                data = json.loads(self.body(limit=MAX_PHOTO) or b"{}")
+                photo = base64.b64decode(data["photo"], validate=True)
+                thumb = base64.b64decode(data["thumb"], validate=True)
+            except (ValueError, KeyError, TypeError):
+                return self.send(422, {"error": "not_jpeg"})
+            try:
+                entry = photos.add(photo, thumb, s["user"], s["name"])
+            except photos.PhotoError as e:
+                return self.send(413 if e.code in ("too_big", "disk_full", "too_many") else 422,
+                                 {"error": e.code})
+            log("photo received")
+            return self.send(200, {"id": entry["id"]})
+        parts = rest.split("/")  # photos / <id> / thumb|delete
+        if len(parts) == 3 and parts[0] == "photos" and photos.valid_id(parts[1]):
+            if parts[2] == "thumb" and method == "GET":
+                data = photos.file(parts[1], thumb=True)
+                if not data:
+                    return self.send(404, {"error": "not found"})
+                return self.send(200, data, "image/jpeg", {"Cache-Control": "private, max-age=86400"})
+            if parts[2] == "delete" and method == "POST":
+                if photos.remove(parts[1], s["user"]):
+                    log("photo removed by its sender")
+                    return self.send(200, {"ok": True})
+                return self.send(404, {"error": "not found"})
+        self.send(404, {"error": "not found"})
+
+    def family_login(self):
+        """Any active Home Assistant user (the family's own account, or an administrator)."""
+        wait = S.throttled()
+        if wait:
+            return self.send(429, {"error": "throttled", "wait": wait})
+        body = self.json_body()
+        username = str(body.get("username", "")).strip().casefold()
+        password = str(body.get("password", ""))
+        code = str(body.get("code", "")).strip() or None
+        if not username or not password:
+            return self.send(422, {"error": "invalid_auth"})
+        try:
+            access, refresh = ha.login(username, password, code)
+        except ha.LoginError as e:
+            if e.code in ("invalid_auth", "invalid_code"):
+                S.failed()
+                log("failed family login")
+            return self.send(401 if e.code != "login_failed" else 503, {"error": e.code})
+        try:
+            with ha.Ws(access) as ws:
+                me = ws.call("auth/current_user")
+        finally:
+            ha.revoke(refresh)
+        name = me.get("name") or username
+        token = FAMILY.new(me["id"], name, me.get("is_admin"))
+        log("family login")
+        self.send(200, {"user": name},
+                  headers={"Set-Cookie": self.family_cookie(token, photos.SESSION_DAYS * 86400)})
 
     def admin_api(self, method, rest):
         token = cookies(self.headers.get("Cookie")).get(COOKIE)

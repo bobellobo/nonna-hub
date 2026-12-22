@@ -1,33 +1,46 @@
-/* The family's "Send a photo" page (phones). Tokens and components come from /nonna.css. */
-body { margin: 0; background: var(--n-bg); color: var(--n-text); font-family: var(--n-font); line-height: var(--n-lh); }
-.wrap { max-width: 40rem; margin: 0 auto; padding: var(--n-s4); }
-.top { display: flex; align-items: center; gap: var(--n-s3); margin: var(--n-s2) 0 var(--n-s4); }
-.top h1 { margin: 0; font-size: var(--n-fs-xl); line-height: 1.2; }
-.logo { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: var(--n-r-md);
-  background: var(--n-photos); color: var(--n-on-colour); font-weight: 800; font-size: var(--n-fs-lg); }
-.card { margin-bottom: var(--n-s4); }
-form.card input { width: 100%; box-sizing: border-box; margin-bottom: var(--n-s3); }
-form.card .btn { width: 100%; }
-.muted { color: var(--n-muted); }
+/* The family's "Send a photo" page (/send/): its own layout only. The look (ink borders, hard
+   shadows, mono labels, the red highlighter) comes from the dashboard's style.css. */
 
-.pick .btn { display: flex; width: 100%; box-sizing: border-box; justify-content: center; cursor: pointer; }
-.pick input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.pick .btn:focus-within { outline: 3px solid var(--n-focus); outline-offset: 3px; }
-.queue { list-style: none; margin: var(--n-s3) 0 0; padding: 0; }
+/* A brand bar like the dashboard's on a phone: brand on the left, language and log out right. */
+.send-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: .8rem;
+  background: var(--n-surface); border-bottom: var(--bw) solid var(--ink);
+}
+.send-bar .brand { border-bottom: 0; padding: .8rem 1rem; }
+.send-tools { display: flex; align-items: center; gap: .8rem; padding: .6rem 1rem; flex-wrap: wrap; justify-content: flex-end; }
+
+.send .panel { max-width: 720px; }
+
+/* The one thing to do: a big button (the file input inside it, invisible but focusable). */
+.pick {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: .7rem;
+  width: 100%; min-height: 72px; font-size: 1.05rem; cursor: pointer; box-sizing: border-box;
+}
+.pick .icon-svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 2; }
+.pick input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.pick:focus-within { outline: 3px solid var(--n-focus); outline-offset: 3px; }
+.pick:has(input:disabled) { opacity: .45; box-shadow: none; transform: none; cursor: default; }
+
+/* What is being sent: one ruled row per photo, like the status page's facts. */
+.queue { list-style: none; margin: 1rem 0 0; padding: 0; }
 .queue:empty { display: none; }
-.queue li { display: flex; align-items: center; gap: var(--n-s3); padding: var(--n-s2) 0; border-top: 1px solid var(--n-line); }
-.queue img { width: 3rem; height: 3rem; object-fit: cover; border-radius: var(--n-r-sm); background: var(--n-surface-2); }
-.queue .state { flex: 1; }
+.queue li { display: flex; align-items: center; gap: .8rem; padding: .55rem 0; border-bottom: 1px solid var(--ink); }
+.queue li:first-child { border-top: 1px solid var(--ink); }
+.queue img { width: 3rem; height: 3rem; object-fit: cover; border: var(--bw) solid var(--ink); background: var(--n-surface-2); }
+.queue .state { flex: 1; font-weight: 600; }
+.queue .state.okline, .queue .state.badline { font-family: var(--mono); font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; }
 
-h2 { font-size: var(--n-fs-lg); margin: var(--n-s5) 0 var(--n-s3); }
-.grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--n-s3);
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
-.grid li { background: var(--n-surface); border: 1px solid var(--n-line); border-radius: var(--n-r-md); overflow: hidden; }
-.grid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--n-surface-2); }
-.grid .meta { padding: var(--n-s2); font-size: var(--n-fs-sm); }
-.grid .meta .btn { margin-top: var(--n-s2); width: 100%; }
+/* Recent photos: prints pinned on the sheet. */
+.shots { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.shots li { background: var(--n-surface); border: var(--bw) solid var(--ink); box-shadow: 4px 4px 0 var(--ink); display: flex; flex-direction: column; }
+.shots img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--n-surface-2); border-bottom: var(--bw) solid var(--ink); }
+.shots .meta { padding: .5rem .6rem .6rem; display: grid; gap: .15rem; flex: 1; }
+.shots .meta strong { font-family: var(--serif); font-size: 1.1rem; line-height: 1.15; }
+.shots .meta .muted { font-family: var(--mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
+.shots .meta .btn { margin-top: .4rem; width: 100%; }
+.send .who { margin-top: 1.6rem; }
 
-.foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--n-s3); margin-top: var(--n-s6);
-  padding-top: var(--n-s4); border-top: 1px solid var(--n-line); font-size: var(--n-fs-sm); color: var(--n-muted); }
-.foot #who { flex: 1; }
-.foot select { width: auto; }
+@media (max-width: 820px) {
+  .send-tools .lang > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+}

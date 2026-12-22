@@ -1,10 +1,11 @@
-/* NonnaHub admin dashboard. Tokens and shared components (.btn, .card, fields, .badge, .dot,
+/* NonnaHub admin dashboard, also used by the family's "Send a photo" page (/send/, plus
+   send/send.css for its own layout). Tokens and shared components (.btn, .card, fields, .badge, .dot,
    status lines, .face) come from /nonna.css, served by the hub and loaded first.
 
    Look: between web brutalism and a blueprint. Light = a white drawing sheet on a faint blue grid,
    black ink, thick borders, square corners, hard offset shadows, Times headings, mono labels,
-   blue underlined links, an brick-red highlighter. Dark = the same drawing as a blueprint: white ink
-   on a blue sheet, brick-red accents. Everything is overridden here, for the dashboard only: the tablet keeps
+   blue underlined links, a vivid red highlighter. Dark = the same drawing as a blueprint: white ink
+   on a blue sheet, red accents. Everything is overridden here, for the dashboard only: the tablet keeps
    nonna.css as it is. No web fonts (the CSP allows 'self' only): system serif and mono. */
 
 /* Same selector weight as nonna.css's dark block, and loaded after it, so these win. */
@@ -12,7 +13,7 @@
   --serif: "Times New Roman", Times, "Liberation Serif", Georgia, serif;
   --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
   --ink: #1a1a1a;
-  --hl: #d9826e;            /* brick-red highlighter: current section, logo, selection */
+  --hl: #ff4433;            /* vivid red highlighter: current section, logo, selection (5:1 with --hl-ink) */
   --hl-ink: #1a1a1a;
   --grid: rgba(63, 95, 181, .07);
   --grid-major: rgba(63, 95, 181, .14);
@@ -40,7 +41,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --ink: #f4f6fb;
-    --hl: #e08a76;
+    --hl: #ff7a6b;
     --hl-ink: #1b2d52;
     --grid: rgba(255, 255, 255, .05);
     --grid-major: rgba(255, 255, 255, .11);
@@ -52,7 +53,7 @@
     --n-text: #f4f6fb;
     --n-muted: #c3cde3;
     --n-line: #f4f6fb;
-    --n-accent: #e08a76;
+    --n-accent: #ff7a6b;
     --n-accent-text: #1b2d52;
     --n-ok: #7dffb0;
     --n-warn: #ffbf5e;
@@ -60,7 +61,7 @@
     --n-ok-bg: #22504f;
     --n-warn-bg: #4b4238;
     --n-bad-bg: #533549;
-    --n-focus: #e08a76;
+    --n-focus: #ff7a6b;
   }
 }
 

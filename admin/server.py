@@ -44,6 +44,7 @@ SEND_FILES = {  # the family's "Send a photo" page, at /send/
     "": ("send/index.html", "text/html; charset=utf-8"),
     "send.js": ("send/send.js", "text/javascript; charset=utf-8"),
     "send.css": ("send/send.css", "text/css; charset=utf-8"),
+    "style.css": ("style.css", "text/css; charset=utf-8"),  # the dashboard's look, shared
     "favicon.svg": ("favicon.svg", "image/svg+xml"),
 }
 SESSION_HOURS = 12

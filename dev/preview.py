@@ -49,7 +49,8 @@ import qr  # noqa: E402
 ADMIN_CSP = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; "
              "connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
 ADMIN_FILES = {"": "index.html", "app.js": "app.js", "style.css": "style.css", "favicon.svg": "favicon.svg"}
-SEND_FILES = {"": "send/index.html", "send.js": "send/send.js", "send.css": "send/send.css", "favicon.svg": "favicon.svg"}
+SEND_FILES = {"": "send/index.html", "send.js": "send/send.js", "send.css": "send/send.css", "style.css": "style.css",
+              "favicon.svg": "favicon.svg"}
 TABLET_KEY = "preview-not-a-secret"
 SAMPLE_CARE, SAMPLE_PHOTOS = "https://care.example.org/", "https://photos.example.org/"
 RING_SINCE = "2026-12-04T10:00:00.000000+00:00"

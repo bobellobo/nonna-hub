@@ -107,6 +107,15 @@ health() {
 start_stack() {
   bold "Downloading images (first time can take several minutes)"
   compose pull
+  # The admin container used to run as root: hand its files to NONNA_UID once (Docker, no sudo).
+  local uid; uid=$(env_get NONNA_UID)
+  if [[ "$uid" =~ ^[1-9][0-9]*$ ]]; then
+    local data; data="$DOCKER_DIR/$(env_get DATA_DIR)"
+    mkdir -p "$data/admin" "$data/photos"
+    if [[ -n "$(find "$data/admin" "$data/photos" ! -uid "$uid" -print -quit 2>/dev/null)" ]]; then
+      compose run --rm --no-deps --user 0:0 --entrypoint chown admin -R "$uid:$(env_get NONNA_GID)" /data /photos >/dev/null 2>&1 || true
+    fi
+  fi
   bold "Starting NonnaHub"
   local out
   if ! out=$(compose up -d --remove-orphans 2>&1); then

@@ -15,7 +15,7 @@
 	handle /config.json {
 		header Content-Type application/json
 		header Cache-Control no-store
-		respond `{"lang":"{$NONNA_LANG}","seniorName":"{$SENIOR_NAME}","meetUrl":"{$TABLET_MEET_URL}","photosUrl":"{$TABLET_PHOTOS_URL}","cookieDomain":"{$COOKIE_DOMAIN}","careUrl":"{$CARE_URL}"}` 200
+		respond `{"lang":"{$NONNA_LANG}","seniorName":"{$SENIOR_NAME}","meetUrl":"{$TABLET_MEET_URL}","photosUrl":"{$TABLET_PHOTOS_URL}","ownPhotos":"{$ENABLE_PHOTOS}","cookieDomain":"{$COOKIE_DOMAIN}","careUrl":"{$CARE_URL}"}` 200
 	}
 
 	# Admin dashboard (admin/server.py, the `admin` container). It has its own login.
@@ -86,8 +86,9 @@
 			}
 
 			# The family members the tablet can call (names and photos), the settings changed in the
-			# dashboard, and the tablet's "I'm online" signal: served by the admin container.
-			@admin_api path /api/contacts /api/contacts/* /api/settings /api/hello
+			# dashboard, the tablet's "I'm online" signal and the family's photos (/send/): served by
+			# the admin container.
+			@admin_api path /api/contacts /api/contacts/* /api/settings /api/hello /api/slides /api/slides/*
 			handle @admin_api {
 				reverse_proxy admin:8000 {
 					header_up -X-Forwarded-For

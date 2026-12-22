@@ -2,7 +2,7 @@
 
 Runs in the `admin` container (docker-compose.yml) and is reached at <hub URL>/admin/ through the
 hub's Caddy (docker/hub/Caddyfile). It also serves the cookie-gated tablet endpoints
-/api/contacts, /api/settings and /api/hello. Stdlib only.
+/api/contacts, /api/settings, /api/hello and /api/slides (the family's photos). Stdlib only.
 
 Login: a Home Assistant admin account (HA's own login flow; the HA session is revoked at once).
 The dashboard then keeps its own session cookie and does its work with HA_TOKEN / IMMICH_API_KEY.
@@ -572,6 +572,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, tablet_contacts())
         if path == "/api/settings" and method == "GET":
             return self.send(200, settings.for_tablet())
+        if path == "/api/slides" and method == "GET":  # the family's photos, newest first
+            if env("ENABLE_PHOTOS") != "1":
+                return self.send(200, {"photos": []})
+            return self.send(200, {"photos": [{"id": p["id"], "name": p.get("name", ""), "at": p.get("at", 0),
+                                               "w": p.get("w"), "h": p.get("h")} for p in photos.listing()]})
+        if path.startswith("/api/slides/") and path.endswith(".jpg") and method == "GET":
+            data = photos.file(path[len("/api/slides/"):-4]) if env("ENABLE_PHOTOS") == "1" else None
+            if not data:
+                return self.send(404, {"error": "not found"})
+            # IDs never change content: the tablet's cache keeps them (an old tablet, a slow line)
+            return self.send(200, data, "image/jpeg", {"Cache-Control": "private, max-age=31536000, immutable"})
         parts = path.strip("/").split("/")  # api / contacts / <id> / photo
         if method == "GET" and len(parts) == 4 and parts[1] == "contacts" and parts[3] == "photo":
             known = {c["id"] for c in tablet_contacts()}

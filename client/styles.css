@@ -389,6 +389,23 @@ button.tile:active {
 .photos-screen { z-index: 41; background: #000; }
 
 .photos-frame { width: 100%; height: 100%; border: 0; display: block; }
+.photos-frame[hidden] { display: none; }
+
+/* The family's photos: two layers that fade into each other, the whole photo always visible. */
+.slides { position: absolute; inset: 0; overflow: hidden; cursor: pointer; }
+.slides[hidden] { display: none; }
+.slide {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; opacity: 0; transition: opacity 1.2s ease;
+}
+.slide.on { opacity: 1; }
+.slide-from {
+  position: absolute; left: var(--n-s5); bottom: var(--n-s5); margin: 0;
+  padding: var(--n-s2) var(--n-s4); border-radius: var(--n-r-md);
+  background: rgba(0, 0, 0, 0.55); color: #fff;
+  font-size: var(--n-fs-xl); font-weight: 700;
+}
+.slide-from:empty { display: none; }
 
 .photos-home {
   position: absolute;

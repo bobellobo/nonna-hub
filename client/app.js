@@ -9,6 +9,8 @@
   const CALL_NO_ANSWER_MS = 60 * 1000;
   const RING_POLL_MS = 5 * 1000;
   const PHOTOS_CHECK_TIMEOUT_MS = 4 * 1000;
+  const SLIDE_MS = 8 * 1000; // each of the family's photos stays this long
+  const SLIDES_REFRESH_MS = 5 * 60 * 1000; // photos sent while the slideshow runs join it
   const CONTACTS_TIMEOUT_MS = 2500;
   const CONTACTS_FRESH_MS = 60 * 1000;
   const CONTACTS_REFRESH_MS = 10 * 60 * 1000;
@@ -18,7 +20,7 @@
   const SETTINGS_REFRESH_MS = 2 * 60 * 1000;
   const SETTINGS_CACHE_KEY = "nonna.settings";
 
-  let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", cookieDomain: "", careUrl: "", showCall: true, showPhotos: true };
+  let config = { lang: "en", seniorName: "", meetUrl: "", photosUrl: "", ownPhotos: "", cookieDomain: "", careUrl: "", showCall: true, showPhotos: true };
   let settingsApplied = ""; // the dashboard's settings this page was drawn with (JSON)
   let t = window.NONNA_I18N.en;
 
@@ -91,7 +93,7 @@
   // always there. A hidden Video call button still lets the family ring the tablet.
   function showTiles() {
     const callOn = !!config.meetUrl && config.showCall;
-    const photosOn = !!config.photosUrl && config.showPhotos;
+    const photosOn = photosSetUp() && config.showPhotos;
     $("tile-call").hidden = !callOn;
     $("tile-photos").hidden = !photosOn;
     $("grid").dataset.main = String((callOn ? 1 : 0) + (photosOn ? 1 : 0));
@@ -565,18 +567,118 @@
     }
   }
 
+  // The family's own photos (sent from <hub>/send/) come first; the Immich slideshow is the
+  // fallback while an install still has it and no photo of its own yet.
+  function photosSetUp() {
+    return config.ownPhotos === "1" || !!config.photosUrl;
+  }
+
+  // The family's photos, newest first: an array, or null when they can't be fetched.
+  async function loadSlides() {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), PHOTOS_CHECK_TIMEOUT_MS);
+    try {
+      const res = await fetch("api/slides", { cache: "no-store", credentials: "same-origin", signal: ctrl.signal });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return Array.isArray(data && data.photos) ? data.photos : null;
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function openPhotos() {
-    if (!config.photosUrl || !config.showPhotos) return;
-    if (await albumIsEmpty()) {
-      openModal(t.noPhotosTitle, t.noPhotosBody, [{ label: t.ok, onClick: closeModal }]);
+    if (!photosSetUp() || !config.showPhotos) return;
+    const own = config.ownPhotos === "1" ? await loadSlides() : [];
+    if (own && own.length) {
+      startSlides(own);
       return;
     }
-    $("photos-frame").src = config.photosUrl;
+    if (config.photosUrl) {
+      if (await albumIsEmpty()) {
+        openModal(t.noPhotosTitle, t.noPhotosBody, [{ label: t.ok, onClick: closeModal }]);
+        return;
+      }
+      $("photos-frame").src = config.photosUrl;
+      $("photos-frame").hidden = false;
+      $("photos-screen").hidden = false;
+      return;
+    }
+    if (own === null) openModal(t.photosErrorTitle, t.photosErrorBody, [{ label: t.ok, onClick: closeModal }]);
+    else openModal(t.noPhotosTitle, t.noPhotosBody, [{ label: t.ok, onClick: closeModal }]);
+  }
+
+  // --- The family's photos: newest first, then round again; a touch shows the next one.
+  let slides = null; // { list, i, front, timer, refresh }
+
+  function startSlides(list) {
+    slides = { list, i: -1, front: $("slide-a"), timer: null, refresh: setInterval(refreshSlides, SLIDES_REFRESH_MS) };
+    $("slides").hidden = false;
     $("photos-screen").hidden = false;
+    nextSlide();
+  }
+
+  async function nextSlide() {
+    const s = slides;
+    if (!s || s.loading) return; // a touch while the next photo loads: that one is coming
+    clearTimeout(s.timer);
+    s.loading = true;
+    // The next photo that loads; a broken one is skipped (at most one round of tries).
+    for (let tries = 0; tries < s.list.length; tries++) {
+      s.i = (s.i + 1) % s.list.length;
+      const p = s.list[s.i];
+      const back = s.front === $("slide-a") ? $("slide-b") : $("slide-a");
+      back.src = "api/slides/" + encodeURIComponent(p.id) + ".jpg";
+      try {
+        await back.decode();
+      } catch (e) {
+        if (slides !== s) return;
+        continue;
+      }
+      if (slides !== s) return; // closed meanwhile
+      back.classList.add("on");
+      s.front.classList.remove("on");
+      s.front = back;
+      $("slide-from").textContent = p.name ? format(t.photoFrom, { who: p.name }) : "";
+      break;
+    }
+    s.loading = false;
+    s.timer = setTimeout(nextSlide, SLIDE_MS);
+  }
+
+  async function refreshSlides() {
+    const s = slides;
+    const list = await loadSlides();
+    if (!s || slides !== s || !list || !list.length) return;
+    const current = s.list[s.i] && s.list[s.i].id;
+    const known = new Set(s.list.map((p) => p.id));
+    const fresh = list.filter((p) => !known.has(p.id));
+    // New photos come next; the rest keep their place.
+    s.list = list.filter((p) => known.has(p.id));
+    const at = Math.max(0, s.list.findIndex((p) => p.id === current));
+    s.list.splice(at + 1, 0, ...fresh);
+    s.i = at;
+  }
+
+  function stopSlides() {
+    if (!slides) return;
+    clearTimeout(slides.timer);
+    clearInterval(slides.refresh);
+    slides = null;
+    ["slide-a", "slide-b"].forEach((id) => {
+      $(id).classList.remove("on");
+      $(id).removeAttribute("src");
+    });
+    $("slide-from").textContent = "";
+    $("slides").hidden = true;
   }
 
   function closePhotos() {
+    stopSlides();
     $("photos-screen").hidden = true;
+    $("photos-frame").hidden = true;
     $("photos-frame").removeAttribute("src");
     $("photos-frame").src = "about:blank"; // stops the slideshow
   }
@@ -686,6 +788,7 @@
     $("pick-back").onclick = closePicker;
     $("tile-photos").onclick = openPhotos;
     $("photos-home").onclick = closePhotos;
+    $("slides").onclick = () => { if (slides) nextSlide(); };
     $("tile-emergency").onclick = openEmergency;
     $("call-hangup").onclick = hangUp;
     $("ring-answer").onclick = answerRing;

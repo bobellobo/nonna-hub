@@ -534,6 +534,23 @@ def docker_size(text):
     return int(float(m[1]) * units[m[2]]) if m else 0
 
 
+def give_back_admin_files(v):
+    """The admin container used to run as root: hand its files (data/admin, data/photos) to
+    NONNA_UID, once, through Docker (no sudo needed). Before `up`, so it can write them."""
+    uid, gid = v.get("NONNA_UID", ""), v.get("NONNA_GID", "")
+    if not uid.isdigit() or not gid.isdigit() or uid == "0":
+        return
+    data = (wizard.DOCKER_DIR / (v.get("DATA_DIR") or "../data")).resolve()
+    dirs = [data / "admin", data / "photos"]
+    for d in dirs:
+        d.mkdir(parents=True, exist_ok=True)
+    if all(os.stat(os.path.join(root, f)).st_uid == int(uid)
+           for d in dirs for root, subdirs, files in os.walk(d) for f in [*files, *subdirs]):
+        return
+    compose("run", "--rm", "--no-deps", "--user", "0:0", "--entrypoint", "chown", "admin",
+            "-R", f"{uid}:{gid}", "/data", "/photos")
+
+
 def docker_free_bytes():
     """Free space where Docker keeps its images (its folder itself is often root-only)."""
     p = subprocess.run(["docker", "info", "-f", "{{.DockerRootDir}}|{{.OperatingSystem}}"],
@@ -960,6 +977,7 @@ class ServicesStep(Step):
         if free is not None and free < 5e9:
             ui.warn(t["sv_disk_low"].format(free=gigabytes(free)))
         before = project_image_ids()  # to remove the ones this update replaces
+        give_back_admin_files(v)
         ui.say("  " + t["sv_pull"])
         ui.run(["docker", "compose", "pull"], cwd=wizard.DOCKER_DIR)
         ui.say("  " + t["sv_up"])

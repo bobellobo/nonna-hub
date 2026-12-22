@@ -32,6 +32,7 @@ services:
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
       TABLET_MEET_URL: ${TABLET_MEET_URL:-}
       TABLET_PHOTOS_URL: ${TABLET_PHOTOS_URL:-}
+      ENABLE_PHOTOS: ${ENABLE_PHOTOS:-0}  # the family's own photos (/send/), shown by the tablet
       CARE_URL: ${CARE_URL:-}  # shown to a family member who opens this page by mistake
       HA_TOKEN: ${HA_TOKEN:-}
       IMMICH_API_KEY: ${IMMICH_API_KEY:-}
@@ -50,6 +51,8 @@ services:
     <<: *common
     image: python:${ADMIN_PYTHON_VERSION:-3.12.16-alpine3.24}
     container_name: nonna-admin
+    # The owner of DATA_DIR (installer-derived), so photos and settings aren't root's files.
+    user: "${NONNA_UID:-0}:${NONNA_GID:-0}"
     command: ["python", "-u", "/app/server.py"]
     environment:
       PYTHONDONTWRITEBYTECODE: 1

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1a5fb4">
+  <title>NonnaHub</title>
+  <!-- An app on the phone's home screen: iPhones allow notifications only from there. -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="NonnaHub">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <!-- The shared design system (served by the hub), the dashboard's look, the brand bar of the
+       "Send a photo" page, then this page's own layout. -->
+  <link rel="stylesheet" href="/nonna.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="send.css">
+  <link rel="stylesheet" href="family.css">
+</head>
+<body>
+  <!-- iPhone, in the browser: add to the home screen first (the app there has its own login). -->
+  <div class="login-wrap" id="install-wrap" hidden>
+    <div class="panel card login">
+      <div class="brand light">
+        <span class="logo" aria-hidden="true">N</span>
+        <div><strong>NonnaHub</strong><small data-t="brand_sub"></small></div>
+      </div>
+      <h2 data-t="ios_title"></h2>
+      <p data-t="ios_intro"></p>
+      <ol class="steps">
+        <li data-t="ios_1"></li>
+        <li data-t="ios_2"></li>
+        <li data-t="ios_3"></li>
+      </ol>
+      <label class="lang"><span data-t="language"></span> <select class="lang-select"></select></label>
+    </div>
+  </div>
+
+  <div class="login-wrap" id="login-wrap" hidden>
+    <form class="panel card login" id="login" novalidate>
+      <div class="brand light">
+        <span class="logo" aria-hidden="true">N</span>
+        <div><strong>NonnaHub</strong><small data-t="brand_sub"></small></div>
+      </div>
+      <p class="muted" data-t="login_intro"></p>
+      <label class="flabel" for="lg-user" data-t="username"></label>
+      <input type="text" id="lg-user" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <label class="flabel" for="lg-pass" data-t="password"></label>
+      <input type="password" id="lg-pass" autocomplete="current-password" required>
+      <div id="lg-code-wrap" hidden>
+        <label class="flabel" for="lg-code" data-t="mfa_code"></label>
+        <input type="text" id="lg-code" inputmode="numeric" autocomplete="one-time-code">
+      </div>
+      <p class="form-error" id="lg-error" role="alert"></p>
+      <button type="submit" class="btn" id="lg-submit" data-t="login"></button>
+      <label class="lang"><span data-t="language"></span> <select class="lang-select"></select></label>
+    </form>
+  </div>
+
+  <div class="send" id="app" hidden>
+    <header class="send-bar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">N</span>
+        <div><strong>NonnaHub</strong><small data-t="brand_sub"></small></div>
+      </div>
+      <div class="send-tools">
+        <label class="lang"><span data-t="language"></span> <select class="lang-select"></select></label>
+        <button type="button" class="btn ghost small" id="logout" data-t="logout"></button>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="panel card">
+        <header class="panel-head">
+          <div><h1 data-t="title"></h1><p class="sub" data-t="sub"></p></div>
+        </header>
+
+        <button type="button" class="btn ghost wide" id="install" data-t="install" hidden></button>
+
+        <p id="state" role="status"></p>
+        <button type="button" class="btn wide" id="turn-on" data-t="turn_on" hidden></button>
+
+        <div id="tests" hidden>
+          <h2 data-t="test_title"></h2>
+          <p class="muted" data-t="test_help"></p>
+          <div class="delays" id="delays"></div>
+          <p class="form-error" id="test-error" role="alert"></p>
+          <ul class="results" id="results" aria-live="polite"></ul>
+          <button type="button" class="btn ghost small" id="turn-off" data-t="turn_off"></button>
+        </div>
+        <p class="who" id="who"></p>
+      </section>
+    </main>
+  </div>
+  <script src="family.js"></script>
+</body>
+</html>

@@ -29,6 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import alerts
 import family
 import ha
 import photos
@@ -131,6 +132,13 @@ class State:
 S = State()
 FAMILY = photos.Sessions()
 PUSH_TESTS = push.Tests(log)
+ALERTS = alerts.Alerts(log, settings.senior, lambda: settings.ring_minutes() or settings.RING_DEFAULT,
+                       lambda: env("HUB_URL"))
+
+
+def ring(on):
+    family.ring(on)
+    ALERTS.ring(on)
 
 
 def ha_user_exists(user_id):
@@ -532,6 +540,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/hello" and method == "POST":
             S.tablet_seen = time.time()
             return self.send(204)
+        if path == "/api/alert" and method == "POST":  # the video call was opened on the tablet
+            if env("ENABLE_MEET") == "1":
+                body = self.json_body()
+                ALERTS.call(body.get("person"), body.get("answered") is True)
+            return self.send(204)
         if path == "/api/contacts" and method == "GET":
             return self.send(200, tablet_contacts())
         if path == "/api/settings" and method == "GET":
@@ -656,12 +669,13 @@ class Handler(BaseHTTPRequestHandler):
             on = body.get("on")
             if not isinstance(on, bool):
                 return self.send(422, {"error": "invalid"})
-            family.ring(on)
+            ring(on)
             log("tablet ringing from the family's page" if on else "tablet ringing stopped from the family's page")
             return self.send(200, {"ringing": "on" if on else "off"})
         if rest == "push/subscribe" and method == "POST":
             try:
-                push.subscribe(s["user"], s["name"], body.get("subscription"), body.get("device", ""))
+                push.subscribe(s["user"], s["name"], body.get("subscription"), body.get("device", ""),
+                               body.get("lang") or env("NONNA_LANG"))
             except push.PushError as e:
                 return self.send(422, {"error": e.code})
             return self.send(200, {"ok": True})
@@ -669,7 +683,8 @@ class Handler(BaseHTTPRequestHandler):
             push.unsubscribe(s["user"], body.get("endpoint"))
             return self.send(200, {"ok": True})
         if rest == "push/received" and method == "POST":
-            PUSH_TESTS.received(s["user"], body.get("id"))
+            if not ALERTS.received(s["user"], body.get("id")):
+                PUSH_TESTS.received(s["user"], body.get("id"))
             return self.send(200, {"ok": True})
         if rest == "push/test" and method == "POST":
             delay = body.get("delay")
@@ -794,7 +809,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(code, res)
         if rest == "tablet/ring" and method == "POST":
             on = bool(self.json_body().get("on"))
-            family.ring(on)
+            ring(on)
             log("tablet ringing from the dashboard" if on else "tablet ringing stopped from the dashboard")
             return self.send(200, {"ringing": "on" if on else "off"})
         parts = rest.split("/")  # family / <person id> / photo|tablet|remove|password|rename

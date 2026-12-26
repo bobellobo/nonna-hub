@@ -8,7 +8,7 @@ Everything the family does day to day goes through one free phone app and one we
 
 Video calls just use a browser link (or the Jitsi Meet app).
 
-**New: the family page** (`<tablet link>/family/`, same username and password): ring the tablet, join the video call and change the note from one page, which can be added to the phone's home screen. Keep the Home Assistant app for now: the tablet's calls still arrive there.
+**New: the family page** (`<tablet link>/family/`, same username and password): ring the tablet, join the video call and change the note from one page, which can be added to the phone's home screen. Turn on notifications there and the tablet's calls arrive on that phone too (on an iPhone, only once the page is on the home screen). Keep the Home Assistant app for now: calls arrive in both.
 
 ## Your accounts
 The administrator adds each family member with `./INSTALL.sh step family` (it can be redone any time to add someone). It creates your Home Assistant account and prints a short message to send you: the links, your username and your password. The same username and password work on the photo page. You can change your password in the Home Assistant app (your profile).

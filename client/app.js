@@ -485,6 +485,14 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(person ? { person: person.entity_id } : {})
     }).catch(() => {});
+    // The family app's own alerts (admin/alerts.py), told separately: one failing never stops the other.
+    fetch("api/alert", {
+      method: "POST",
+      keepalive: true,
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ person: person ? person.entity_id : null, answered: !!answering })
+    }).catch(() => {});
 
     const c = { api: null, timer: null, waitTimer: null, others: 0, seen: false, who: person ? person.name : "" };
     call = c;

@@ -217,7 +217,7 @@ def _allowed(endpoint):
             and any(host == s or (s[0] == "." and host.endswith(s)) for s in SERVICES))
 
 
-def subscribe(user_id, name, sub, device=""):
+def subscribe(user_id, name, sub, device="", lang=""):
     """Remember a phone (again: a phone may change address, or be used by someone else now)."""
     try:
         endpoint, p256dh, auth = sub["endpoint"], sub["keys"]["p256dh"], sub["keys"]["auth"]
@@ -232,7 +232,7 @@ def subscribe(user_id, name, sub, device=""):
         mine = [p for p in phones if p["user"] == user_id]
         for old in mine[:max(0, len(mine) - MAX_PER_USER + 1)]:
             phones.remove(old)
-        phones.append({"user": user_id, "name": name, "device": str(device)[:60], "endpoint": endpoint,
+        phones.append({"user": user_id, "name": name, "device": str(device)[:60], "lang": str(lang)[:5], "endpoint": endpoint,
                        "p256dh": p256dh, "auth": auth, "since": int(time.time())})
         data["phones"] = phones
         _save(data)
@@ -254,6 +254,11 @@ def unsubscribe(user_id, endpoint):
 def forget_user(user_id):
     """Removed from the family, or a new password: their phones stop getting notifications."""
     _drop(lambda p: p["user"] == user_id)
+
+
+def phones():
+    with _lock:
+        return list(_load()["phones"])
 
 
 def phone(user_id, endpoint):

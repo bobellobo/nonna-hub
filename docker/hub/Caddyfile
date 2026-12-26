@@ -78,9 +78,10 @@
 			}
 
 			# The family members the tablet can call (names and photos), the settings changed in the
-			# dashboard, the tablet's "I'm online" signal and the family's photos (/send/): served by
-			# the admin container.
-			@admin_api path /api/contacts /api/contacts/* /api/settings /api/hello /api/slides /api/slides/*
+			# dashboard, the tablet's "I'm online" signal, "a call was opened" (alerts on the family
+			# app; Home Assistant is told separately below) and the family's photos: served by the
+			# admin container.
+			@admin_api path /api/contacts /api/contacts/* /api/settings /api/hello /api/alert /api/slides /api/slides/*
 			handle @admin_api {
 				reverse_proxy admin:8000 {
 					header_up -X-Forwarded-For

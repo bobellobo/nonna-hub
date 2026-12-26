@@ -1,6 +1,6 @@
 // The family's app (admin/server.py, /family/): a web page the phone can install. It rings the
-// tablet, changes the family note, and turns on this phone's notifications, only tests for now
-// (admin/push.py sends them, sw.js shows them).
+// tablet, changes the family note, and turns on this phone's notifications: the tablet's calls
+// (admin/alerts.py) and tests (admin/push.py). sw.js shows them.
 (function () {
   "use strict";
 
@@ -15,7 +15,8 @@
       note_saved: "Saved: the tablet shows it within a minute.", note_cleared: "Removed: the tablet stops showing it within a minute.",
       note_long: "The note is too long (255 characters at most).",
       ha_down: "Home Assistant doesn't answer right now. Try again in a moment.", meet_off: "Video calls are turned off.",
-      notif_title: "Notifications", notif_help: "Only tests arrive here for now: {senior}'s calls still come through the Home Assistant app.",
+      notif_title: "Notifications", notif_help: "{senior}'s calls arrive on this phone. For now they also come through the Home Assistant app: keep it.",
+      call_now: "{senior} is in the video call.",
       login_intro: "Log in with your HomeAssistant username and password.",
       username: "Username", password: "Password", mfa_code: "Two-factor code", login: "Log in", logout: "Log out",
       invalid_auth: "Wrong username or password.", invalid_code: "Wrong two-factor code.",
@@ -51,7 +52,8 @@
       note_saved: "Enregistré : la tablette l'affiche d'ici une minute.", note_cleared: "Retiré : la tablette ne l'affichera plus d'ici une minute.",
       note_long: "Le message est trop long (255 caractères au plus).",
       ha_down: "Home Assistant ne répond pas pour le moment. Réessayez dans un instant.", meet_off: "Les appels vidéo sont désactivés.",
-      notif_title: "Notifications", notif_help: "Seuls les tests arrivent ici pour l'instant : les appels de {senior} passent encore par l'application Home Assistant.",
+      notif_title: "Notifications", notif_help: "Les appels de {senior} arrivent sur ce téléphone. Pour l'instant, ils passent aussi par l'application Home Assistant : gardez-la.",
+      call_now: "{senior} est dans l'appel vidéo.",
       login_intro: "Connectez-vous avec le nom d'utilisateur et le mot de passe HomeAssistant.",
       username: "Nom d'utilisateur", password: "Mot de passe", mfa_code: "Code à deux facteurs", login: "Se connecter", logout: "Se déconnecter",
       invalid_auth: "Nom d'utilisateur ou mot de passe incorrect.", invalid_code: "Code à deux facteurs incorrect.",
@@ -94,6 +96,7 @@
   let tabletPoll = null;
   let tabletTurn = 0;      // an answer asked for before the last ring or note change is ignored
   let ringState = "";      // "", "ringing" or "ring_ended"
+  let called = false;      // opened from a call's notification: Join comes first
   let noteTouched = false; // being written: a refresh must not replace it
 
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -152,7 +155,7 @@
       sel.onchange = () => {
         try { localStorage.setItem(LANG_KEY, sel.value); } catch (e) { /* this visit only */ }
         setLang(sel.value);
-        if (!$("tests").hidden) loadResults();
+        if (sub && !$("tests").hidden) register(); // its notifications change language too
       };
     });
   }
@@ -226,6 +229,8 @@
     }
     noteCount();
     $("ring-box").hidden = !(tablet && tablet.meet);
+    $("call-box").hidden = !(called && tablet && tablet.meet_url);
+    if (tablet && tablet.meet_url) $("call-join").href = tablet.meet_url;
     if ($("ring-box").hidden) return;
     const vals = { senior: info.senior || "Nonna", min: tablet.ring_minutes };
     const ringing = tablet.ringing === "on";
@@ -238,6 +243,12 @@
     $("ring-state").className = ringState === "ringing" ? "okline" : "";
     $("join").hidden = !tablet.meet_url;
     if (tablet.meet_url) $("join").href = tablet.meet_url;
+  }
+
+  function showCall() {
+    called = true;
+    drawTablet();
+    window.scrollTo(0, 0);
   }
 
   function setRinging(value, byMe) {
@@ -367,7 +378,7 @@
 
   async function register() {
     try {
-      const r = await api("POST", "push/subscribe", { subscription: sub.toJSON(), device: deviceName() });
+      const r = await api("POST", "push/subscribe", { subscription: sub.toJSON(), device: deviceName(), lang });
       if (!r.ok) {
         $("turn-on").hidden = false;
         return showState(errorText(r.data, r.status), "badline");
@@ -474,6 +485,17 @@
   async function init() {
     $("login").addEventListener("submit", submitLogin);
     $("logout").onclick = logout;
+    if (location.hash === "#call") {
+      called = true;
+      history.replaceState(null, "", location.pathname + location.search); // not again when reopened
+    }
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", (e) => { if (e.data === "call") showCall(); });
+    }
+    $("call-join").addEventListener("click", () => {
+      called = false;
+      $("call-box").hidden = true;
+    });
     $("ring-on").onclick = () => ring(true);
     $("ring-off").onclick = () => ring(false);
     $("note-form").addEventListener("submit", (ev) => { ev.preventDefault(); saveNote($("note-input").value); });

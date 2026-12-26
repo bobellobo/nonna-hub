@@ -1,5 +1,6 @@
 // Service worker of the family's app (/family/): shows notifications, even with the app closed.
-// The message is made by admin/push.py: {title, body, id, at}. No offline cache: the page needs
+// The message is made by admin/push.py: {title, body, id, at, kind}
+// (kind, for the real alerts: call, answered, no_answer). No offline cache: the page needs
 // the server anyway, and an old copy must never outlive an update.
 "use strict";
 
@@ -14,7 +15,8 @@ self.addEventListener("push", (e) => {
     body: String(m.body || "").replace("{time}", time),
     icon: "icon-192.png",
     badge: "badge.png",
-    tag: m.id || "nonnahub"
+    tag: m.id || "nonnahub",
+    data: { kind: m.kind || "" }
   });
   // Tells the server it arrived, so the page can show how long it took.
   const told = m.id ? fetch("api/push/received", {
@@ -27,8 +29,14 @@ self.addEventListener("push", (e) => {
 
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  // A call opens the app on its Join button. Not the call itself: a home-screen app on an iPhone
+  // can't be relied on to open another site from a notification.
+  const kind = (e.notification.data || {}).kind;
+  const call = kind === "call" || kind === "answered";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((all) => {
     const open = all.find((c) => new URL(c.url).pathname.startsWith("/family/"));
-    return open ? open.focus() : self.clients.openWindow("/family/");
+    if (!open) return self.clients.openWindow("/family/" + (call ? "#call" : ""));
+    if (call) open.postMessage("call");
+    return open.focus();
   }));
 });

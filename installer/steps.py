@@ -7,6 +7,7 @@ fallback of the launchers). Pure standard library.
 The user interface goes through a small `ui` object (say / ask / secret / ok / warn).
 """
 
+import datetime
 import getpass
 import hashlib
 import ipaddress
@@ -112,6 +113,11 @@ TEXTS = {
         "sv_down": "{what} does not answer at {url}",
         "sv_ok": "{what} answers ({url})",
         "sv_edge": "the bundled Caddy (edge) is not running",
+        "vc_title": "Video calls: do devices reach the video server?",
+        "vc_ok": "yes, in the last call ({when})",
+        "vc_unknown": "not known yet: no call of two people in the last 14 days. Make one with the phone on mobile data, then check again.",
+        "vc_bad": "NO in the last call ({when}): people may see only themselves. Open UDP port {port} to this server in the firewall (on a VPS also in the provider's cloud firewall, at home on the router), then call again with the phone on mobile data. Port already open? That network (an office Wi-Fi, for example) may block it.",
+        "vc_bad_ts": "NO in the last call ({when}): people may see only themselves. Check that Tailscale is connected on the tablet and on the phone, then call again.",
         "sv_stop": "Some services are not running: fix this first (./INSTALL.sh logs), then run ./INSTALL.sh again.",
         "px_bad": "{url}: {why}",
         "px_no_answer": "no answer (DNS, firewall, or Caddy not serving it yet)",
@@ -269,6 +275,11 @@ TEXTS = {
         "sv_down": "{what} ne répond pas à {url}",
         "sv_ok": "{what} répond ({url})",
         "sv_edge": "le Caddy intégré (edge) ne tourne pas",
+        "vc_title": "Appels vidéo : les appareils joignent-ils le serveur vidéo ?",
+        "vc_ok": "oui, au dernier appel ({when})",
+        "vc_unknown": "pas encore connu : aucun appel à deux ces 14 derniers jours. Faites-en un avec le téléphone en 4G/5G, puis revérifiez.",
+        "vc_bad": "NON au dernier appel ({when}) : chacun risque de ne voir que lui-même. Ouvrez le port UDP {port} vers ce serveur dans le pare-feu (sur un VPS aussi dans le pare-feu cloud de l'hébergeur, à la maison sur la box), puis rappelez avec le téléphone en 4G/5G. Port déjà ouvert ? Ce réseau (le Wi-Fi d'un bureau, par exemple) le bloque peut-être.",
+        "vc_bad_ts": "NON au dernier appel ({when}) : chacun risque de ne voir que lui-même. Vérifiez que Tailscale est connecté sur la tablette et sur le téléphone, puis rappelez.",
         "sv_stop": "Des services ne tournent pas : réglez d'abord ce problème (./INSTALL.sh logs), puis relancez ./INSTALL.sh.",
         "px_bad": "{url} : {why}",
         "px_no_answer": "pas de réponse (DNS, pare-feu, ou Caddy ne le sert pas encore)",
@@ -850,6 +861,49 @@ def http_code(url, timeout=5):
         return e.code
     except (urllib.error.URLError, OSError, ValueError):
         return None
+
+
+# Nothing on this server can tell whether UDP 10000 is open from outside (the provider's firewall
+# comes first), so the check reads what happened in real calls: the video bridge's log says when a
+# device reaches it (ICE "Completed") or gives up.
+JVB_CONTAINER = "nonna-jitsi-jvb"
+ICE_RE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)\S* .*?confId=(\w+).*?local_ufrag=(\w+).*"
+                    r"ICE state changed from (\w+) to (\w+)")
+ICE_GIVES_UP = 10  # seconds; a shorter failed attempt may just be someone hanging up
+
+
+def last_call_media(lines):
+    """(reached, UTC time) for the last call that tells, or None. reached: at least one device
+    connected to the bridge (one that didn't is then its own network's problem)."""
+    started, calls = {}, {}  # attempt -> start; call -> [reached, time], in order
+    for line in lines:
+        m = ICE_RE.match(line)
+        if not m:
+            continue
+        at = datetime.datetime.strptime(m[1], "%Y-%m-%dT%H:%M:%S")
+        conf, attempt, old, new = m[2], m[3], m[4], m[5]
+        if new == "Running":
+            started[attempt] = at
+        elif new in ("Connected", "Completed"):
+            calls.pop(conf, None)
+            calls[conf] = [True, at]
+        elif old == "Running" and attempt in started and (at - started[attempt]).total_seconds() >= ICE_GIVES_UP:
+            calls.setdefault(conf, [False, at])
+    return tuple(list(calls.values())[-1]) if calls else None
+
+
+def call_media(v):
+    """The status line about video calls: (True, False or None when not known, text)."""
+    t = texts(v)
+    p = subprocess.run(["docker", "logs", "-t", "--since", "336h", JVB_CONTAINER], stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    last = last_call_media(p.stdout.splitlines()) if p.returncode == 0 else None
+    if not last:
+        return None, t["vc_unknown"]
+    reached, at = last
+    when = at.replace(tzinfo=datetime.timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M")
+    text = "vc_ok" if reached else "vc_bad_ts" if v.get("NONNA_MODE") == "tailscale" else "vc_bad"
+    return reached, t[text].format(when=when, port=v.get("JVB_PORT") or "10000")
 
 
 class ServicesStep(Step):
@@ -1479,7 +1533,11 @@ def cmd_status(as_json=False):
             continue
         done, reasons = step.check(v)
         rows.append({"step": step.name, "title": step.title(v), "done": done, "used": True, "reasons": reasons})
+    # Not a step: redoing one wouldn't open a firewall, so it never makes one "not done".
+    video = call_media(v) if "meet" in v.get("COMPOSE_PROFILES", "").split(",") else None
     if as_json:
+        if video:
+            next(r for r in rows if r["step"] == "services")["video"] = {"reached": video[0], "text": video[1]}
         print(json.dumps(rows, ensure_ascii=False))
     else:
         print(f"\n\033[1m{t['status_title']}\033[0m")
@@ -1490,6 +1548,9 @@ def cmd_status(as_json=False):
                 print(f"      - {reason}")
         if not all(r["done"] for r in rows):
             print("  " + t["redo"])
+        if video:
+            mark = {True: "\033[32m✔\033[0m", False: "\033[31m✘\033[0m", None: "-"}[video[0]]
+            print(f"\n  {mark} {t['vc_title']}\n      {video[1]}")
     return 0 if all(r["done"] for r in rows) else 1
 
 

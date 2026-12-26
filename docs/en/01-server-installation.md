@@ -115,7 +115,7 @@ Then go on to [tablet setup](02-tablet-setup.md). The family guide is [here](03-
 
 | Command | What it does |
 |---|---|
-| `./INSTALL.sh status` | Container list, health checks and the setup checklist (✔ / ✘ per step, and why) |
+| `./INSTALL.sh status` | Container list, health checks and the setup checklist (✔ / ✘ per step, and why), and whether devices reached the video server in the last call |
 | `./INSTALL.sh step family` | Add a family member (account, message to send them) |
 | `./INSTALL.sh step NAME` | Redo one setup step (basics, access, features, services, proxy, homeassistant, family): safe to repeat |
 | `./INSTALL.sh links` | Print the links again |
@@ -144,6 +144,6 @@ Everything important is in the `data/` folder (photos, Home Assistant, the dashb
 | "port is already allocated" | Another program uses that port. Change the matching `*_PORT` in `docker/.env` and re-run. |
 | Tablet says "This tablet is not set up yet" | Open the full start URL (with `?key=…`) once on the tablet. |
 | Family note never updates | The Home Assistant token is missing or was deleted: `./INSTALL.sh step homeassistant`. |
-| Video call connects but no sound/picture | UDP 10000 is not reachable: check the firewall/router, and that the public IP in the wizard is right. |
+| Video call connects but no sound/picture | UDP 10000 is not reachable (`./INSTALL.sh status` says whether devices reached the video server in the last call): check the firewall/router, and that the public IP in the wizard is right. |
 | Home Assistant shows "400: Bad Request" | Reverse-proxy access isn't allowed yet: `./INSTALL.sh step homeassistant` allows it again. |
 | The family's send page says "wrong username or password" | Same login as their Home Assistant app. Forgotten: admin dashboard, **Family**, **More**, **New password**. |

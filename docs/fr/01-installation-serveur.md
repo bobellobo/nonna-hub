@@ -115,7 +115,7 @@ Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md
 
 | Commande | Effet |
 |---|---|
-| `./INSTALL.sh status` | Liste des conteneurs, vérifications et liste des étapes d'installation (✔ / ✘ par étape, et pourquoi) |
+| `./INSTALL.sh status` | Liste des conteneurs, vérifications et liste des étapes d'installation (✔ / ✘ par étape, et pourquoi), et si les appareils ont joint le serveur vidéo au dernier appel |
 | `./INSTALL.sh step family` | Ajouter un membre de la famille (compte, message à lui envoyer) |
 | `./INSTALL.sh step NOM` | Refaire une étape (basics, access, features, services, proxy, homeassistant, family) : sans risque |
 | `./INSTALL.sh links` | Réaffiche les liens |
@@ -144,6 +144,6 @@ Tout ce qui compte est dans le dossier `data/` (photos, Home Assistant, réglage
 | « port is already allocated » | Un autre programme utilise ce port. Changez le `*_PORT` correspondant dans `docker/.env` et relancez. |
 | La tablette indique « Cette tablette n'est pas encore prête » | Ouvrez une fois sur la tablette l'adresse de démarrage complète (avec `?key=…`). |
 | Le message de la famille ne se met jamais à jour | Le jeton Home Assistant manque ou a été supprimé : `./INSTALL.sh step homeassistant`. |
-| L'appel vidéo se connecte mais sans son ni image | Le port UDP 10000 n'est pas joignable : vérifiez le pare-feu/la box, et que l'IP publique saisie dans l'assistant est correcte. |
+| L'appel vidéo se connecte mais sans son ni image | Le port UDP 10000 n'est pas joignable (`./INSTALL.sh status` dit si les appareils ont joint le serveur vidéo au dernier appel) : vérifiez le pare-feu/la box, et que l'IP publique saisie dans l'assistant est correcte. |
 | Home Assistant affiche « 400: Bad Request » | L'accès par reverse proxy n'est pas encore autorisé : `./INSTALL.sh step homeassistant` l'autorise de nouveau. |
 | La page d'envoi des photos dit « nom d'utilisateur ou mot de passe incorrect » | Mêmes identifiants que l'appli Home Assistant. Oubliés : tableau de bord d'administration, **Famille**, **Plus**, **Nouveau mot de passe**. |

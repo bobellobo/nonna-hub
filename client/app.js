@@ -18,6 +18,8 @@
   const HELLO_MS = 60 * 1000;
   const SETTINGS_TIMEOUT_MS = 3000;
   const SETTINGS_REFRESH_MS = 2 * 60 * 1000;
+  const UPDATE_CHECK_MS = 2 * 60 * 1000;
+  const PAGE_FILES = ["./", "app.js", "i18n.js", "nonna.css", "styles.css"]; // what an update may change
   const SETTINGS_CACHE_KEY = "nonna.settings";
 
   let config = { lang: "en", seniorName: "", meetUrl: "", ownPhotos: "", cookieDomain: "", careUrl: "", showCall: true, showPhotos: true };
@@ -699,18 +701,57 @@
     if (["large", "larger"].includes(s.noteSize)) document.documentElement.dataset.noteSize = s.noteSize;
   }
 
-  // Changed in the dashboard? Redraw the page by reloading it, but only on the home screen with
-  // nothing open (never during a call, a ring, the photos or a dialog).
+  // The page is only ever reloaded on the home screen with nothing open: never during a call, a
+  // ring, the photos or a dialog.
+  function busy() {
+    return !!(call || ringing || !$("photos-screen").hidden || !$("pick-screen").hidden ||
+      $("modal").classList.contains("open"));
+  }
+
+  // Changed in the dashboard? Redraw the page by reloading it.
   async function checkSettings() {
     const s = await fetchSettings();
     if (!s) return;
     const changed = JSON.stringify(s) !== settingsApplied;
-    const busy = call || ringing || !$("photos-screen").hidden || !$("pick-screen").hidden ||
-      $("modal").classList.contains("open");
-    if (changed && !busy) {
+    if (changed && !busy()) {
       storage((st) => st.setItem(SETTINGS_CACHE_KEY, JSON.stringify(s)));
       window.location.reload();
     }
+  }
+
+  // --- Updates -------------------------------------------------------------
+  // The tablet shows this page for months: after an update of NonnaHub it reloads itself, or it
+  // would keep running the old one. The version is the files' ETags (the hub's file server) and
+  // /config.json; null when anything is missing (offline, hub restarting).
+  let pageVersion = null; // the version this page runs
+  let newVersion = null;  // another one, seen at the last check
+
+  async function fetchVersion() {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), SETTINGS_TIMEOUT_MS);
+    const opts = { cache: "no-store", credentials: "same-origin", signal: ctrl.signal };
+    try {
+      const parts = await Promise.all(PAGE_FILES.map(async (f) => {
+        const res = await fetch(f, Object.assign({ method: "HEAD" }, opts));
+        return res.ok ? res.headers.get("ETag") : null;
+      }));
+      const res = await fetch("config.json", opts);
+      parts.push(res.ok ? await res.text() : null);
+      return parts.every(Boolean) ? parts.join("\n") : null;
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Reloads once the same new version is seen twice in a row: not in the middle of an update.
+  async function checkUpdate() {
+    const v = await fetchVersion();
+    if (!v) return;
+    if (!pageVersion) pageVersion = v;
+    if (v !== pageVersion && v === newVersion && !busy()) window.location.reload();
+    newVersion = v;
   }
 
   async function init() {
@@ -748,6 +789,8 @@
       setInterval(() => loadContacts(10 * 1000), CONTACTS_REFRESH_MS);
     }
     setInterval(checkSettings, SETTINGS_REFRESH_MS);
+    checkUpdate();
+    setInterval(checkUpdate, UPDATE_CHECK_MS);
     // "This tablet is on": shown on the admin dashboard's status page.
     const hello = () => fetch("api/hello", { method: "POST", credentials: "same-origin" }).catch(() => {});
     hello();

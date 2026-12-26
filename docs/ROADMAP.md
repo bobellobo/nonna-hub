@@ -11,6 +11,14 @@ Everything earlier (done work, feature plans, deferred items such as Windows as 
 
 Constraints (see CLAUDE.md): work in a git worktree, test risky changes on a throwaway compose project, never weaken the call and ring path (Home Assistant, the hub, the webhook) to save memory.
 
+## Replace Home Assistant
+Why: NonnaHub only uses it for accounts, the note, ringing and phone notifications, and it is the largest part left (3.6 GB image, ≈ 370 MiB RAM of ≈ 630). The family gets one installable page, `<hub>/family/`; `/admin/` stays for the administrator. Decided 2026-12-26.
+1. [ ] **Notifications without Home Assistant** (branch `feature/family-push`): Web Push from `admin/push.py`, tested from `/family/` (test now, in 1, 10 or 30 minutes; the page shows how long each took). **Decides the rest**: on a real Android phone and an iPhone (iOS 16.4+, app on the home screen), locked for 30 minutes, on Wi-Fi and mobile data. If it isn't prompt enough: the ntfy app instead.
+2. [ ] **Own accounts:** admin and family roles, passwords, sessions, a reset path; no Home Assistant login. Existing people get a new password. To decide: two-factor.
+3. [ ] **The family's page:** note, ring the tablet, join the call, photos (`/send/` moves in), recent activity, notifications.
+4. [ ] **Calls and ringing in `admin`:** call-started, one person or everyone, no answer + ring again, ring duration; the tablet's `/api/note`, `/api/incoming`, `/api/call-started` served by `admin`. Before real alerts use the phones in `push.json`: drop those of users who are gone (today only the dashboard's remove / new password does).
+5. [ ] **Remove Home Assistant:** container, package, `ha_api.py`, the token, `care.`, the installer step, docs; `update` moves what exists (people, photos, note) and asks before deleting its data.
+
 ## Baseline measurements
 **VPS:** Hetzner, x86_64, 2 vCPU, 3.7 GiB RAM, 4 GiB swap file, 38 GB disk (94 % used, 2.5 GB free: shared with the Jellyfin/*arr stack). Public mode, host Caddy. Photos and video calls on.
 

@@ -9,7 +9,9 @@ The dashboard then keeps its own session cookie and does its work with HA_TOKEN.
 It never logs request paths, passwords or tokens.
 
 It also serves the family's "Send a photo" page at <hub URL>/send/ (any Home Assistant user, own
-long session cookie on Path=/send; storage in photos.py).
+long session cookie on Path=/send; storage in photos.py) and the family's app at <hub URL>/family/
+(same accounts, cookie on Path=/family): an installable page that will replace Home Assistant for
+the family. For now, notifications on their phones (push.py) and a way to test them.
 """
 
 import base64
@@ -30,6 +32,7 @@ from pathlib import Path
 import family
 import ha
 import photos
+import push
 import qr
 import settings
 
@@ -46,6 +49,24 @@ SEND_FILES = {  # the family's "Send a photo" page, at /send/
     "send.css": ("send/send.css", "text/css; charset=utf-8"),
     "style.css": ("style.css", "text/css; charset=utf-8"),  # the dashboard's look, shared
     "favicon.svg": ("favicon.svg", "image/svg+xml"),
+}
+FAMILY_FILES = {  # the family's app, at /family/
+    "": ("family/index.html", "text/html; charset=utf-8"),
+    "family.js": ("family/family.js", "text/javascript; charset=utf-8"),
+    "family.css": ("family/family.css", "text/css; charset=utf-8"),
+    "sw.js": ("family/sw.js", "text/javascript; charset=utf-8"),
+    "manifest.webmanifest": ("family/manifest.webmanifest", "application/manifest+json"),
+    "icon-192.png": ("family/icon-192.png", "image/png"),
+    "icon-512.png": ("family/icon-512.png", "image/png"),
+    "apple-touch-icon.png": ("family/apple-touch-icon.png", "image/png"),
+    "badge.png": ("family/badge.png", "image/png"),
+    "send.css": ("send/send.css", "text/css; charset=utf-8"),  # the brand bar, shared
+    "style.css": ("style.css", "text/css; charset=utf-8"),
+    "favicon.svg": ("favicon.svg", "image/svg+xml"),
+}
+TEST_PUSH = {  # {time}: filled in by the phone (sw.js)
+    "en": ("NonnaHub test", "Sent at {time}. This phone gets {senior}'s calls."),
+    "fr": ("Test NonnaHub", "Envoyé à {time}. Ce téléphone reçoit les appels de {senior}."),
 }
 SESSION_HOURS = 12
 COOKIE = "nonna_admin"
@@ -109,6 +130,7 @@ class State:
 
 S = State()
 FAMILY = photos.Sessions()
+PUSH_TESTS = push.Tests(log)
 
 
 def ha_user_exists(user_id):
@@ -129,6 +151,7 @@ def end_family_sessions(person_id):
         return
     if user:
         FAMILY.end_user(user["id"])
+        push.forget_user(user["id"])
 
 
 def cookies(header):
@@ -432,8 +455,8 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return {}
 
-    def family_cookie(self, token, max_age):
-        return "; ".join([f"{FAMILY_COOKIE}={token}", "Path=/send", "HttpOnly", "SameSite=Strict", "Secure",
+    def family_cookie(self, token, max_age, path="/send"):
+        return "; ".join([f"{FAMILY_COOKIE}={token}", f"Path={path}", "HttpOnly", "SameSite=Strict", "Secure",
                           f"Max-Age={max_age}"])
 
     def session_cookie(self, token, max_age):
@@ -467,6 +490,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(308, b"", headers={"Location": "/send/"})
             if path.startswith("/send/"):
                 return self.send_page(method, path[len("/send/"):])
+            if path == "/family":
+                return self.send(308, b"", headers={"Location": "/family/"})
+            if path.startswith("/family/"):
+                return self.family_page(method, path[len("/family/"):])
             if not path.startswith("/admin/"):
                 return self.send(404, {"error": "not found"})
             rest = path[len("/admin/"):]
@@ -582,8 +609,60 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, {"error": "not found"})
         self.send(404, {"error": "not found"})
 
-    def family_login(self):
-        """Any active Home Assistant user (the family's own account, or an administrator)."""
+    # -- the family's app
+    def family_page(self, method, rest):
+        if method == "GET" and rest in FAMILY_FILES:
+            name, ctype = FAMILY_FILES[rest]
+            headers = {"Content-Security-Policy": CSP, "X-Frame-Options": "DENY"}
+            return self.send(200, (WEB_DIR / name).read_bytes(), ctype, headers)
+        if not rest.startswith("api/"):
+            return self.send(404, {"error": "not found"})
+        rest = rest[4:]
+        if method != "GET" and self.headers.get("X-NonnaHub") != "1":
+            return self.send(404, {"error": "not found"})
+        token = cookies(self.headers.get("Cookie")).get(FAMILY_COOKIE)
+        if rest == "login" and method == "POST":
+            return self.family_login("/family")
+        s = FAMILY.get(token, ha_user_exists)
+        if rest == "session" and method == "GET":
+            return self.send(200, {"user": s["name"] if s else None, "lang": env("NONNA_LANG") or "en",
+                                   "senior": settings.senior(), "push_key": push.public_key()})
+        if rest == "logout" and method == "POST":
+            FAMILY.end(token)
+            return self.send(200, {"ok": True}, headers={"Set-Cookie": self.family_cookie("", 0, "/family")})
+        if not s:
+            return self.send(401, {"error": "login"})
+        if rest == "push/tests" and method == "GET":
+            return self.send(200, PUSH_TESTS.listing(s["user"]))
+        body = self.json_body() if method == "POST" else {}
+        if rest == "push/subscribe" and method == "POST":
+            try:
+                push.subscribe(s["user"], s["name"], body.get("subscription"), body.get("device", ""))
+            except push.PushError as e:
+                return self.send(422, {"error": e.code})
+            return self.send(200, {"ok": True})
+        if rest == "push/unsubscribe" and method == "POST":
+            push.unsubscribe(s["user"], body.get("endpoint"))
+            return self.send(200, {"ok": True})
+        if rest == "push/received" and method == "POST":
+            PUSH_TESTS.received(s["user"], body.get("id"))
+            return self.send(200, {"ok": True})
+        if rest == "push/test" and method == "POST":
+            delay = body.get("delay")
+            if delay not in push.Tests.DELAYS:
+                return self.send(422, {"error": "delay"})
+            if not push.phone(s["user"], body.get("endpoint")):
+                return self.send(410, {"error": "gone"})
+            title, text = TEST_PUSH.get(body.get("lang"), TEST_PUSH["en"])
+            message = {"title": title, "body": text.replace("{senior}", settings.senior() or "Nonna")}
+            if not PUSH_TESTS.add(s["user"], body["endpoint"], delay, message, env("HUB_URL")):
+                return self.send(429, {"error": "too_many"})
+            return self.send(200, {"ok": True})
+        self.send(404, {"error": "not found"})
+
+    def family_login(self, path="/send"):
+        """Any active Home Assistant user (the family's own account, or an administrator).
+        path: the page logged in to, which has its own cookie."""
         wait = S.throttled()
         if wait:
             return self.send(429, {"error": "throttled", "wait": wait})
@@ -609,7 +688,7 @@ class Handler(BaseHTTPRequestHandler):
         token = FAMILY.new(me["id"], name, me.get("is_admin"))
         log("family login")
         self.send(200, {"user": name},
-                  headers={"Set-Cookie": self.family_cookie(token, photos.SESSION_DAYS * 86400)})
+                  headers={"Set-Cookie": self.family_cookie(token, photos.SESSION_DAYS * 86400, path)})
 
     def admin_api(self, method, rest):
         token = cookies(self.headers.get("Cookie")).get(COOKIE)

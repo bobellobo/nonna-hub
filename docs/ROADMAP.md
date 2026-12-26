@@ -5,9 +5,11 @@ Current focus: **lighter containers and optimization**. Keep this file current w
 Everything earlier (done work, feature plans, deferred items such as Windows as a server, the fresh-install friction log, the installer and dashboard design notes) was cleared on 2026-12-22 to keep this focus. It is in git history: `git show 993d859:docs/ROADMAP.md`.
 
 ## Start here (next session)
+**2026-12-26:** the tablet's **Emergency button is removed**, with its webhook, automation, `.env` key, texts and docs (branch `feature/remove-emergency`). `update` drops the key from `.env` and the leftover automation from Home Assistant's registry; the hub has no `/api/emergency` any more.
+
 **2026-12-22:** deployed on the maintainer's VPS. Done since: Immich machine learning opt-in, housekeeping (log rotation, old images and disabled services removed on update), **Immich replaced by NonnaHub's own photos** (deployed; slideshow looks good on the real tablet), stack re-measured (below: ≈ 0.6 GiB RAM, ≈ 5.9 GB of images, down from ≈ 1.5 GiB + 0.8 GiB swap and 10.7 GB), and Jitsi's Java heaps capped (jvb 512m, jicofo 256m; merged, not yet tried in a call). **The size work is done**: what remains below is small or risky, and is only worth it if the call or 24-hour measurements show a problem. Next: a 2- and 3-person call with the caps (jvb memory and CPU), an iPhone test of `/send/`.
 
-Constraints (see CLAUDE.md): work in a git worktree, test risky changes on a throwaway compose project, never weaken the emergency path (Home Assistant, the hub, the webhooks) to save memory.
+Constraints (see CLAUDE.md): work in a git worktree, test risky changes on a throwaway compose project, never weaken the call and ring path (Home Assistant, the hub, the webhook) to save memory.
 
 ## Baseline measurements
 **VPS:** Hetzner, x86_64, 2 vCPU, 3.7 GiB RAM, 4 GiB swap file, 38 GB disk (94 % used, 2.5 GB free: shared with the Jellyfin/*arr stack). Public mode, host Caddy. Photos and video calls on.
@@ -62,11 +64,11 @@ Items 1–2 are moot since Immich was removed (phase 3 of "Own photos" below); k
    [ ] **Jitsi, the rest** (low value): turn off what a family call doesn't use (lobby, breakout rooms, moderation, recording, transcription). *Keep:* peer-to-peer for 2-person calls (the video then bypasses the bridge) and VP8 first (`CODEC_ORDER_JVB*`: AV1 first broke video from the tablet, 2026-12-02). All four containers are needed. Check with a real call, 2 and 3 people.
 4. [ ] **Home Assistant:** replace `default_config:` in `homeassistant/configuration.yaml` with an explicit list.
    - *Remove:* voice assistant (`assist_pipeline`, `conversation`), discovery (`bluetooth`, `dhcp`, `ssdp`, `usb`, `zeroconf`), `cloud`, `energy`, `go2rtc`, `stream`, and `history` if nothing shows it.
-   - *Keep:* `mobile_app` (every alert to the family), `webhook` (emergency and calls), `logbook` (recent activity on the NonnaHub dashboard), `frontend`, and what the admin dashboard uses (`person`, picture upload, `config`). Check that removed integrations are not pulled back in as dependencies.
+   - *Keep:* `mobile_app` (every alert to the family), `webhook` (calls), `logbook` (recent activity on the NonnaHub dashboard), `frontend`, and what the admin dashboard uses (`person`, picture upload, `config`). Check that removed integrations are not pulled back in as dependencies.
    - *Recorder:* record only NonnaHub's entities and automations, with a short history (`purge_keep_days`) and fewer disk writes (SD cards).
    - Existing installs keep their own `configuration.yaml` (copied on first run only): decide whether `update` offers the change. Families who also use Home Assistant for their home need a documented way back to `default_config:`.
-   - Test on a throwaway container: onboarding, token, reverse proxy, phone registration, notification, emergency, ring.
-5. [x] **All containers: log rotation** (2026-12-22): json-file, 3 × 10 MB per container, in the `x-common` anchor (applied on the next `update`, which recreates every container once). *Still open:* memory limits only once measured, with a wide margin: a limit that kills Home Assistant would break the emergency button.
+   - Test on a throwaway container: onboarding, token, reverse proxy, phone registration, notification, call, ring.
+5. [x] **All containers: log rotation** (2026-12-22): json-file, 3 × 10 MB per container, in the `x-common` anchor (applied on the next `update`, which recreates every container once). *Still open:* memory limits only once measured, with a wide margin: a limit that kills Home Assistant would break calls and ringing.
 6. [x] **Requirements** in the README (en + fr) updated to the measured numbers (2 GB RAM, 10 GB disk, 2026-12-22).
 7. [-] *Dropped unless a measurement asks for it:* choosing between light by default with opt-ins, or an installer question (preferred: light by default, no extra question); apply it to existing installs on `update` without overriding settings the family changed; update the requirements in the README and docs (en + fr) with the measured numbers.
 

@@ -8,10 +8,9 @@
     ["default"], ["nonote"], ["stalenote"], ["longnote"], ["default", "messages"],
     ["default", "picker"], ["nofaces", "picker"], ["manycontacts", "picker"], ["nocontacts", "picker"],
     ["default", "call"], ["callslow", "call"], ["callfail", "call-everyone"], ["ringing"],
-    ["default", "emergency"], ["default", "emergency-send"], ["alertfail", "emergency-send"],
-    ["unpaired", "emergency-send"], ["default", "photos"], ["nophotos", "photos"],
+    ["default", "photos"], ["nophotos", "photos"],
     ["slideserror", "photos"],
-    ["nomeet", "picker"], ["noservices"], ["offline"], ["offline", "emergency-send"], ["unpaired"],
+    ["nomeet", "picker"], ["noservices"], ["offline"], ["unpaired"],
   ];
   const ADMIN = [
     ["login"], ["login", "login-mfa"], ["login", "login-error"],

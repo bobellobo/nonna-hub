@@ -128,14 +128,27 @@ ENTITY_NAMES = {
     "input_number.nonnahub_ring_minutes": {"fr": "NonnaHub \u2013 Dur\u00e9e de la sonnerie (minutes, 0 = 3)"},
     "script.nonnahub_alert_family": {"fr": "NonnaHub \u2013 Pr\u00e9venir la famille"},
     "script.nonnahub_alert_person": {"fr": "NonnaHub \u2013 Pr\u00e9venir une personne"},
-    "automation.nonnahub_emergency_button": {"fr": "NonnaHub \u2013 Bouton Urgence"},
     "automation.nonnahub_video_call_started": {"fr": "NonnaHub \u2013 Appel vid\u00e9o lanc\u00e9"},
     "automation.nonnahub_ring_not_answered": {"fr": "NonnaHub \u2013 Sonnerie sans r\u00e9ponse"},
     "automation.nonnahub_ring_from_a_phone_notification": {"fr": "NonnaHub \u2013 Sonnerie depuis une notification"},
 }
 
 
+# Entities of removed features: Home Assistant keeps them in its registry (shown as unavailable)
+# after they leave the package.
+REMOVED_ENTITIES = ("automation.nonnahub_emergency_button",)  # removed on 2026-12-26
+
+
+async def forget_removed(api):
+    # "restored" = nothing provides the entity any more, so a running one is never touched.
+    gone = {s["entity_id"] for s in await api.call("get_states") if s["attributes"].get("restored")}
+    for entity_id in REMOVED_ENTITIES:
+        if entity_id in gone:
+            await api.call("config/entity_registry/remove", entity_id=entity_id)
+
+
 async def entity_names(api, lang):
+    await forget_removed(api)
     changed = 0
     for entity_id, names in ENTITY_NAMES.items():
         try:

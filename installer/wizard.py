@@ -65,7 +65,7 @@ EDGE_PORTS = {"meet": 9443, "care": 9444}  # 9441-9442 were Immich's (removed 20
 
 SECRET_KEYS = [
     "TABLET_KEY", "JICOFO_AUTH_PASSWORD", "JVB_AUTH_PASSWORD",
-    "HA_EMERGENCY_WEBHOOK_ID", "HA_CALL_WEBHOOK_ID", "JITSI_ROOM",
+    "HA_CALL_WEBHOOK_ID", "JITSI_ROOM",
 ]
 
 # --------------------------------------------------------------------------- texts
@@ -454,7 +454,7 @@ DASHBOARD_TEXTS = {
         "call_help": "To call: open the video room, then turn on **Ring the tablet**. "
                      "It rings with a big Answer button and stops by itself after a few minutes.",
         "note": "Family note (shown on the tablet)", "note_name": "Note (type, then press Enter)",
-        "history": "Recent activity (emergencies, calls, rings)",
+        "history": "Recent activity (calls, rings)",
     },
     "fr": {
         "heading": "La tablette de {name}", "plain_heading": "La tablette",
@@ -463,7 +463,7 @@ DASHBOARD_TEXTS = {
         "call_help": "Pour appeler : ouvrez la salle vidéo, puis activez **Faire sonner la tablette**. "
                      "Elle sonne avec un grand bouton Répondre et s'arrête seule au bout de quelques minutes.",
         "note": "Le mot de la famille (affiché sur la tablette)", "note_name": "Mot (tapez, puis Entrée)",
-        "history": "Activité récente (urgences, appels, sonneries)",
+        "history": "Activité récente (appels, sonneries)",
     },
 }
 
@@ -511,7 +511,6 @@ def render_dashboard(v):
         "        hours_to_show: 168",
         "        target:",
         "          entity_id:",
-        "            - automation.nonnahub_emergency_button",
         "            - automation.nonnahub_video_call_started",
         "            - automation.nonnahub_ring_not_answered",
         "            - input_boolean.nonnahub_incoming_call",
@@ -555,7 +554,6 @@ def bootstrap_homeassistant(v, urls):
         ]
     meet_link = urls.get("meet", "") + ("/" + v["JITSI_ROOM"] if "meet" in urls else "")
     ours = [
-        f"nonnahub_emergency_webhook_id: {v['HA_EMERGENCY_WEBHOOK_ID']}",
         f"nonnahub_call_webhook_id: {v['HA_CALL_WEBHOOK_ID']}",
         f'nonnahub_meet_url: "{meet_link or "-"}"',
     ]
@@ -675,7 +673,9 @@ def derive(v):
         v["COMPOSE_FILE"] = "docker-compose.yml:docker-compose.tailscale.yml"
     else:
         v.pop("COMPOSE_FILE", None)  # an empty COMPOSE_FILE confuses docker compose
-    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY", "SETUP_PORT", "LAN_IP", *IMMICH_KEYS):
+    for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY", "SETUP_PORT", "LAN_IP",
+                "HA_EMERGENCY_WEBHOOK_ID",  # the tablet's Emergency button, removed on 2026-12-26
+                *IMMICH_KEYS):
         v.pop(key, None)  # obsolete keys (pre-wizard; SETUP_PORT: the setup page; LAN_IP: lan mode; Immich)
     if not access_complete(v):
         return

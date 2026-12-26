@@ -90,8 +90,8 @@
     $("greeting").textContent = format(h < 12 ? t.morning : h < 18 ? t.afternoon : t.evening);
   }
 
-  // Only the buttons for what is set up and not hidden in the dashboard's settings; Emergency is
-  // always there. A hidden Video call button still lets the family ring the tablet.
+  // Only the buttons for what is set up and not hidden in the dashboard's settings.
+  // A hidden Video call button still lets the family ring the tablet.
   function showTiles() {
     const callOn = !!config.meetUrl && config.showCall;
     const photosOn = photosSetUp() && config.showPhotos;
@@ -101,8 +101,8 @@
   }
 
   // --- Connection state ----------------------------------------------------
-  // Unpaired: a full screen saying so (nothing here can work). Offline: a red line saying the
-  // emergency button may not get through, checked again every 15 s until the hub answers.
+  // Unpaired: a full screen saying so (nothing here can work). Offline: a red line saying to
+  // use the telephone, checked again every 15 s until the hub answers.
   let offlineTimer = null;
 
   function setConnection(state) {
@@ -128,18 +128,16 @@
   }
 
   // --- Modal ---------------------------------------------------------------
-  // tone: undefined (a dialog), "ok" or "bad" (fills the screen: the emergency result).
-  function openModal(title, body, buttons, tone) {
+  function openModal(title, body, buttons) {
     $("modal-title").textContent = title;
     $("modal-body").textContent = body;
-    $("modal").className = "modal-backdrop open" + (tone ? " full " + tone : "");
-    $("modal-icon").firstElementChild.setAttribute("href", tone === "bad" ? "#i-warn" : "#i-check");
+    $("modal").className = "modal-backdrop open";
     const actions = $("modal-actions");
     actions.replaceChildren();
     buttons.forEach((btn) => {
       const el = document.createElement("button");
       el.type = "button";
-      el.className = "btn big modal-btn " + (btn.variant === "primary" ? "primary solid-danger" : "quiet");
+      el.className = "btn big modal-btn quiet";
       el.textContent = btn.label;
       el.onclick = () => btn.onClick(el);
       actions.appendChild(el);
@@ -193,7 +191,7 @@
 
   // --- Incoming calls (the family "rings" the tablet from Home Assistant) ---
   // The hub exposes input_boolean.nonnahub_incoming_call. While it is on, a full-screen
-  // "Answer" screen rings, on top of whatever is shown (photos, a dialog, the emergency result).
+  // "Answer" screen rings, on top of whatever is shown (photos, a dialog).
   // Answering opens the call; the call-started webhook then clears the flag in Home Assistant.
   // "Not now" only hides this ring (identified by last_changed).
   let ringing = null;      // last_changed of the ring being shown
@@ -277,7 +275,7 @@
   function answerRing() {
     dismissedRing = ringing; // don't ring again after hanging up if HA hasn't cleared it yet
     stopRinging();
-    closeModal(); // e.g. the emergency result: the call takes the whole screen
+    closeModal(); // e.g. the family note: the call takes the whole screen
     closePicker();
     closePhotos();
     openVideoCall(null, true);
@@ -650,40 +648,6 @@
     $("photos-screen").hidden = true;
   }
 
-  // --- Emergency ------------------------------------------------------------
-  async function sendEmergency(button) {
-    button.disabled = true;
-    button.textContent = t.sending;
-    try {
-      const res = await fetch("api/emergency", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ source: "tablet", at: new Date().toISOString() })
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error === "unpaired" ? "unpaired" : "HTTP " + res.status);
-      }
-      openModal(t.emergencySentTitle, format(t.emergencySentBody, { time: timeNow() }),
-        [{ label: t.backHome, onClick: closeModal }], "ok");
-    } catch (e) {
-      // Never pretend the alert went out. If the tablet isn't paired, say so: retrying won't help.
-      const reason = e.message === "unpaired" ? "\n\n" + t.unpairedBody : "";
-      openModal(t.emergencyFailedTitle, t.emergencyFailedBody + reason, [
-        { label: t.retry, variant: "primary", onClick: sendEmergency },
-        { label: t.backHome, onClick: closeModal }
-      ], "bad");
-    }
-  }
-
-  function openEmergency() {
-    openModal(t.emergencyConfirmTitle, t.emergencyConfirmBody, [
-      { label: t.emergencyConfirm, variant: "primary", onClick: sendEmergency },
-      { label: t.cancel, onClick: closeModal }
-    ]);
-  }
-
   // --- Startup -------------------------------------------------------------
   async function loadConfig() {
     try {
@@ -756,7 +720,6 @@
     $("tile-photos").onclick = openPhotos;
     $("photos-home").onclick = closePhotos;
     $("slides").onclick = () => { if (slides) nextSlide(); };
-    $("tile-emergency").onclick = openEmergency;
     $("call-hangup").onclick = hangUp;
     $("ring-answer").onclick = answerRing;
     $("ring-dismiss").onclick = dismissRing;

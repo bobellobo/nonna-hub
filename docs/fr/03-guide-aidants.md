@@ -8,6 +8,8 @@ Au quotidien, la famille passe par une appli gratuite et une page web :
 
 Les appels vidéo se font simplement avec un lien dans le navigateur (ou l'appli Jitsi Meet).
 
+**Nouveau : la page de la famille** (`<lien de la tablette>/family/`, mêmes identifiants) : faire sonner la tablette, rejoindre l'appel vidéo et changer le message depuis une seule page, que l'on peut ajouter à l'écran d'accueil du téléphone. Gardez l'appli Home Assistant pour l'instant : les appels de la tablette y arrivent toujours.
+
 ## Vos comptes
 L'administrateur ajoute chaque membre de la famille avec `./INSTALL.sh step family` (à refaire quand on veut pour ajouter quelqu'un). Cela crée votre compte Home Assistant et affiche un court message à vous envoyer : les liens, votre nom d'utilisateur et votre mot de passe. Les mêmes identifiants servent sur la page des photos. Vous pouvez changer votre mot de passe dans l'appli Home Assistant (votre profil).
 

@@ -34,6 +34,15 @@
 		reverse_proxy admin:8000
 	}
 
+	# The family's app (same container and accounts): notifications, and more to come.
+	@family path /family /family/*
+	handle @family {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy admin:8000
+	}
+
 	handle /api/* {
 		header Cache-Control no-store
 		route {

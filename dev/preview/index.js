@@ -27,6 +27,8 @@
   ];
   const SEND = [["default"], ["login"], ["empty"], ["off"], ["full"], ["offline"]];
 
+  const FAMILY = [["default"], ["login"]];
+
   let help = null;
 
   function href(base, s, act, hash) {
@@ -61,6 +63,7 @@
     render("tablet", "/", TABLET, "tablet");
     render("admin", "/admin/", ADMIN, "admin");
     render("send", "/send/", SEND, "send");
+    render("family", "/family/", FAMILY, "family");
   }
 
   fetch("/__preview/states.json").then((r) => r.json()).then((d) => { help = d; all(); });

@@ -10,6 +10,7 @@ Every state is chosen in the URL:
     /?s=default&do=photos       plus an action the preview performs on the page once it is ready
     /admin/?s=fresh#family      same for the dashboard (the hash picks the page)
     /send/?s=empty              same for the "Send a photo" page
+    /family/?s=login            same for the family's app
     &lang=fr                    the setup language (NONNA_LANG); &name=Maria the senior's name
 
 The list of every state is at /__preview/. Nothing is ever stored and nothing leaves the
@@ -49,6 +50,9 @@ import qr  # noqa: E402
 ADMIN_CSP = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; "
              "connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
 ADMIN_FILES = {"": "index.html", "app.js": "app.js", "style.css": "style.css", "favicon.svg": "favicon.svg"}
+FAMILY_FILES = {"": "family/index.html", "send.css": "send/send.css", "style.css": "style.css", "favicon.svg": "favicon.svg",
+                **{n: "family/" + n for n in ("family.js", "family.css", "sw.js", "manifest.webmanifest", "icon-192.png",
+                                              "icon-512.png", "apple-touch-icon.png", "badge.png")}}
 SEND_FILES = {"": "send/index.html", "send.js": "send/send.js", "send.css": "send/send.css", "style.css": "style.css",
               "favicon.svg": "favicon.svg"}
 TABLET_KEY = "preview-not-a-secret"
@@ -146,7 +150,14 @@ SEND = {
 SEND_PHOTOS = [("s1", "Marie Rossi", 600, True), ("s2", "Luca", 5400, False), ("s3", "Sophie", 86400 * 2, False),
                ("s4", "Marie Rossi", 86400 * 6, True), ("s5", "Luca", 86400 * 9, False)]
 
+DEFAULT_FAMILY = {"session": True}
+FAMILY = {"default": {}, "login": {"session": False}}
+
 SCENARIO_HELP = {
+    "family": {
+        "default": "Logged in as Marie Rossi. No push key: the page says notifications can't be used",
+        "login": "Not logged in. Same test users as the dashboard",
+    },
     "tablet": {
         "default": "Family note, four people to call (three with a photo), 42 photos",
         "nonote": "No family note (fresh tablet, nothing cached)",
@@ -194,6 +205,7 @@ SCENARIO_HELP = {
 
 # What the preview can do on the page once it is ready (dev/preview/*-auto.js): ?do=NAME.
 ACTIONS = {
+    "family": {},
     "tablet": {
         "picker": "Press Video call (the call picker, or the call itself with nobody ticked)",
         "call": "Video call to the first person (placeholder frame)",
@@ -557,7 +569,19 @@ def admin_api(h, method, rest, sc, lang, senior):
     return h.json(404, {"error": "not found"})
 
 
-def send_api(h, method, rest, sc, lang, senior):
+def family_api(h, method, rest, sc, lang, senior):
+    """The family's app (admin/server.py family_page). Login and logout as on /send/; real
+    notifications need the server's key, so none here."""
+    if rest in ("login", "logout"):
+        return send_api(h, method, rest, {**DEFAULT_SEND, **sc}, lang, senior, "/family")
+    log = h.cookies().get("pv_slog")
+    logged_in = log == "in" or (sc["session"] and log != "out")
+    if rest == "session" and method == "GET":
+        return h.json(200, {"user": "Marie Rossi" if logged_in else None, "lang": lang, "senior": senior, "push_key": ""})
+    return h.json(404 if logged_in else 401, {"error": "not found" if logged_in else "login"})
+
+
+def send_api(h, method, rest, sc, lang, senior, cookie_path="/send"):
     """The family's "Send a photo" page (admin/server.py send_page): sample photos, nothing stored."""
     if method != "GET" and h.headers.get("X-NonnaHub") != "1":
         return h.json(404, {"error": "not found"})
@@ -576,9 +600,9 @@ def send_api(h, method, rest, sc, lang, senior):
             return h.json(401, {"error": "invalid_code" if code else "mfa_required"})
         if user == "throttle":
             return h.json(429, {"error": "throttled", "wait": 30})
-        return h.json(200, {"user": "Marie Rossi"}, {"Set-Cookie": "pv_slog=in; Path=/send"})
+        return h.json(200, {"user": "Marie Rossi"}, {"Set-Cookie": "pv_slog=in; Path=" + cookie_path})
     if rest == "logout" and method == "POST":
-        return h.json(200, {"ok": True}, {"Set-Cookie": "pv_slog=out; Path=/send"})
+        return h.json(200, {"ok": True}, {"Set-Cookie": "pv_slog=out; Path=" + cookie_path})
     if not logged_in:
         return h.json(401, {"error": "login"})
     if not sc["photos"]:
@@ -699,6 +723,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.admin(method, path)
             if path == "/send" or path.startswith("/send/"):
                 return self.send_page(method, path)
+            if path == "/family" or path.startswith("/family/"):
+                return self.family_page(method, path)
             s, lang, name = self.state("pv_t")
             sc = scenario(TABLET, DEFAULT_TABLET, s)
             if path in ("/", "/index.html"):
@@ -759,6 +785,20 @@ class Handler(BaseHTTPRequestHandler):
             return send_api(self, method, rest[4:], sc, lang, name)
         self.json(404, {"error": "not found"})
 
+    def family_page(self, method, path):
+        if path == "/family":
+            return self.send(308, b"", "text/plain", {"Location": "/family/"})
+        rest = path[len("/family/"):]
+        s, lang, name = self.state("pv_f")
+        if method == "GET" and rest == "":
+            return self.page(ADMIN_WEB / FAMILY_FILES[""], "pv_f", "/family", "", "",
+                             {"Content-Security-Policy": ADMIN_CSP})
+        if method == "GET" and rest in FAMILY_FILES:
+            return self.file(ADMIN_WEB / FAMILY_FILES[rest], {"Content-Security-Policy": ADMIN_CSP})
+        if rest.startswith("api/"):
+            return family_api(self, method, rest[4:], scenario(FAMILY, DEFAULT_FAMILY, s), lang, name)
+        self.json(404, {"error": "not found"})
+
 
 def lan_address():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -785,6 +825,7 @@ def main():
           f"  tablet:      http://{shown}:{a.port}/\n"
           f"  dashboard:   http://{shown}:{a.port}/admin/\n"
           f"  send photos: http://{shown}:{a.port}/send/\n"
+          f"  family app:  http://{shown}:{a.port}/family/\n"
           f"Ctrl+C to stop.", flush=True)
     try:
         server.serve_forever()

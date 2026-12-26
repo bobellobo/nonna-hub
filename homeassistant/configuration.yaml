@@ -3,7 +3,7 @@
 # after that, edit the copy there. NonnaHub's own logic lives in packages/ (mounted read-only).
 #
 # Already running Home Assistant elsewhere? Skip this file: copy packages/nonnahub.yaml into
-# your packages folder and add the three secrets listed at the top of that file.
+# your packages folder and add the two secrets listed at the top of that file.
 
 default_config:
 

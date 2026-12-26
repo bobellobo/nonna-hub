@@ -11,16 +11,15 @@ Les appels vidéo se font simplement avec un lien dans le navigateur (ou l'appli
 ## Vos comptes
 L'administrateur ajoute chaque membre de la famille avec `./INSTALL.sh step family` (à refaire quand on veut pour ajouter quelqu'un). Cela crée votre compte Home Assistant et affiche un court message à vous envoyer : les liens, votre nom d'utilisateur et votre mot de passe. Les mêmes identifiants servent sur la page des photos. Vous pouvez changer votre mot de passe dans l'appli Home Assistant (votre profil).
 
-Home Assistant s'ouvre sur le tableau de bord **NonnaHub** (aussi dans son menu latéral), pour tous les comptes. Tout y est : faire sonner la tablette, le lien de la salle vidéo, le message affiché sur la tablette et l'activité récente (urgences, appels, sonneries).
+Home Assistant s'ouvre sur le tableau de bord **NonnaHub** (aussi dans son menu latéral), pour tous les comptes. Tout y est : faire sonner la tablette, le lien de la salle vidéo, le message affiché sur la tablette et l'activité récente (appels, sonneries).
 
 ## Recevoir les alertes sur son téléphone (à faire en premier)
 1. Installez l'appli **Home Assistant** ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) et connectez-vous avec le lien aidants, le nom d'utilisateur et le mot de passe du message de l'administrateur.
 2. Autorisez les notifications quand l'appli le demande. C'est tout : chaque téléphone connecté à l'appli reçoit les alertes automatiquement, livrées tout de suite même téléphone en veille. Elles apparaissent aussi dans le panneau **Notifications** de Home Assistant.
    Pour exclure un téléphone, ou ajouter d'autres moyens d'alerte, l'administrateur modifie **Paramètres > Automatisations et scènes > Scripts > « NonnaHub – Alert family »**.
-3. Demandez à l'administrateur d'appuyer sur **Envoyer un test** à côté de votre téléphone (tableau de bord d'administration, page **Famille**) : seul votre téléphone le reçoit. Pour un test complet, utilisez le bouton **Urgence** de la tablette, mais prévenez tout le monde avant !
+3. Demandez à l'administrateur d'appuyer sur **Envoyer un test** à côté de votre téléphone (tableau de bord d'administration, page **Famille**) : seul votre téléphone le reçoit. Pour un test complet, appuyez sur **Appel vidéo** sur la tablette.
 
 Vous êtes prévenu quand :
-- 🚨 le bouton **Urgence** est confirmé : appelez tout de suite ;
 - 📞 le bouton **Appel vidéo** est pressé : la notification contient le lien de la salle, rejoignez-la ;
 - ✅ la tablette a répondu à votre sonnerie, ou 📵 elle a sonné sans réponse (3 minutes par défaut) (avec un bouton **Rappeler**).
 
@@ -46,9 +45,4 @@ Astuce : ajoutez la page à l'écran d'accueil du téléphone (menu du navigateu
   3. La tablette sonne et affiche un grand bouton **Répondre**. Quand votre proche répond, vous recevez une notification ✅ et il vous rejoint. Sans réponse au bout de quelques minutes (3 par défaut), la sonnerie s'arrête et vous recevez une notification 📵.
 - Sur ordinateur, tout navigateur récent fonctionne. Sur téléphone, utilisez le navigateur ou l'appli Jitsi Meet avec l'adresse du serveur.
 
-## Quand l'alerte d'urgence arrive
-1. Appelez immédiatement votre proche (fixe/portable).
-2. Sans réponse, contactez un voisin ou les secours : **112** (ou le 15 en France).
-3. Prévenez le reste de la famille dans votre groupe habituel, pour que personne ne fasse doublon ou n'oublie.
-
-> NonnaHub est un outil de confort, **pas une téléalarme médicale certifiée**. Les alertes dépendent de la connexion internet, du serveur et des notifications de votre téléphone.
+> NonnaHub est un outil de confort, **pas une téléalarme** : la tablette n'a pas de bouton d'urgence. En cas d'urgence, votre proche doit utiliser le téléphone (**112**, ou le 15 en France). Les notifications dépendent de la connexion internet, du serveur et des notifications de votre téléphone.

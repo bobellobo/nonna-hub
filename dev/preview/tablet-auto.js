@@ -19,7 +19,6 @@
     });
   }
   const shown = (id) => !$(id).hidden;
-  const modalOpen = () => $("modal").classList.contains("open");
 
   async function call(which) {
     $("tile-call").click();
@@ -36,12 +35,6 @@
     "call-everyone": () => call(0),
     note: async () => { await until(() => !$("note-more").hidden); $("note-more").click(); },
     photos: async () => { $("tile-photos").click(); },
-    emergency: async () => { $("tile-emergency").click(); },
-    "emergency-send": async () => {
-      $("tile-emergency").click();
-      await until(modalOpen);
-      document.querySelector("#modal-actions .primary").click();
-    },
   };
 
   // app.js sets the buttons' handlers once /config.json has answered; then let its first API

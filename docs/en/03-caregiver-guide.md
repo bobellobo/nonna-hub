@@ -11,16 +11,15 @@ Video calls just use a browser link (or the Jitsi Meet app).
 ## Your accounts
 The administrator adds each family member with `./INSTALL.sh step family` (it can be redone any time to add someone). It creates your Home Assistant account and prints a short message to send you: the links, your username and your password. The same username and password work on the photo page. You can change your password in the Home Assistant app (your profile).
 
-Home Assistant opens on the **NonnaHub** dashboard (also in its side menu), for every account. It has everything in one place: ring the tablet, the video room link, the note shown on the tablet, and recent activity (emergencies, calls, rings).
+Home Assistant opens on the **NonnaHub** dashboard (also in its side menu), for every account. It has everything in one place: ring the tablet, the video room link, the note shown on the tablet, and recent activity (calls, rings).
 
 ## Receive alerts on your phone (do this first)
 1. Install the **Home Assistant** app ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) and log in with the caregiver link, the username and the password from the administrator's message.
 2. Allow notifications when the app asks. That's all: every phone logged in to the app gets the alerts automatically, delivered at once even when the phone is asleep. They also show up in Home Assistant's **Notifications** panel.
    To leave a phone out, or add other ways to be alerted, the administrator edits **Settings > Automations & scenes > Scripts > "NonnaHub – Alert family"**.
-3. Ask the administrator to press **Send a test** next to your phone (admin dashboard, **Family** page): only your phone gets it. For a full test, use the tablet's **Emergency** button, but warn everyone first!
+3. Ask the administrator to press **Send a test** next to your phone (admin dashboard, **Family** page): only your phone gets it. For a full test, press **Video call** on the tablet.
 
 You are notified when:
-- 🚨 the **Emergency** button is confirmed: call right away;
 - 📞 the **Video call** button is pressed: the notification contains the room link, so join it;
 - ✅ the tablet answered your ring, or 📵 it rang without an answer (3 minutes by default) (with a **Ring again** button).
 
@@ -46,9 +45,4 @@ Tip: add the page to your phone's home screen (browser menu, **Add to Home scree
   3. The tablet rings and shows a big **Answer** button. When your relative answers, you get a ✅ notification and they join you. After a few minutes without an answer (3 by default) it stops and you get a 📵 notification.
 - On a computer, any recent browser works. On a phone, use the browser or the Jitsi Meet app with the server address.
 
-## When the emergency alert arrives
-1. Call your relative right away (landline/mobile).
-2. If there is no answer, contact a neighbour or the emergency services: **112** in Europe.
-3. Tell the rest of the family in your usual group chat, so nobody duplicates or forgets.
-
-> NonnaHub is a convenience tool and **not a certified medical alarm**. Alerts depend on the internet connection, the server and your phone's notifications.
+> NonnaHub is a convenience tool, **not a medical alarm**: the tablet has no emergency button. In an emergency your relative should use the telephone (**112** in Europe). Notifications depend on the internet connection, the server and your phone's notifications.

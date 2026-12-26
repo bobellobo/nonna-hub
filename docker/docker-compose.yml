@@ -61,6 +61,7 @@ services:
       HA_TOKEN: ${HA_TOKEN:-}
       HUB_URL: ${HUB_URL:-}
       CARE_URL: ${CARE_URL:-}
+      TABLET_MEET_URL: ${TABLET_MEET_URL:-}  # "Join the video call" on the family's page
     volumes:
       - ../admin:/app:ro
       - ${DATA_DIR:-../data}/admin:/data

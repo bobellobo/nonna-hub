@@ -24,21 +24,13 @@
 		reverse_proxy admin:8000
 	}
 
-	# The family's "Send a photo" page (same container, its own login: any Home Assistant user).
-	# Photos are resized on the phone: a request stays well under the 8 MB the admin accepts.
-	@send path /send /send/*
-	handle @send {
-		request_body {
-			max_size 8MB
-		}
-		reverse_proxy admin:8000
-	}
-
-	# The family's app (same container and accounts): notifications, and more to come.
-	@family path /family /family/*
+	# The family's app (same container, its own login: any Home Assistant user); /send/ is its old
+	# photo page, now a redirect. Photos are resized on the phone: a request stays well under the
+	# 8 MB the admin accepts.
+	@family path /family /family/* /send /send/
 	handle @family {
 		request_body {
-			max_size 1MB
+			max_size 8MB
 		}
 		reverse_proxy admin:8000
 	}

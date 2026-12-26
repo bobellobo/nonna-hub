@@ -1,5 +1,5 @@
-/* NonnaHub admin dashboard, also used by the family's "Send a photo" page (/send/, plus
-   send/send.css for its own layout). Tokens and shared components (.btn, .card, fields, .badge, .dot,
+/* NonnaHub admin dashboard, also used by the family's app (/family/, plus
+   family/family.css for its own layout). Tokens and shared components (.btn, .card, fields, .badge, .dot,
    status lines, .face) come from /nonna.css, served by the hub and loaded first.
 
    Look: between web brutalism and a blueprint. Light = a white drawing sheet on a faint blue grid,
@@ -312,7 +312,7 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
 .mini-tile .face { width: 56px; height: 56px; font-size: 1.2rem; background: #1a5f9e; color: #fff; }
 .mini-tile .face.everyone { background: #276f44; }
 
-/* ---------------------------------------------------------------- photos (also /send/) */
+/* ---------------------------------------------------------------- photos (also /family/) */
 /* The family's photos: prints pinned on the sheet. */
 .shots { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .shots li { background: var(--n-surface); border: var(--bw) solid var(--ink); box-shadow: 4px 4px 0 var(--ink); display: flex; flex-direction: column; }

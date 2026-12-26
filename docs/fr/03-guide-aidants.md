@@ -4,11 +4,11 @@
 
 Au quotidien, la famille passe par une appli gratuite et une page web :
 - **Home Assistant** (lien « Famille / aidants ») : écrire les messages, recevoir les alertes.
-- **Envoyer une photo** (`<lien de la tablette>/send/`, lien « Photos de famille ») : envoyer des photos à la tablette, depuis le navigateur du téléphone.
+- **La page de la famille** (`<lien de la tablette>/family/`, lien « Photos de famille ») : appeler la tablette, changer le message affiché, envoyer des photos et recevoir ses appels.
 
 Les appels vidéo se font simplement avec un lien dans le navigateur (ou l'appli Jitsi Meet).
 
-**Nouveau : la page de la famille** (`<lien de la tablette>/family/`, mêmes identifiants) : faire sonner la tablette, rejoindre l'appel vidéo et changer le message depuis une seule page, que l'on peut ajouter à l'écran d'accueil du téléphone. Activez-y les notifications et les appels de la tablette arrivent aussi sur ce téléphone (sur iPhone, seulement une fois la page sur l'écran d'accueil). Gardez l'appli Home Assistant pour l'instant : les appels arrivent dans les deux.
+Sur la page de la famille, un menu mène à **Appel**, **Message**, **Photos** et **Réglages**. Dans **Réglages**, activez les notifications : les appels de la tablette arrivent alors aussi sur ce téléphone (sur iPhone, seulement une fois la page sur l'écran d'accueil ; les Réglages expliquent comment). Gardez l'appli Home Assistant pour l'instant : les appels arrivent dans les deux.
 
 ## Vos comptes
 L'administrateur ajoute chaque membre de la famille avec `./INSTALL.sh step family` (à refaire quand on veut pour ajouter quelqu'un). Cela crée votre compte Home Assistant et affiche un court message à vous envoyer : les liens, votre nom d'utilisateur et votre mot de passe. Les mêmes identifiants servent sur la page des photos. Vous pouvez changer votre mot de passe dans l'appli Home Assistant (votre profil).
@@ -30,11 +30,11 @@ Pour éviter une rafale d'alertes, une deuxième notification d'appel vidéo dan
 Les alertes apparaissent aussi dans le panneau **Notifications** de Home Assistant.
 
 ## Écrire le message affiché sur la tablette
-Sur le tableau de bord **NonnaHub**, tapez le texte dans **Message affiché sur la tablette** (255 caractères max) puis appuyez sur Entrée. La tablette l'affiche en moins d'une minute.
+Sur la page de la famille, ouvrez **Message**, écrivez le texte (255 caractères max) et touchez **Afficher sur la tablette**. La tablette l'affiche en moins d'une minute. Le tableau de bord **NonnaHub** de Home Assistant permet aussi de le changer.
 
 ## Envoyer des photos
-1. Ouvrez sur votre téléphone le lien photos du message de l'administrateur (`<lien de la tablette>/send/`) et connectez-vous avec votre nom d'utilisateur et votre mot de passe Home Assistant. Le téléphone reste connecté 90 jours après votre dernière visite ; un nouveau mot de passe le déconnecte.
-2. Appuyez sur **Choisir des photos** et choisissez-en une ou plusieurs. Chaque photo est réduite sur votre téléphone avant l'envoi (rapide même en 4G) et sa position est retirée. La tablette l'affiche d'ici quelques minutes, des plus récentes aux plus anciennes, avec « De » et votre nom.
+1. Ouvrez sur votre téléphone le lien photos du message de l'administrateur (`<lien de la tablette>/family/#photos` ; l'ancien lien `/send/` y mène aussi) et connectez-vous avec votre nom d'utilisateur et votre mot de passe Home Assistant. Le téléphone reste connecté 90 jours après votre dernière visite ; un nouveau mot de passe le déconnecte.
+2. Appuyez sur **Envoyer des photos** et choisissez-en une ou plusieurs. Chaque photo est réduite sur votre téléphone avant l'envoi (rapide même en 4G) et sa position est retirée. La tablette l'affiche d'ici quelques minutes, des plus récentes aux plus anciennes, avec « De » et votre nom.
 3. La page liste les dernières photos ; les vôtres ont un bouton **Supprimer**. L'administrateur peut supprimer n'importe quelle photo depuis le tableau de bord d'administration (**Photos**).
 
 Astuce : ajoutez la page à l'écran d'accueil du téléphone (menu du navigateur, **Ajouter à l'écran d'accueil**) pour la retrouver d'un geste.
@@ -42,8 +42,8 @@ Astuce : ajoutez la page à l'écran d'accueil du téléphone (menu du navigateu
 ## Appels vidéo
 - **Quand la tablette vous appelle :** vous recevez la notification 📞 : touchez-la (ou ouvrez le lien) pour rejoindre l'appel. Quand votre proche appuie sur **Appel vidéo**, la tablette affiche les membres de la famille avec leur photo, et **Toute la famille**. Si elle vous choisit, seuls vos téléphones sont prévenus ; **Toute la famille** prévient tout le monde. Une personne dont le téléphone n'est pas encore configuré ne peut pas être appelée seule : un appel vers elle prévient tout le monde.
 - **Pour appeler la tablette (la faire sonner) :**
-  1. Ouvrez le lien de la salle vidéo (`./INSTALL.sh links` l'affiche).
-  2. Sur le tableau de bord **NonnaHub** de Home Assistant, activez **Faire sonner la tablette**. Le tableau de bord a aussi un lien **Rejoindre la salle vidéo**.
+  1. Sur la page de la famille, ouvrez **Appel** et touchez **Faire sonner la tablette**. (Le tableau de bord **NonnaHub** de Home Assistant peut aussi la faire sonner.)
+  2. Touchez **Rejoindre l'appel vidéo**.
   3. La tablette sonne et affiche un grand bouton **Répondre**. Quand votre proche répond, vous recevez une notification ✅ et il vous rejoint. Sans réponse au bout de quelques minutes (3 par défaut), la sonnerie s'arrête et vous recevez une notification 📵.
 - Sur ordinateur, tout navigateur récent fonctionne. Sur téléphone, utilisez le navigateur ou l'appli Jitsi Meet avec l'adresse du serveur.
 

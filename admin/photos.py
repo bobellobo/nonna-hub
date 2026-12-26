@@ -1,4 +1,4 @@
-"""The photos the family sends to the tablet, and the family's sessions on the "Send a photo" page.
+"""The photos the family sends to the tablet, and the family's sessions in their app (/family/).
 
 Phones resize each photo before sending it (1920 px JPEG plus a 320 px thumbnail), so this module
 needs no image library: it only checks that what arrives is a sane JPEG, drops its metadata

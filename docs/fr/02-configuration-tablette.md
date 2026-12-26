@@ -11,7 +11,7 @@ Inutile d'en acheter une neuve : une vieille tablette qui dort dans un tiroir fa
 
 | Vous voulez | Minimum |
 |---|---|
-| Le mot de la famille, l'urgence, la sonnerie, les photos | Android **7.1.1** ou plus récent, 2 Go de mémoire (RAM), un écran de 7" ou plus. La plupart des tablettes sorties depuis 2016. |
+| Le mot de la famille, la sonnerie, les photos | Android **7.1.1** ou plus récent, 2 Go de mémoire (RAM), un écran de 7" ou plus. La plupart des tablettes sorties depuis 2016. |
 | Tout cela, plus les **appels vidéo** | Android **9** ou plus récent (10 ou plus, c'est mieux), **3 Go** de mémoire (2 Go au strict minimum), une caméra frontale. En pratique, une tablette milieu de gamme sortie à partir de 2018–2019. Une tablette plus ancienne ou plus lente se connecte, mais l'image saccade et la tablette chauffe. |
 
 Bon à savoir :
@@ -52,7 +52,6 @@ Ouvrez une fois l'adresse de démarrage : la tablette est maintenant **associée
 
 ## 3. Tester chaque bouton
 - **Mot de la famille :** le mot écrit dans le tableau de bord s'affiche en haut de l'accueil. Un mot long montre ses trois premières lignes et un bouton **Lire la suite**.
-- **Urgence :** confirmez, et les téléphones de la famille doivent être prévenus (voir le [guide des aidants](03-guide-aidants.md)). Prévenez d'abord la famille que c'est un test !
 - **Appel vidéo :** ouvre l'appel en plein écran avec la **caméra avant** et le micro actifs, sans demande d'autorisation (voir plus haut). L'écran d'appel n'a pas de bouton pour changer de caméra : la caméra avant ne peut pas être changée par erreur. Sous la vidéo, une ligne indique qui est appelé jusqu'à ce que quelqu'un arrive (et, au bout d'une minute, que personne n'a encore répondu). Le grand bouton rouge **Raccrocher** ramène à l'accueil ; c'est le seul bouton pour raccrocher.
 - **Sonnerie :** dans Home Assistant, activez « NonnaHub – Ring the tablet ». La tablette sonne en moins de 5 secondes. Dans Fully Kiosk la sonnerie est toujours audible (avec la JavaScript Interface activée). Dans un navigateur normal, elle ne l'est que si l'écran a été touché depuis le chargement de la page (règle des navigateurs).
 - **Photos :** lance le diaporama en plein écran (ou affiche « Pas encore de photos » tant que la famille n'en a pas envoyé). Le grand bouton **Accueil**, en haut à gauche, ramène à l'accueil.

@@ -1,7 +1,6 @@
 # NonnaHub package for Home Assistant.
 #
 # Required entries in secrets.yaml (the installer generates them):
-#   nonnahub_emergency_webhook_id: <random>   # same value as HA_EMERGENCY_WEBHOOK_ID in docker/.env
 #   nonnahub_call_webhook_id: <random>        # same value as HA_CALL_WEBHOOK_ID
 #   nonnahub_meet_url: <video room link sent to the family>
 #
@@ -110,26 +109,6 @@ script:
                 data: "{{ extra | default({}) | combine({'ttl': 0, 'priority': 'high'}) }}"
 
 automation:
-  - id: nonnahub_emergency_alert
-    alias: NonnaHub – Emergency button
-    description: The emergency button was confirmed on the tablet.
-    mode: single
-    triggers:
-      - trigger: webhook
-        webhook_id: !secret nonnahub_emergency_webhook_id
-        allowed_methods: [POST]
-        # The hub forwards the real client address; the webhook ID itself is the secret.
-        local_only: false
-    actions:
-      - action: script.nonnahub_alert_family
-        data:
-          title: "🚨 URGENCE / EMERGENCY – NonnaHub"
-          message: >
-            Le bouton d'urgence a été pressé sur la tablette à {{ now().strftime('%H:%M') }}.
-            Appelez tout de suite. /
-            The emergency button was pressed on the tablet at {{ now().strftime('%H:%M') }}.
-            Please call right away.
-
   - id: nonnahub_call_started
     alias: NonnaHub – Video call started
     description: >-

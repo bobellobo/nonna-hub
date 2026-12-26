@@ -34,7 +34,6 @@ services:
       ENABLE_PHOTOS: ${ENABLE_PHOTOS:-0}  # the family's own photos (/send/), shown by the tablet
       CARE_URL: ${CARE_URL:-}  # shown to a family member who opens this page by mistake
       HA_TOKEN: ${HA_TOKEN:-}
-      HA_EMERGENCY_WEBHOOK_ID: ${HA_EMERGENCY_WEBHOOK_ID:?run INSTALL to generate .env}
       HA_CALL_WEBHOOK_ID: ${HA_CALL_WEBHOOK_ID:?run INSTALL to generate .env}
     volumes:
       - ../client:/srv:ro

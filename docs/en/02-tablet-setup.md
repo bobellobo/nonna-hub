@@ -11,7 +11,7 @@ You don't need to buy a new one: an old tablet from a drawer often works. Video 
 
 | You want | Minimum |
 |---|---|
-| Family note, Emergency, ringing, photos | Android **7.1.1** or later, 2 GB of memory (RAM), a 7" screen or larger. Most tablets from 2016 onwards. |
+| Family note, ringing, photos | Android **7.1.1** or later, 2 GB of memory (RAM), a 7" screen or larger. Most tablets from 2016 onwards. |
 | The same, plus **video calls** | Android **9** or later (10 or later is better), **3 GB** of memory (2 GB at the very least), a front camera. In practice a mid-range tablet from 2018–2019 onwards. Older or slower tablets connect, but the picture stutters and the tablet heats up. |
 
 Good to know:
@@ -52,7 +52,6 @@ Open the start URL once: the tablet is now **paired** (the key is remembered and
 
 ## 3. Test each button
 - **Family note:** the note from the dashboard shows at the top of the home screen. A long note shows its first three lines and a **Read more** button.
-- **Emergency:** confirm, and the family phones should be notified (see the [caregiver guide](03-caregiver-guide.md)). Tell the family it is a test first!
 - **Video call:** opens the call full screen with the **front camera** and the microphone on, with no permission prompt (see above). The call screen has no camera-switch button, so the front camera can't be changed by accident. Under the video, a line says who is being called until someone joins (and, after a minute, that nobody has answered yet). The large red **Hang up** button brings back the home screen; it is the only hang-up button.
 - **Ringing:** from Home Assistant, turn on "NonnaHub – Ring the tablet". The tablet rings within 5 seconds. In Fully Kiosk the ringtone always plays (with the JavaScript Interface on). In a normal browser it only plays if the screen was touched since the page loaded (a browser rule).
 - **Photos:** starts the slideshow full screen (or says "No photos yet" until the family sends some). The large **Home** button at the top left brings back the home screen.

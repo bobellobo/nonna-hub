@@ -78,18 +78,6 @@
 				}
 			}
 
-			@emergency {
-				path /api/emergency
-				method POST
-			}
-			handle @emergency {
-				rewrite * /api/webhook/{$HA_EMERGENCY_WEBHOOK_ID}
-				reverse_proxy homeassistant:8123 {
-					header_up -Cookie
-					header_up -X-Forwarded-For
-				}
-			}
-
 			@call {
 				path /api/call-started
 				method POST

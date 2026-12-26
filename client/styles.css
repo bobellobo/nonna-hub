@@ -1,7 +1,7 @@
 /* Tablet page. Tokens and shared components come from nonna.css (loaded first).
    Everything is sized in rem and the root size follows the screen, so a 7" and a 10" tablet,
    landscape or portrait, show the same screen: the note, then Video call and Photos side by side,
-   then Emergency as a full-width bar that is always visible without scrolling. */
+   always visible without scrolling. */
 
 html {
   font-size: clamp(16px, calc(0.55vw + 0.85vh + 6px), 24px);
@@ -114,7 +114,7 @@ body {
 }
 
 /* Note size (dashboard's Settings). "Very large" shows two lines, so the note never takes more
-   room than "Large" and Emergency stays on screen; the rest is behind Read more. */
+   room than "Large" and the buttons stay large; the rest is behind Read more. */
 html[data-note-size="large"] .note-text { font-size: var(--n-fs-2xl); }
 html[data-note-size="larger"] .note-text { font-size: var(--n-fs-3xl); -webkit-line-clamp: 2; line-clamp: 2; }
 /* The whole note (Read more) at least as big as on the home screen. */
@@ -122,18 +122,17 @@ html[data-note-size="large"] .is-note .modal p { font-size: var(--n-fs-2xl); }
 html[data-note-size="larger"] .is-note .modal p { font-size: var(--n-fs-3xl); }
 html[data-note-size] .is-note .modal { max-width: 52rem; }
 
-/* ---- the three buttons */
+/* ---- the two buttons */
 .grid {
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1.7fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--n-s4);
 }
 
-.grid[data-main="1"] .tile:not(.btn-emergency) { grid-column: 1 / -1; }
-.grid[data-main="0"] { grid-template-rows: minmax(0, 1fr); }
+.grid[data-main="1"] .tile { grid-column: 1 / -1; }
 
 button.tile {
   min-height: 0;
@@ -164,15 +163,6 @@ button.tile:active {
 
 .btn-call { background: var(--n-call); }
 .btn-photos { background: var(--n-photos); }
-
-.btn-emergency {
-  grid-column: 1 / -1;
-  background: var(--n-emergency);
-  flex-direction: row !important;
-  gap: var(--n-s5) !important;
-}
-
-.btn-emergency .tile-text { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
 
 /* Phones (a family member trying the page): one column, scrolls. */
 @media (max-width: 600px) {
@@ -261,7 +251,7 @@ button.tile:active {
 }
 
 /* ---- incoming call: above every other screen and dialog (photos, a call being picked, the
-   emergency result…), so a ring is never hidden; only "not paired" (60) covers it. */
+   family note…), so a ring is never hidden; only "not paired" (60) covers it. */
 .ring-screen {
   z-index: 55;
   background: var(--n-call);
@@ -374,7 +364,7 @@ button.tile:active {
   padding: var(--n-s4);
   border: none;
   border-radius: var(--n-r-lg);
-  background: var(--n-emergency);
+  background: var(--n-danger);
   color: var(--n-on-colour);
   font-family: inherit;
   font-size: var(--n-fs-2xl);
@@ -459,8 +449,6 @@ button.tile:active {
   box-shadow: var(--n-shadow-2);
 }
 
-.modal-icon { display: none; }
-
 .modal h2 {
   margin: 0 0 var(--n-s3);
   font-size: var(--n-fs-2xl);
@@ -482,30 +470,3 @@ button.tile:active {
 }
 
 .modal-actions .btn { flex: 1; min-width: 11rem; }
-
-/* The emergency result fills the screen: green when the alert went out, red when it did not. */
-.modal-backdrop.full { padding: 0; }
-.modal-backdrop.full.ok { background: var(--n-ok); }
-.modal-backdrop.full.bad { background: var(--n-emergency); }
-
-.full .modal {
-  max-width: none;
-  height: 100%;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--n-on-colour);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: var(--n-s6);
-}
-
-.full .modal-icon { display: block; width: 6rem; height: 6rem; stroke-width: 2.2; margin-bottom: var(--n-s4); }
-.full .modal h2 { font-size: var(--n-fs-3xl); }
-.full .modal p { max-width: 40rem; }
-.full .modal-actions { width: min(100%, 40rem); }
-.full .modal-actions .btn.quiet { background: rgba(255, 255, 255, 0.92); border-color: transparent; color: var(--n-text); }
-.full .modal-actions .btn.solid-danger { background: #ffffff; color: var(--n-emergency); border-color: #ffffff; }

@@ -3,7 +3,7 @@
 nonnahub_alert_family:
   alias: NonnaHub – Alert family
   description: >-
-    Called by the NonnaHub automations (emergency button, video call, ringing).
+    Called by the NonnaHub automations (video call, ringing).
     Notifies every phone logged in to the Home Assistant app (found automatically), plus
     Home Assistant's own notifications panel. ttl 0 / priority high make Android deliver
     at once; `extra` carries the buttons some alerts have (e.g. Ring again).

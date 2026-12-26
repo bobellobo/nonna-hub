@@ -7,7 +7,7 @@ exactly as the hub and the admin container do, and answers the same API paths wi
 Every state is chosen in the URL:
 
     /?s=ringing                 a scenario (what the server answers)
-    /?s=default&do=emergency    plus an action the preview performs on the page once it is ready
+    /?s=default&do=photos       plus an action the preview performs on the page once it is ready
     /admin/?s=fresh#family      same for the dashboard (the hash picks the page)
     /send/?s=empty              same for the "Send a photo" page
     &lang=fr                    the setup language (NONNA_LANG); &name=Maria the senior's name
@@ -90,7 +90,7 @@ def sample_people():
 MANY = ["Marie", "Luca", "Sophie", "Paul", "Emma", "Hugo", "Chiara", "Léonard Delacroix-Fontaine"]
 
 # Tablet scenarios: what /config.json and /api/* answer. Unset keys take DEFAULT_TABLET's.
-DEFAULT_TABLET = {"note": "default", "contacts": "family", "ringing": False, "api": "ok", "emergency": 200,
+DEFAULT_TABLET = {"note": "default", "contacts": "family", "ringing": False, "api": "ok",
                   "slides": "family", "meet": True, "photos": True, "jitsi": "ok", "cache": None,
                   "show_call": True, "note_size": "normal", "tablet_lang": ""}
 TABLET = {
@@ -104,7 +104,6 @@ TABLET = {
     "ringing": {"ringing": True},
     "offline": {"api": "down", "cache": "note"},
     "unpaired": {"api": "unpaired"},
-    "alertfail": {"emergency": 500},
     "nophotos": {"slides": "none"},
     "slideserror": {"slides": "error"},
     "nomeet": {"meet": False},
@@ -159,7 +158,6 @@ SCENARIO_HELP = {
         "ringing": "The family is ringing the tablet",
         "offline": "Home Assistant down (502): last note cached",
         "unpaired": "Tablet not paired (no key cookie): every call answers 401",
-        "alertfail": "The emergency alert fails (500)",
         "nophotos": "No photos sent from /send/ yet",
         "slideserror": "The family's photos can't be fetched",
         "nomeet": "Video calls not set up",
@@ -202,8 +200,6 @@ ACTIONS = {
         "call-everyone": "Video call to everyone",
         "note": "Press Read more on the family note (with s=longnote)",
         "photos": "Press Photos (the family's photos with Home, or No photos yet)",
-        "emergency": "Press Emergency (the confirmation)",
-        "emergency-send": "Press Emergency, then Yes (sent, or failed with s=alertfail / offline / unpaired)",
     },
     "admin": {
         "add": "Family: open the add form",
@@ -343,9 +339,6 @@ def tablet_api(h, method, path, sc, lang):
     if path == "/api/settings" and method == "GET":
         return h.json(200, {"seniorName": "", "lang": sc["tablet_lang"], "showCall": sc["show_call"],
                             "showPhotos": True, "noteSize": sc["note_size"]})
-    if path == "/api/emergency" and method == "POST":
-        time.sleep(0.8)  # long enough to see "Sending…"
-        return h.send(sc["emergency"], b"", "text/plain")
     if path == "/api/call-started" and method == "POST":
         return h.send(200, b"", "text/plain")
     return h.json(404, {"error": "not found"})

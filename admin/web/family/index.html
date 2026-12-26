@@ -79,11 +79,37 @@
 
         <button type="button" class="btn ghost wide" id="install" data-t="install" hidden></button>
 
+        <p class="form-error" id="tablet-error" role="alert"></p>
+
+        <div id="ring-box" hidden>
+          <h2 data-t="ring_title"></h2>
+          <p class="muted" id="ring-help"></p>
+          <button type="button" class="btn wide" id="ring-on" data-t="ring_on"></button>
+          <button type="button" class="btn danger wide" id="ring-off" data-t="ring_off" hidden></button>
+          <p id="ring-state" role="status"></p>
+          <a class="btn go wide" id="join" target="_blank" rel="noopener noreferrer" data-t="join" hidden></a>
+        </div>
+
+        <h2 data-t="note_title"></h2>
+        <p class="muted" data-t="note_help"></p>
+        <form id="note-form" novalidate autocomplete="off">
+          <label class="flabel" for="note-input" data-t="note_label"></label>
+          <textarea id="note-input" rows="4" maxlength="255" disabled></textarea>
+          <p class="help" id="note-count"></p>
+          <div class="note-buttons">
+            <button type="submit" class="btn" id="note-save" data-t="note_save" disabled></button>
+            <button type="button" class="btn ghost" id="note-clear" data-t="note_clear" disabled></button>
+          </div>
+          <p id="note-state" role="status"></p>
+        </form>
+
+        <h2 data-t="notif_title"></h2>
+        <p class="muted" data-t="notif_help"></p>
         <p id="state" role="status"></p>
         <button type="button" class="btn wide" id="turn-on" data-t="turn_on" hidden></button>
 
         <div id="tests" hidden>
-          <h2 data-t="test_title"></h2>
+          <h3 data-t="test_title"></h3>
           <p class="muted" data-t="test_help"></p>
           <div class="delays" id="delays"></div>
           <p class="form-error" id="test-error" role="alert"></p>

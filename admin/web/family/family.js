@@ -1,11 +1,21 @@
-// The family's app (admin/server.py, /family/): a web page the phone can install. For now it turns
-// on this phone's notifications and tests them (admin/push.py sends them, sw.js shows them).
+// The family's app (admin/server.py, /family/): a web page the phone can install. It rings the
+// tablet, changes the family note, and turns on this phone's notifications, only tests for now
+// (admin/push.py sends them, sw.js shows them).
 (function () {
   "use strict";
 
   const TEXTS = {
     en: {
-      brand_sub: "Family", title: "Notifications", sub: "Get {senior}'s calls on this phone, without any other app.",
+      brand_sub: "Family", title: "{senior}'s tablet", sub: "Ring the tablet, change the note it shows, get notifications.",
+      ring_title: "Ring the tablet", ring_help: "The tablet rings with a big Answer button, for up to {min} min. Then join the video call: {senior} arrives there after pressing Answer.",
+      ring_on: "Ring now", ring_off: "Stop ringing", ringing: "The tablet is ringing…", join: "Join the video call",
+      ring_ended: "The tablet stopped ringing. If {senior} answered, the video call has started: join it. If not, you can ring again.",
+      note_title: "Family note", note_help: "Shown on the tablet's home screen, within a minute. The whole family can change it.",
+      note_label: "Note", note_save: "Show on the tablet", note_clear: "Remove the note", note_count: "{n} / {max} characters",
+      note_saved: "Saved: the tablet shows it within a minute.", note_cleared: "Removed: the tablet stops showing it within a minute.",
+      note_long: "The note is too long (255 characters at most).",
+      ha_down: "Home Assistant doesn't answer right now. Try again in a moment.", meet_off: "Video calls are turned off.",
+      notif_title: "Notifications", notif_help: "Only tests arrive here for now: {senior}'s calls still come through the Home Assistant app.",
       login_intro: "Log in with your HomeAssistant username and password.",
       username: "Username", password: "Password", mfa_code: "Two-factor code", login: "Log in", logout: "Log out",
       invalid_auth: "Wrong username or password.", invalid_code: "Wrong two-factor code.",
@@ -32,7 +42,16 @@
       refused: "Refused by the notification service", unreachable: "Notification service unreachable"
     },
     fr: {
-      brand_sub: "Famille", title: "Notifications", sub: "Recevez les appels de {senior} sur ce téléphone, sans autre application.",
+      brand_sub: "Famille", title: "La tablette de {senior}", sub: "Faites sonner la tablette, changez le message affiché, recevez des notifications.",
+      ring_title: "Faire sonner la tablette", ring_help: "La tablette sonne avec un grand bouton Répondre, pendant {min} min au plus. Rejoignez ensuite l'appel vidéo : {senior} y arrive en touchant Répondre.",
+      ring_on: "Sonner maintenant", ring_off: "Arrêter la sonnerie", ringing: "La tablette sonne…", join: "Rejoindre l'appel vidéo",
+      ring_ended: "La tablette ne sonne plus. Si {senior} a répondu, l'appel vidéo a commencé : rejoignez-le. Sinon, vous pouvez refaire sonner.",
+      note_title: "Message de la famille", note_help: "Affiché sur l'écran d'accueil de la tablette, d'ici une minute. Toute la famille peut le changer.",
+      note_label: "Message", note_save: "Afficher sur la tablette", note_clear: "Retirer le message", note_count: "{n} / {max} caractères",
+      note_saved: "Enregistré : la tablette l'affiche d'ici une minute.", note_cleared: "Retiré : la tablette ne l'affichera plus d'ici une minute.",
+      note_long: "Le message est trop long (255 caractères au plus).",
+      ha_down: "Home Assistant ne répond pas pour le moment. Réessayez dans un instant.", meet_off: "Les appels vidéo sont désactivés.",
+      notif_title: "Notifications", notif_help: "Seuls les tests arrivent ici pour l'instant : les appels de {senior} passent encore par l'application Home Assistant.",
       login_intro: "Connectez-vous avec le nom d'utilisateur et le mot de passe HomeAssistant.",
       username: "Nom d'utilisateur", password: "Mot de passe", mfa_code: "Code à deux facteurs", login: "Se connecter", logout: "Se déconnecter",
       invalid_auth: "Nom d'utilisateur ou mot de passe incorrect.", invalid_code: "Code à deux facteurs incorrect.",
@@ -71,6 +90,11 @@
   let stateLine = ["", ""]; // text key + class, or a ready text
   let installPrompt = null;
   let poll = null;
+  let tablet = null;       // the last answer of api/tablet
+  let tabletPoll = null;
+  let tabletTurn = 0;      // an answer asked for before the last ring or note change is ignored
+  let ringState = "";      // "", "ringing" or "ring_ended"
+  let noteTouched = false; // being written: a refresh must not replace it
 
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // iPads say they are Macs
@@ -112,6 +136,8 @@
     $("who").textContent = info.user ? fmt(t.logged_as, { name: info.user }) : "";
     showState(...stateLine);
     drawDelays();
+    drawTablet();
+    $("note-state").textContent = $("tablet-error").textContent = "";
   }
 
   function langMenus() {
@@ -134,6 +160,11 @@
   // ------------------------------------------------------------------ login
   function showLogin() {
     clearTimeout(poll);
+    clearTimeout(tabletPoll);
+    tabletTurn++;
+    tablet = null;
+    ringState = "";
+    noteTouched = false;
     $("app").hidden = true;
     $("login-wrap").hidden = false;
     info.user = null;
@@ -174,6 +205,113 @@
     await turnOff().catch(() => null); // no more notifications for someone who left this phone
     await api("POST", "logout", {}).catch(() => null);
     showLogin();
+  }
+
+  // ------------------------------------------------------------------ the tablet: ringing and note
+  function tabletError(data, status) {
+    return status === 503 ? t.ha_down : errorText(data, status);
+  }
+
+  function noteCount() {
+    const box = $("note-input");
+    $("note-count").textContent = fmt(t.note_count, { n: box.value.length, max: box.maxLength });
+  }
+
+  function drawTablet() {
+    const known = !!tablet && tablet.note !== null;
+    $("note-input").disabled = $("note-save").disabled = $("note-clear").disabled = !known;
+    if (tablet) {
+      $("note-input").maxLength = tablet.note_max;
+      if (!noteTouched) $("note-input").value = tablet.note || "";
+    }
+    noteCount();
+    $("ring-box").hidden = !(tablet && tablet.meet);
+    if ($("ring-box").hidden) return;
+    const vals = { senior: info.senior || "Nonna", min: tablet.ring_minutes };
+    const ringing = tablet.ringing === "on";
+    $("ring-help").textContent = fmt(t.ring_help, vals);
+    $("ring-on").hidden = ringing;
+    $("ring-off").hidden = !ringing;
+    $("ring-on").disabled = tablet.ringing === null;
+    $("ring-off").disabled = false;
+    $("ring-state").textContent = ringState ? fmt(t[ringState], vals) : "";
+    $("ring-state").className = ringState === "ringing" ? "okline" : "";
+    $("join").hidden = !tablet.meet_url;
+    if (tablet.meet_url) $("join").href = tablet.meet_url;
+  }
+
+  function setRinging(value, byMe) {
+    if (value === "on") ringState = "ringing";
+    else if (byMe) ringState = "";
+    else if (value === "off" && ringState === "ringing") ringState = "ring_ended"; // answered, or nobody came
+    tablet.ringing = value;
+  }
+
+  // Again every 3 seconds while it rings, 20 otherwise (someone else may ring it), never in the background.
+  async function loadTablet() {
+    clearTimeout(tabletPoll);
+    const turn = ++tabletTurn;
+    let error = "";
+    try {
+      const r = await api("GET", "tablet");
+      if (turn !== tabletTurn) return;
+      if (r.ok) {
+        tablet = r.data;
+        setRinging(tablet.ringing, false);
+        if (tablet.note === null) error = t.ha_down;
+      } else error = tabletError(r.data, r.status);
+    } catch (e) {
+      if (e.message === "login" || turn !== tabletTurn) return;
+      error = t.offline;
+    }
+    $("tablet-error").textContent = error;
+    drawTablet();
+    if (!document.hidden) tabletPoll = setTimeout(loadTablet, tablet && tablet.ringing === "on" ? 3000 : 20000);
+  }
+
+  async function ring(on) {
+    tabletTurn++;
+    $("tablet-error").textContent = "";
+    $("ring-on").disabled = $("ring-off").disabled = true;
+    let error = "";
+    try {
+      const r = await api("POST", "tablet/ring", { on });
+      if (r.ok) setRinging(r.data.ringing, true);
+      else error = tabletError(r.data, r.status);
+    } catch (e) {
+      if (e.message === "login") return;
+      error = t.offline;
+    }
+    tabletTurn++;
+    drawTablet();
+    $("tablet-error").textContent = error;
+    clearTimeout(tabletPoll);
+    tabletPoll = setTimeout(loadTablet, 3000);
+  }
+
+  async function saveNote(text) {
+    tabletTurn++;
+    const line = $("note-state");
+    line.textContent = "";
+    $("note-input").disabled = $("note-save").disabled = $("note-clear").disabled = true;
+    let done = "", error = "";
+    try {
+      const r = await api("POST", "tablet/note", { note: text });
+      if (r.ok) {
+        noteTouched = false;
+        tablet.note = r.data.note;
+        done = r.data.note ? t.note_saved : t.note_cleared;
+      } else error = tabletError(r.data, r.status);
+    } catch (e) {
+      if (e.message === "login") return;
+      error = t.offline;
+    }
+    tabletTurn++;
+    drawTablet();
+    line.className = error ? "badline" : "okline";
+    line.textContent = error || done;
+    clearTimeout(tabletPoll);
+    tabletPoll = setTimeout(loadTablet, 3000);
   }
 
   // ------------------------------------------------------------------ notifications
@@ -323,6 +461,7 @@
   function startApp() {
     $("app").hidden = false;
     setLang(lang);
+    loadTablet();
     refresh();
   }
 
@@ -335,6 +474,15 @@
   async function init() {
     $("login").addEventListener("submit", submitLogin);
     $("logout").onclick = logout;
+    $("ring-on").onclick = () => ring(true);
+    $("ring-off").onclick = () => ring(false);
+    $("note-form").addEventListener("submit", (ev) => { ev.preventDefault(); saveNote($("note-input").value); });
+    $("note-clear").onclick = () => saveNote("");
+    $("note-input").addEventListener("input", () => {
+      noteTouched = true;
+      $("note-state").textContent = "";
+      noteCount();
+    });
     $("turn-on").onclick = turnOn;
     $("turn-off").onclick = async () => {
       await turnOff().catch(() => null);
@@ -346,7 +494,9 @@
       installPrompt = null;
     };
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && !$("tests").hidden) loadResults();
+      if (document.hidden || $("app").hidden) return;
+      loadTablet();
+      if (!$("tests").hidden) loadResults();
     });
     langMenus();
     try {

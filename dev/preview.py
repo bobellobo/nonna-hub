@@ -150,13 +150,17 @@ SEND = {
 SEND_PHOTOS = [("s1", "Marie Rossi", 600, True), ("s2", "Luca", 5400, False), ("s3", "Sophie", 86400 * 2, False),
                ("s4", "Marie Rossi", 86400 * 6, True), ("s5", "Luca", 86400 * 9, False)]
 
-DEFAULT_FAMILY = {"session": True}
-FAMILY = {"default": {}, "login": {"session": False}}
+DEFAULT_FAMILY = {"session": True, "ringing": False, "meet": True, "ha": True}
+FAMILY = {"default": {}, "login": {"session": False}, "ringing": {"ringing": True}, "nomeet": {"meet": False},
+          "hadown": {"ha": False}}
 
 SCENARIO_HELP = {
     "family": {
         "default": "Logged in as Marie Rossi. No push key: the page says notifications can't be used",
         "login": "Not logged in. Same test users as the dashboard",
+        "ringing": "The tablet is ringing",
+        "nomeet": "Video calls turned off: no ringing, no call link",
+        "hadown": "Home Assistant doesn't answer: no note, no ringing",
     },
     "tablet": {
         "default": "Family note, four people to call (three with a photo), 42 photos",
@@ -578,7 +582,22 @@ def family_api(h, method, rest, sc, lang, senior):
     logged_in = log == "in" or (sc["session"] and log != "out")
     if rest == "session" and method == "GET":
         return h.json(200, {"user": "Marie Rossi" if logged_in else None, "lang": lang, "senior": senior, "push_key": ""})
-    return h.json(404 if logged_in else 401, {"error": "not found" if logged_in else "login"})
+    if not logged_in:
+        return h.json(401, {"error": "login"})
+    if rest.startswith("tablet") and not sc["ha"]:
+        return h.json(503, {"error": "unreachable"})
+    if rest == "tablet" and method == "GET":
+        return h.json(200, {"note": NOTES[lang], "ringing": "on" if sc["ringing"] else "off", "note_max": family.NOTE_MAX,
+                            "ring_minutes": 3, "meet": sc["meet"],
+                            "meet_url": "https://meet.example.com/preview" if sc["meet"] else ""})
+    if rest == "tablet/note" and method == "POST":
+        note = " ".join(str(h.body_json().get("note", "")).split())
+        if len(note) > family.NOTE_MAX:
+            return h.json(422, {"error": "note_long"})
+        return h.json(200, {"note": note})
+    if rest == "tablet/ring" and method == "POST":
+        return h.json(200, {"ringing": "on" if h.body_json().get("on") else "off"})
+    return h.json(404, {"error": "not found"})
 
 
 def send_api(h, method, rest, sc, lang, senior, cookie_path="/send"):

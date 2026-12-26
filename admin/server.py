@@ -256,10 +256,9 @@ def start_link():
     return f"{hub}/?key={key}" if hub and key else ""
 
 
-def api_tablet():
-    """The Tablet page: the start link (it carries the tablet key: dashboard admins only), the
-    family note and whether the tablet is ringing."""
-    out = {"link": start_link(), "note": None, "ringing": None, "note_max": family.NOTE_MAX}
+def tablet_state():
+    """The family note and whether the tablet is ringing (None: Home Assistant doesn't say)."""
+    out = {"note": None, "ringing": None, "note_max": family.NOTE_MAX}
     for key, entity in (("note", family.NOTE_ENTITY), ("ringing", family.RING_ENTITY)):
         code, st = ha.http("GET", f"/api/states/{entity}", token=env("HA_TOKEN"), timeout=5)
         if code == 401:
@@ -267,11 +266,22 @@ def api_tablet():
         out[key] = st.get("state") if code == 200 and isinstance(st, dict) else None
     if out["note"] in ("unknown", "unavailable"):
         out["note"] = ""
-    seen = S.tablet_seen
-    out["ago"] = int(time.time() - seen) if seen else None
     if env("ENABLE_MEET") == "1":
         out["ring_minutes"] = settings.ring_minutes() or settings.RING_DEFAULT
     return out
+
+
+def api_tablet():
+    """The Tablet page: the state above, when the tablet was last seen, and the start link (it
+    carries the tablet key: dashboard admins only)."""
+    seen = S.tablet_seen
+    return {**tablet_state(), "link": start_link(), "ago": int(time.time() - seen) if seen else None}
+
+
+def api_family_tablet():
+    """The family's page: never the start link."""
+    meet = env("ENABLE_MEET") == "1"
+    return {**tablet_state(), "meet": meet, "meet_url": env("TABLET_MEET_URL") if meet else ""}
 
 
 def api_photos():
@@ -634,7 +644,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(401, {"error": "login"})
         if rest == "push/tests" and method == "GET":
             return self.send(200, PUSH_TESTS.listing(s["user"]))
+        if rest == "tablet" and method == "GET":
+            return self.send(200, api_family_tablet())
         body = self.json_body() if method == "POST" else {}
+        if rest == "tablet/note" and method == "POST":
+            code, res = api_note(body)
+            return self.send(code, res)
+        if rest == "tablet/ring" and method == "POST":
+            if env("ENABLE_MEET") != "1":
+                return self.send(403, {"error": "meet_off"})
+            on = body.get("on")
+            if not isinstance(on, bool):
+                return self.send(422, {"error": "invalid"})
+            family.ring(on)
+            log("tablet ringing from the family's page" if on else "tablet ringing stopped from the family's page")
+            return self.send(200, {"ringing": "on" if on else "off"})
         if rest == "push/subscribe" and method == "POST":
             try:
                 push.subscribe(s["user"], s["name"], body.get("subscription"), body.get("device", ""))

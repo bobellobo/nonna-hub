@@ -129,7 +129,7 @@ body {
 
 /* ---- fields */
 .flabel { display: block; font-weight: 650; margin-bottom: var(--n-s1); }
-input[type=text], input[type=email], input[type=password], select {
+input[type=text], input[type=email], input[type=password], select, textarea {
   font: inherit; color: var(--n-text); background: var(--n-surface-2);
   min-height: var(--n-target); padding: .55rem .75rem;
   border: 1.5px solid var(--n-line); border-radius: var(--n-r-md);

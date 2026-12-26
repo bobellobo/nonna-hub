@@ -25,9 +25,12 @@
     ["default", "", "tablet"], ["ringing", "", "tablet"], ["nophotos", "", "tablet"], ["nolink", "", "tablet"],
     ["default", "pair"],
   ];
-  const SEND = [["default"], ["login"], ["empty"], ["off"], ["full"], ["offline"]];
-
-  const FAMILY = [["default"], ["default", "", "call"], ["ringing"], ["nomeet"], ["hadown"], ["login"]];
+  const FAMILY = [
+    ["login"], ["default"], ["default", "", "call"], ["ringing"], ["nomeet"], ["hadown"],
+    ["default", "", "note"], ["hadown", "", "note"],
+    ["default", "", "photos"], ["empty", "", "photos"], ["nophotos"], ["full", "", "photos"], ["offline", "", "photos"],
+    ["default", "", "settings"],
+  ];
 
   let help = null;
 
@@ -62,7 +65,6 @@
   function all() {
     render("tablet", "/", TABLET, "tablet");
     render("admin", "/admin/", ADMIN, "admin");
-    render("send", "/send/", SEND, "send");
     render("family", "/family/", FAMILY, "family");
   }
 

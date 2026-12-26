@@ -556,7 +556,7 @@
     c.timer = setTimeout(hangUp, CALL_MAX_MS);
   }
 
-  // --- Photos: the family's own (sent from <hub>/send/), drawn by this page, with a Home button.
+  // --- Photos: the family's own (sent from <hub>/family/), drawn by this page, with a Home button.
   function photosSetUp() {
     return config.ownPhotos === "1";
   }

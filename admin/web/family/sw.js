@@ -35,8 +35,9 @@ self.addEventListener("notificationclick", (e) => {
   const call = kind === "call" || kind === "answered";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((all) => {
     const open = all.find((c) => new URL(c.url).pathname.startsWith("/family/"));
-    if (!open) return self.clients.openWindow("/family/" + (call ? "#call" : ""));
-    if (call) open.postMessage("call");
+    const page = call ? "call" : kind === "no_answer" ? "ring" : "";
+    if (!open) return self.clients.openWindow("/family/" + (page ? "#" + page : ""));
+    if (page) open.postMessage(page);
     return open.focus();
   }));
 });

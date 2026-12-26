@@ -12,32 +12,13 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="NonnaHub">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <!-- The shared design system (served by the hub), the dashboard's look, the brand bar of the
-       "Send a photo" page, then this page's own layout. -->
+  <!-- The shared design system (served by the hub), the dashboard's look, then this app's own
+       layout and its quieter version of that look. -->
   <link rel="stylesheet" href="/nonna.css">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="send.css">
   <link rel="stylesheet" href="family.css">
 </head>
-<body>
-  <!-- iPhone, in the browser: add to the home screen first (the app there has its own login). -->
-  <div class="login-wrap" id="install-wrap" hidden>
-    <div class="panel card login">
-      <div class="brand light">
-        <span class="logo" aria-hidden="true">N</span>
-        <div><strong>NonnaHub</strong><small data-t="brand_sub"></small></div>
-      </div>
-      <h2 data-t="ios_title"></h2>
-      <p data-t="ios_intro"></p>
-      <ol class="steps">
-        <li data-t="ios_1"></li>
-        <li data-t="ios_2"></li>
-        <li data-t="ios_3"></li>
-      </ol>
-      <label class="lang"><span data-t="language"></span> <select class="lang-select"></select></label>
-    </div>
-  </div>
-
+<body class="family">
   <div class="login-wrap" id="login-wrap" hidden>
     <form class="panel card login" id="login" novalidate>
       <div class="brand light">
@@ -59,73 +40,110 @@
     </form>
   </div>
 
-  <div class="send" id="app" hidden>
-    <header class="send-bar">
+  <div class="app" id="app" hidden>
+    <!-- On the left on a computer, along the bottom on a phone. One link per page below. -->
+    <aside class="nav">
       <div class="brand">
         <span class="logo" aria-hidden="true">N</span>
         <div><strong>NonnaHub</strong><small data-t="brand_sub"></small></div>
       </div>
-      <div class="send-tools">
-        <label class="lang"><span data-t="language"></span> <select class="lang-select"></select></label>
-        <button type="button" class="btn ghost small" id="logout" data-t="logout"></button>
-      </div>
-    </header>
+      <nav data-t-label="menu">
+        <ol>
+          <li><a class="navitem" href="#ring"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3z"/><path d="M15 11l6-3.5v9L15 13"/></svg><span data-t="nav_ring"></span></a></li>
+          <li><a class="navitem" href="#note"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-4 4v-4H4z"/><path d="M8 9h8M8 12h5"/></svg><span data-t="nav_note"></span></a></li>
+          <li><a class="navitem" href="#photos"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z"/><path d="M3 16l5-5 4 4 3-3 6 6"/><path d="M16 7.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg><span data-t="nav_photos"></span></a></li>
+          <li><a class="navitem" href="#settings"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><path d="M17 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM11 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM19 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/></svg><span data-t="nav_settings"></span></a></li>
+        </ol>
+      </nav>
+    </aside>
 
     <main class="main">
-      <section class="panel card">
-        <header class="panel-head">
-          <div><h1 data-t="title"></h1><p class="sub" data-t="sub"></p></div>
-        </header>
-
-        <button type="button" class="btn ghost wide" id="install" data-t="install" hidden></button>
-
-        <!-- Opened from a call's notification -->
-        <div id="call-box" hidden>
-          <p class="okline" data-t="call_now"></p>
-          <a class="btn go wide" id="call-join" target="_blank" rel="noopener noreferrer" data-t="join"></a>
+      <section class="panel card" id="page-ring" hidden>
+        <header class="panel-head"><h1 data-t="ring_title"></h1></header>
+        <!-- Shown until this phone gets the calls -->
+        <div class="callout" id="callout" hidden>
+          <p data-t="callout"></p>
+          <button type="button" class="btn small" id="callout-on" data-t="turn_on"></button>
         </div>
-
-        <p class="form-error" id="tablet-error" role="alert"></p>
-
-        <div id="ring-box" hidden>
-          <h2 data-t="ring_title"></h2>
-          <p class="muted" id="ring-help"></p>
-          <button type="button" class="btn wide" id="ring-on" data-t="ring_on"></button>
-          <button type="button" class="btn danger wide" id="ring-off" data-t="ring_off" hidden></button>
-          <p id="ring-state" role="status"></p>
-          <a class="btn go wide" id="join" target="_blank" rel="noopener noreferrer" data-t="join" hidden></a>
+        <p class="state" id="ring-state" role="status"></p>
+        <div class="stack">
+          <button type="button" class="btn main-action" id="ring-on" data-t="ring_on"></button>
+          <a class="btn main-action" id="join" target="_blank" rel="noopener noreferrer" data-t="join" hidden></a>
+          <button type="button" class="btn danger main-action" id="ring-off" data-t="ring_off" hidden></button>
         </div>
+        <p class="form-error" id="ring-error" role="alert"></p>
+        <p class="muted" id="ring-help"></p>
+      </section>
 
-        <h2 data-t="note_title"></h2>
-        <p class="muted" data-t="note_help"></p>
+      <section class="panel card" id="page-note" hidden>
+        <header class="panel-head"><h1 data-t="note_title"></h1></header>
         <form id="note-form" novalidate autocomplete="off">
-          <label class="flabel" for="note-input" data-t="note_label"></label>
-          <textarea id="note-input" rows="4" maxlength="255" disabled></textarea>
+          <label class="muted" id="note-help" for="note-input" data-t="note_help"></label>
+          <textarea id="note-input" rows="5" maxlength="255" disabled></textarea>
           <p class="help" id="note-count"></p>
-          <div class="note-buttons">
-            <button type="submit" class="btn" id="note-save" data-t="note_save" disabled></button>
-            <button type="button" class="btn ghost" id="note-clear" data-t="note_clear" disabled></button>
+          <p class="state" id="note-state" role="status"></p>
+          <div class="stack">
+            <button type="submit" class="btn main-action" id="note-save" data-t="note_save" disabled></button>
+            <button type="button" class="btn ghost" id="note-clear" data-t="note_clear" hidden></button>
           </div>
-          <p id="note-state" role="status"></p>
         </form>
+      </section>
+
+      <section class="panel card" id="page-photos" hidden>
+        <header class="panel-head"><h1 data-t="photos_title"></h1></header>
+        <label class="btn main-action pick" for="files">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span data-t="choose"></span>
+          <input type="file" id="files" accept="image/*" multiple>
+        </label>
+        <ul class="rows queue" id="queue" aria-live="polite"></ul>
+        <h2 data-t="recent"></h2>
+        <p class="form-error" id="photos-error" role="alert"></p>
+        <p class="muted" id="photos-empty" data-t="none_yet" hidden></p>
+        <ul class="shots" id="grid"></ul>
+      </section>
+
+      <section class="panel card" id="page-settings" hidden>
+        <header class="panel-head"><h1 data-t="nav_settings"></h1></header>
 
         <h2 data-t="notif_title"></h2>
-        <p class="muted" data-t="notif_help"></p>
-        <p id="state" role="status"></p>
-        <button type="button" class="btn wide" id="turn-on" data-t="turn_on" hidden></button>
-
-        <div id="tests" hidden>
-          <h3 data-t="test_title"></h3>
-          <p class="muted" data-t="test_help"></p>
-          <div class="delays" id="delays"></div>
-          <p class="form-error" id="test-error" role="alert"></p>
-          <ul class="results" id="results" aria-live="polite"></ul>
+        <p class="state" id="notif-state" role="status"></p>
+        <!-- iPhone, in the browser: the app must be on the home screen (it has its own login there) -->
+        <ol class="steps" id="ios-steps" hidden>
+          <li data-t="ios_1"></li>
+          <li data-t="ios_2"></li>
+          <li data-t="ios_3"></li>
+        </ol>
+        <button type="button" class="btn" id="turn-on" data-t="turn_on" hidden></button>
+        <div id="notif-on" hidden>
+          <p class="muted" data-t="notif_help"></p>
+          <details class="services" id="tests">
+            <summary data-t="test_title"></summary>
+            <div class="inside">
+              <p class="muted" data-t="test_help"></p>
+              <div class="buttons" id="delays"></div>
+              <p class="form-error" id="test-error" role="alert"></p>
+              <ul class="rows" id="results" aria-live="polite"></ul>
+            </div>
+          </details>
           <button type="button" class="btn ghost small" id="turn-off" data-t="turn_off"></button>
         </div>
-        <p class="who" id="who"></p>
+
+        <div id="install-box" hidden>
+          <h2 data-t="install_title"></h2>
+          <button type="button" class="btn ghost" id="install" data-t="install"></button>
+        </div>
+
+        <h2><label for="lang" data-t="language"></label></h2>
+        <select class="lang-select" id="lang"></select>
+
+        <h2 data-t="account"></h2>
+        <p id="who"></p>
+        <button type="button" class="btn ghost" id="logout" data-t="logout"></button>
       </section>
     </main>
   </div>
+  <script src="photos.js"></script>
   <script src="family.js"></script>
 </body>
 </html>

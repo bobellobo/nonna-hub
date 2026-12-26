@@ -31,7 +31,7 @@ services:
       TABLET_KEY: ${TABLET_KEY:?run INSTALL to generate .env}
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
       TABLET_MEET_URL: ${TABLET_MEET_URL:-}
-      ENABLE_PHOTOS: ${ENABLE_PHOTOS:-0}  # the family's own photos (/send/), shown by the tablet
+      ENABLE_PHOTOS: ${ENABLE_PHOTOS:-0}  # the family's own photos (/family/), shown by the tablet
       CARE_URL: ${CARE_URL:-}  # shown to a family member who opens this page by mistake
       HA_TOKEN: ${HA_TOKEN:-}
       HA_CALL_WEBHOOK_ID: ${HA_CALL_WEBHOOK_ID:?run INSTALL to generate .env}
@@ -42,7 +42,7 @@ services:
       - "127.0.0.1:${HUB_PORT:-8100}:80"
 
   # Admin dashboard (admin/server.py, stdlib Python): status, family, the family's photos and
-  # their "Send a photo" page (/send/). Reached through the hub; no published port, no Docker socket.
+  # app (/family/). Reached through the hub; no published port, no Docker socket.
   admin:
     <<: *common
     image: python:${ADMIN_PYTHON_VERSION:-3.12.16-alpine3.24}
@@ -65,7 +65,7 @@ services:
     volumes:
       - ../admin:/app:ro
       - ${DATA_DIR:-../data}/admin:/data
-      - ${DATA_DIR:-../data}/photos:/photos  # what the family sends from <hub>/send/
+      - ${DATA_DIR:-../data}/photos:/photos  # what the family sends from <hub>/family/
 
   homeassistant:
     <<: *common

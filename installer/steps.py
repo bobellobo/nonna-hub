@@ -1332,7 +1332,7 @@ def readable_password():
 
 class FamilyStep(Step):
     """A Home Assistant account (non-admin) for each family member: alerts, the note, ringing the
-    tablet, and sending photos (<hub>/send/). Redoable to add people later. Home Assistant is the
+    tablet, and the /family/ app (photos, messages, calls). Redoable to add people later. Home Assistant is the
     list: nothing about the family is stored here."""
 
     name = "family"
@@ -1453,7 +1453,7 @@ class FamilyStep(Step):
         ui.ok(t["fa_ha_ok"].format(name))
         urls = wizard.build_urls(v)
         senior = v.get("SENIOR_NAME") or "Nonna"
-        photos = t["fa_message_photos"].format(send=urls["hub"] + "/send/", senior=senior) \
+        photos = t["fa_message_photos"].format(send=urls["hub"] + "/family/#photos", senior=senior) \
             if v.get("ENABLE_PHOTOS") == "1" else ""
         message = t["fa_message"].format(
             name=name.split()[0], senior=senior, care=urls.get("care", ""),

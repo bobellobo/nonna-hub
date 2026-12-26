@@ -27,7 +27,7 @@
   ];
   const SEND = [["default"], ["login"], ["empty"], ["off"], ["full"], ["offline"]];
 
-  const FAMILY = [["default"], ["ringing"], ["nomeet"], ["hadown"], ["login"]];
+  const FAMILY = [["default"], ["default", "", "call"], ["ringing"], ["nomeet"], ["hadown"], ["login"]];
 
   let help = null;
 

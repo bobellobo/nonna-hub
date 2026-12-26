@@ -145,6 +145,16 @@ def people(ws):
     return out, loose, usernames
 
 
+def accounts():
+    """For alerts.py: the IDs of the active users, and each person's user ID and whether they have
+    a phone in the Home Assistant app."""
+    with ha.Ws(env("HA_TOKEN"), timeout=5) as ws:
+        found, _, _ = people(ws)
+        users = {u["id"] for u in ws.call("config/auth/list") if u.get("is_active", True)}
+        owner = {p["id"]: p.get("user_id") for p in (ws.call("person/list") or {}).get("storage", [])}
+    return users, {p["entity_id"]: (owner.get(p["id"]), bool(p["phones"])) for p in found}
+
+
 def contacts():
     """The people shown on the tablet's call picker: only what the tablet needs."""
     with ha.Ws(env("HA_TOKEN")) as ws:
@@ -249,6 +259,13 @@ def set_note(text):
 
 def ring(on):
     _service("input_boolean", "turn_on" if on else "turn_off", {"entity_id": RING_ENTITY})
+
+
+def ringing():
+    """True, False, or None when Home Assistant doesn't say."""
+    code, st = ha.http("GET", f"/api/states/{RING_ENTITY}", token=env("HA_TOKEN"), timeout=5)
+    state = st.get("state") if code == 200 and isinstance(st, dict) else None
+    return {"on": True, "off": False}.get(state)
 
 
 def test_phone(entity_id, lang=None, senior="Nonna"):

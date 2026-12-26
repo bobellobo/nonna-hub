@@ -350,7 +350,7 @@ def tablet_api(h, method, path, sc, lang):
     m = re.fullmatch(r"/api/contacts/([\w-]+)/photo", path)
     if m and method == "GET":
         return h.send(200, avatar(m.group(1)), "image/png")
-    if path == "/api/hello" and method == "POST":
+    if path in ("/api/hello", "/api/alert") and method == "POST":
         return h.send(204, b"", "text/plain")
     if path == "/api/settings" and method == "GET":
         return h.json(200, {"seniorName": "", "lang": sc["tablet_lang"], "showCall": sc["show_call"],

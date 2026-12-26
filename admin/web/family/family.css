@@ -5,7 +5,7 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
 
 .steps { margin: .4rem 0 0; padding-left: 1.4rem; display: grid; gap: .7rem; }
 .btn.wide { width: 100%; min-height: 60px; font-size: 1.05rem; margin: .4rem 0 1rem; }
-#state, #ring-state, #note-state { font-weight: 700; }
+#state, #ring-state, #note-state, #call-box p { font-weight: 700; }
 #state:empty, #ring-state:empty, #note-state:empty { display: none; }
 a.btn.wide { display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 

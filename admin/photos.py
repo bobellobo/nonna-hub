@@ -6,7 +6,7 @@ needs no image library: it only checks that what arrives is a sane JPEG, drops i
 
     <id>.jpg          the photo shown on the tablet
     thumbs/<id>.jpg   its thumbnail, for the family's lists
-    index.json        [{id, by (account ID), name, at (epoch s), w, h, bytes}], oldest first
+    index.json        [{id, by (account ID), name, at (epoch s), w, h, bytes, note (if any)}], oldest first
 
 Family sessions live in <DATA_DIR>/admin/family_sessions.json (SHA-256 of the cookie only), so an
 update that restarts the container doesn't log the family out. Stdlib only."""
@@ -29,6 +29,7 @@ MAX_PHOTO_BYTES = 4 * 1024 * 1024
 MAX_THUMB_BYTES = 256 * 1024
 MAX_SIDE, MAX_THUMB_SIDE = 4096, 640
 MAX_PHOTOS = 5000
+NOTE_MAX = 140  # a photo's note: read from a distance, over the photo
 MIN_FREE = 500 * 1024 * 1024  # keep room for the rest of the server
 SESSION_DAYS = 90
 _lock = threading.Lock()
@@ -161,6 +162,22 @@ def remove(photo_ids, user_id=None):
                 except FileNotFoundError:
                     pass
     return len(gone)
+
+
+def set_note(photo_ids, text, user_id):
+    """The note shown with these photos ("" removes it), only on this person's own. Returns how many
+    of the photos are theirs and still there."""
+    wanted = set(photo_ids)
+    with _lock:
+        items = _read_index()
+        mine = [p for p in items if p["id"] in wanted and p.get("by") == user_id]
+        for p in mine:
+            p.pop("note", None)
+            if text:
+                p["note"] = text
+        if mine:
+            _write_index(items)
+    return len(mine)
 
 
 def file(photo_id, thumb=False):

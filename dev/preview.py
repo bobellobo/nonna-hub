@@ -40,7 +40,7 @@ ADMIN_WEB = ROOT / "admin" / "web"
 PREVIEW = Path(__file__).resolve().parent / "preview"
 sys.path.insert(0, str(ROOT / "admin"))
 import family  # noqa: E402  (validation helpers only: slug, passwords, names; no network)
-import photos  # noqa: E402  (page_of only)
+import photos  # noqa: E402  (page_of and NOTE_MAX only)
 import qr  # noqa: E402
 import tablet  # noqa: E402  (NOTE_MAX only)
 
@@ -64,6 +64,9 @@ LONG_NOTES = {
     "fr": ("Bonjour ! L'infirmière passe à 10 h aujourd'hui, puis Sophie viendra avec les courses vers 16 h. "
            "N'oublie pas tes cachets bleus après le déjeuner. On pense tous à toi, à dimanche pour l'anniversaire !"),
 }
+
+
+PHOTO_NOTES = {"en": "The whole family at the lake, last summer", "fr": "Toute la famille au lac, l'été dernier"}  # on the first photo
 
 
 def person(pid, name, username, *, admin=False, you=False, photo=True, phones=(), on_tablet=True):
@@ -321,7 +324,7 @@ def tablet_api(h, method, path, sc, lang):
         return h.send(502, b"", "text/plain")
     if path == "/api/note" and method == "GET":
         note = {"default": NOTES[lang], "long": LONG_NOTES[lang], "": ""}[sc["note"]]
-        return h.json(200, {"note": note})
+        return h.json(200, {"note": note, "by": "Sophie Martin" if note else ""})
     if path == "/api/incoming" and method == "GET":
         return h.json(200, {"ringing": sc["ringing"], "id": 1, "by": sc["ring_by"] if sc["ringing"] else ""})
     if path == "/api/slides" and method == "GET":
@@ -329,7 +332,7 @@ def tablet_api(h, method, path, sc, lang):
             return h.send(502, b"", "text/plain")
         now = int(time.time())
         return h.json(200, {"photos": [] if sc["slides"] == "none" else [
-            {"id": f"slide{i}", "name": n, "at": now - a, "w": w, "h": hh}
+            {"id": f"slide{i}", "name": n, "at": now - a, "note": "" if i else PHOTO_NOTES[lang], "w": w, "h": hh}
             for i, (n, a, w, hh) in enumerate(SLIDES)]})
     m = re.fullmatch(r"/api/slides/slide(\d+)\.jpg", path)
     if m and method == "GET" and int(m.group(1)) < len(SLIDES):
@@ -416,7 +419,8 @@ def admin_api(h, method, rest, sc, lang, senior):
     if rest == "photos" and method == "GET":
         now = int(time.time())
         items = [] if sc["photo_list"] == "none" else [
-            {"id": f"slide{i}", "name": n, "at": now - a, "bytes": 280_000 + 40_000 * i} for i, (n, a, _, _) in enumerate(SLIDES)]
+            {"id": f"slide{i}", "name": n, "at": now - a, "bytes": 280_000 + 40_000 * i,
+             "note": "" if i else PHOTO_NOTES[lang]} for i, (n, a, _, _) in enumerate(SLIDES)]
         shown, page, pages = photos.page_of(items, page_asked(h), 24)
         return h.json(200, {"photos": shown, "page": page, "pages": pages, "total": len(items),
                             "bytes": sum(p["bytes"] for p in items), "free": 23_400_000_000,
@@ -601,7 +605,8 @@ def family_api(h, method, rest, sc, lang, senior):
         return h.json(200, {"note": NOTES[lang], "ringing": ringing, "note_max": tablet.NOTE_MAX,
                             "ring_minutes": 3, "meet": sc["meet"],
                             "meet_url": "https://meet.example.com/preview" if sc["meet"] else "",
-                            "activity": [{"at": int(now) - a, "kind": k, "by": by, "to": to} for k, by, to, a in activity]})
+                            "activity": [{"at": int(now) - a, "kind": k, "by": by, "to": to, **({"text": NOTES[lang]} if k == "note" else {})}
+                                         for k, by, to, a in activity]})
     if rest == "tablet/note" and method == "POST":
         note = " ".join(str(h.body_json().get("note", "")).split())
         if len(note) > tablet.NOTE_MAX:
@@ -617,10 +622,17 @@ def family_api(h, method, rest, sc, lang, senior):
                  "many": [(f"m{i}", "Luca" if i % 5 == 3 else "Marie Rossi", 600 + 7200 * i, i % 5 != 3) for i in range(56)]}[sc["list"]]
         now = int(time.time())
         shown, page, pages = photos.page_of(items, page_asked(h), 12)
-        return h.json(200, {"photos": [{"id": i, "name": n, "at": now - a, "mine": m} for i, n, a, m in shown],
+        return h.json(200, {"photos": [{"id": i, "name": n, "at": now - a, "mine": m, "note": PHOTO_NOTES[lang] if i == "s1" else ""}
+                                       for i, n, a, m in shown], "note_max": photos.NOTE_MAX,
                             "page": page, "pages": pages, "total": len(items), "mine": sum(m for *_, m in items)})
     if rest == "photos/delete" and method == "POST":
         return h.json(200, {"removed": len(h.body_json().get("ids", []))})
+    if rest == "photos/note" and method == "POST":
+        b = h.body_json()
+        note = " ".join(str(b.get("note", "")).split())
+        if len(note) > photos.NOTE_MAX:
+            return h.json(422, {"error": "photo_note_long"})
+        return h.json(200, {"changed": len(b.get("ids", [])), "note": note})
     if rest == "photos" and method == "POST":
         time.sleep(0.6)
         if sc["upload"] == "offline":

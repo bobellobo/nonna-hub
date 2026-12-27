@@ -104,6 +104,13 @@
           <p class="okline" id="upload-ok" role="status"></p>
           <div id="upload-bad" role="alert"></div>
           <button type="button" class="btn small" id="upload-retry" data-t="retry" hidden></button>
+          <!-- Once sent: one note for all of them (each photo's own is changed below, in the list) -->
+          <form id="upload-note" novalidate autocomplete="off" hidden>
+            <label for="upload-note-input" id="upload-note-label"></label>
+            <textarea class="photo-note" id="upload-note-input" rows="2" maxlength="140"></textarea>
+            <button type="submit" class="btn small" id="upload-note-save" data-t="photo_note_save"></button>
+            <p class="state" id="upload-note-state" role="status"></p>
+          </form>
         </div>
         <h2 data-t="recent"></h2>
         <p class="form-error" id="photos-error" role="alert"></p>

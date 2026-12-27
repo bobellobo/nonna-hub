@@ -260,8 +260,8 @@ def api_photos(page):
         free = photos.shutil.disk_usage(photos.PHOTOS_DIR).free
     except OSError:
         free = None
-    return {"photos": [{"id": p["id"], "name": p.get("name", ""), "at": p.get("at", 0), "bytes": p.get("bytes", 0)}
-                       for p in shown], "page": page, "pages": pages, "total": len(items),
+    return {"photos": [{"id": p["id"], "name": p.get("name", ""), "at": p.get("at", 0), "bytes": p.get("bytes", 0),
+                        "note": p.get("note", "")} for p in shown], "page": page, "pages": pages, "total": len(items),
             "bytes": sum(p.get("bytes", 0) for p in items), "free": free, "max": photos.MAX_PHOTOS,
             "send_url": send_url()}
 
@@ -275,8 +275,13 @@ def api_save_settings(body):
     return 200, settings.for_dashboard()
 
 
+def one_line(text):
+    """A note as the tablet shows it."""
+    return " ".join(str(text or "").split())
+
+
 def api_note(body, by):
-    note = " ".join(str(body.get("note", "")).split())  # one line, as the tablet shows it
+    note = one_line(body.get("note"))
     if len(note) > tablet.NOTE_MAX:
         return 422, {"error": "note_long"}
     tablet.set_note(note, by)
@@ -471,7 +476,7 @@ class Handler(BaseHTTPRequestHandler):
             S.tablet_seen = time.time()
             return self.send(204)
         if path == "/api/note" and method == "GET":
-            return self.send(200, {"note": tablet.note()})
+            return self.send(200, tablet.signed_note())
         if path == "/api/incoming" and method == "GET":  # polled: is the family ringing?
             return self.send(200, ALERTS.incoming())
         if path == "/api/call-started" and method == "POST":  # the video call was opened on the tablet
@@ -487,7 +492,7 @@ class Handler(BaseHTTPRequestHandler):
             if env("ENABLE_PHOTOS") != "1":
                 return self.send(200, {"photos": []})
             return self.send(200, {"photos": [{"id": p["id"], "name": p.get("name", ""), "at": p.get("at", 0),
-                                               "w": p.get("w"), "h": p.get("h")} for p in photos.listing()]})
+                                               "note": p.get("note", ""), "w": p.get("w"), "h": p.get("h")} for p in photos.listing()]})
         if path.startswith("/api/slides/") and path.endswith(".jpg") and method == "GET":
             data = photos.file(path[len("/api/slides/"):-4]) if env("ENABLE_PHOTOS") == "1" else None
             if not data:
@@ -532,6 +537,20 @@ class Handler(BaseHTTPRequestHandler):
         log(f"{n} photo(s) removed " + ("by their sender" if user_id else "from the dashboard"))
         return self.send(200, {"removed": n})
 
+    def note_photos(self, user_id):
+        """{"ids": [...], "note"}: the same note for these photos of this person, "" to remove it."""
+        body = self.json_body()
+        ids, note = body.get("ids"), one_line(body.get("note"))
+        if not isinstance(ids, list) or not ids or not all(photos.valid_id(i) for i in ids):
+            return self.send(422, {"error": "invalid"})
+        if len(note) > photos.NOTE_MAX:
+            return self.send(422, {"error": "photo_note_long"})
+        n = photos.set_note(ids, note, user_id)
+        if not n:
+            return self.send(404, {"error": "photo_gone"})
+        log(f"note changed on {n} photo(s)")
+        return self.send(200, {"changed": n, "note": note})
+
     def family_photos(self, method, rest, s):
         if env("ENABLE_PHOTOS") != "1":
             return self.send(403, {"error": "photos_off"})
@@ -540,11 +559,13 @@ class Handler(BaseHTTPRequestHandler):
             shown, page, pages = photos.page_of(items, self.page_asked(), FAMILY_PAGE)
             return self.send(200, {
                 "photos": [{"id": p["id"], "name": p.get("name", ""), "at": p.get("at", 0),
-                            "mine": p.get("by") == mine} for p in shown],
-                "page": page, "pages": pages, "total": len(items),
+                            "note": p.get("note", ""), "mine": p.get("by") == mine} for p in shown],
+                "page": page, "pages": pages, "total": len(items), "note_max": photos.NOTE_MAX,
                 "mine": sum(p.get("by") == mine for p in items)})
         if rest == "photos/delete" and method == "POST":  # only their own
             return self.remove_photos(s["user"])
+        if rest == "photos/note" and method == "POST":  # only their own
+            return self.note_photos(s["user"])
         if rest == "photos" and method == "POST":
             try:
                 data = json.loads(self.body(limit=MAX_PHOTO) or b"{}")

@@ -11,7 +11,7 @@ Video calls just use a browser link (or the Jitsi Meet app).
 On the family page, a menu leads to **Call**, **Message**, **Photos** and **Settings**. In **Settings**, turn on notifications: the tablet's calls then arrive on that phone too (on an iPhone, only once the page is on the home screen; Settings explains how). Keep the Home Assistant app for now: calls arrive in both.
 
 ## Your accounts
-The administrator adds each family member with `./INSTALL.sh step family` (it can be redone any time to add someone). It creates your Home Assistant account and prints a short message to send you: the links, your username and your password. The same username and password work on the photo page. You can change your password in the Home Assistant app (your profile). You can change your password on the family page: **Settings > Change my password** (it changes in Home Assistant too). Forgotten? Ask the administrator for a new one.
+The administrator adds each family member with `./INSTALL.sh step family` (it can be redone any time to add someone). It creates your account and prints a short message to send you: the links, your username and your password. The same username and password work in the family app and in the Home Assistant app. To change your password, use the family app: **Settings > Change my password** (it changes in Home Assistant too, but not the other way round). Forgotten? Ask the administrator for a new one.
 
 Home Assistant opens on the **NonnaHub** dashboard (also in its side menu), for every account. It has everything in one place: ring the tablet, the video room link, the note shown on the tablet, and recent activity (calls, rings).
 
@@ -33,7 +33,7 @@ Alerts also appear in Home Assistant's **Notifications** panel.
 On the family page, open **Message**, write the text (255 characters max) and press **Show on the tablet**. The tablet shows it within one minute. The **NonnaHub** dashboard in Home Assistant can change it too.
 
 ## Send photos
-1. Open the photo link from the administrator's message (`<tablet link>/family/#photos`; the old `/send/` link leads there too) on your phone, and log in with your Home Assistant username and password. The phone stays logged in for 90 days after your last visit; a new password logs it out.
+1. Open the photo link from the administrator's message (`<tablet link>/family/#photos`; the old `/send/` link leads there too) on your phone, and log in with your username and password. The phone stays logged in for 90 days after your last visit; a new password logs it out.
 2. Press **Send photos** and pick one or more. Each photo is made smaller on your phone before it is sent (so it is quick even on mobile data) and its location is removed. The tablet shows it within a few minutes, newest first, with "From" and your name.
 3. The page lists the latest photos; yours have a **Delete** button. The administrator can delete any photo from the admin dashboard (**Photos**).
 

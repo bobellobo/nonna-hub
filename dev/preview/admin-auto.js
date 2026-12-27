@@ -91,10 +91,12 @@
       await pause(500);
       $("add-submit").click();
     },
-    password: async () => { more(await row("Luca Rossi")).querySelector("button").click(); },
+    // The buttons behind More: rename, new password, administrator, remove.
+    password: async () => { more(await row("Luca Rossi")).querySelectorAll("button")[1].click(); },
+    role: async () => { more(await row("Luca Rossi")).querySelectorAll("button")[2].click(); },
     "password-done": async () => {
       const li = await row("Luca Rossi");
-      more(li).querySelector("button").click();
+      more(li).querySelectorAll("button")[1].click();
       const input = await until(() => { const i = li.querySelector(".actbox input"); return i && i.value && i; });
       li.querySelector(".actbox .buttons button:not(.ghost)").click();
       return input;

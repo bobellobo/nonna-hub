@@ -33,6 +33,7 @@ import accounts
 import alerts
 import family
 import ha
+import people
 import photos
 import push
 import qr
@@ -84,14 +85,13 @@ class State:
         self.sessions = {}  # token -> {"name", "expires"}
         self.failures = []  # times of failed logins (throttling)
         self.tablet_seen = None  # last /api/hello from the paired tablet
-        self.contacts_cache = (0.0, None)
 
-    def new_session(self, name):
+    def new_session(self, user_id, name):
         token = secrets.token_urlsafe(32)
         with self.lock:
             now = time.time()
             self.sessions = {k: s for k, s in self.sessions.items() if s["expires"] > now}
-            self.sessions[token] = {"name": name, "expires": now + SESSION_HOURS * 3600}
+            self.sessions[token] = {"user": user_id, "name": name, "since": now, "expires": now + SESSION_HOURS * 3600}
         return token
 
     def session(self, token):
@@ -155,7 +155,7 @@ def check_login(username, password, code):
     mfa_required, login_failed)."""
     account = accounts.find(username)
     # Home Assistant is only needed for someone it may know and we don't, or whose password it has.
-    synced = False if account else accounts.sync()
+    synced = False if account else people.sync()
     account = account or accounts.find(username)
     if (account and account.get("password")) or (synced and not account):
         if not accounts.verify(account, password):
@@ -174,7 +174,7 @@ def check_login(username, password, code):
     finally:
         ha.revoke(refresh)
     if not account:
-        accounts.sync()
+        people.sync()
     if mfa:
         accounts.set_mfa(me["id"])
     else:
@@ -192,7 +192,7 @@ def follow_accounts():
     first = True
     while True:
         try:
-            done = accounts.sync()
+            done = people.sync()
             if done and first:
                 log(f"accounts: {len(accounts.listing())} copied from Home Assistant")
                 first = False
@@ -202,17 +202,23 @@ def follow_accounts():
         time.sleep(300 if done else 20)
 
 
-def end_family_sessions(person_id):
-    """A family member removed or given a new password: their phones must log in again."""
-    try:
-        with ha.Ws(env("HA_TOKEN")) as ws:
-            _, user = family._person_and_user(ws, person_id)
-    except (OSError, ha.HaError, LookupError):
-        return
-    if user:
-        FAMILY.end_user(user["id"])
-        push.forget_user(user["id"])
-        accounts.end_sessions(user["id"])
+def admin_session(token):
+    """The dashboard session for a cookie, or None: over at once when the account is gone, no longer
+    an administrator's, or got a new password."""
+    s = S.session(token)
+    if not s:
+        return None
+    account = accounts.get(s["user"])
+    if not account or not account["admin"] or account.get("since", 0) > s["since"]:
+        S.end(token)
+        return None
+    return s
+
+
+def end_family_sessions(user_id):
+    """Someone removed or given a new password: their phones must log in again."""
+    FAMILY.end_user(user_id)
+    push.forget_user(user_id)
 
 
 def cookies(header):
@@ -262,14 +268,14 @@ def ha_summary():
                             ("ringing", "input_boolean.nonnahub_incoming_call")):
             code, st = ha.http("GET", f"/api/states/{entity}", token=token, timeout=5)
             out[key] = st.get("state") if code == 200 and isinstance(st, dict) else None
-        with ha.Ws(token, timeout=8) as ws:
-            people, loose, _ = family.people(ws)
-        out["people"] = len(people)
-        out["phones"] = sum(len(p["phones"]) for p in people) + len(loose)
-        out["on_tablet"] = sum(1 for p in people if p["on_tablet"])
-        out["with_photo"] = sum(1 for p in people if p["on_tablet"] and p["photo"])
     except (OSError, ha.HaError, ha.TokenRefused, ValueError) as e:
         out["error"] = type(e).__name__
+    seen = people.overview()
+    out["people"] = len(seen["people"])
+    out["phones"] = sum(len(p["phones"]) for p in seen["people"]) + len(seen["loose_phones"])
+    out["app_phones"] = sum(p["app_phones"] for p in seen["people"])
+    out["on_tablet"] = sum(1 for p in seen["people"] if p["on_tablet"])
+    out["with_photo"] = sum(1 for p in seen["people"] if p["on_tablet"] and p["photo"])
     return out
 
 
@@ -300,10 +306,8 @@ def photos_summary():
     return {"enabled": True, "count": len(items), "latest": items[0].get("at") if items else None}
 
 
-def api_family():
-    with ha.Ws(env("HA_TOKEN")) as ws:
-        people, loose, _ = family.people(ws)
-    return {"people": people, "loose_phones": loose, "photos": {"enabled": env("ENABLE_PHOTOS") == "1"}}
+def api_family(me):
+    return {**people.overview(me), "photos": {"enabled": env("ENABLE_PHOTOS") == "1"}}
 
 
 def send_url():
@@ -380,51 +384,42 @@ def api_note(body):
     return 200, {"note": note}
 
 
-def api_remove(pid, body):
-    """Remove a family member (HA user, person, phones). The photos they sent stay on the tablet."""
-    end_family_sessions(pid)
-    try:
-        phones = family.remove_person(pid)
-    except PermissionError:
-        return 403, {"error": "remove_admin"}
-    out = {"phones": phones}
-    accounts.sync()
+def api_remove(pid, body, me):
+    """Remove someone. The photos they sent stay on the tablet."""
+    account, phones = people.remove(pid, me)
+    end_family_sessions(account["id"])
     log("family member removed")
-    S.contacts_cache = (0.0, None)
-    return 200, out
+    return 200, {"phones": phones}
 
 
-def api_password(pid, body):
-    """New password for a family member, in Home Assistant and in NonnaHub (their phones must log
-    in to the /family/ app again)."""
+def api_password(pid, body, me):
+    """New password for someone else: their phones must log in to the /family/ app again."""
     password = str(body.get("password", "")) or family.readable_password()
     if len(password) < 8 or " " in password:
         return 422, {"error": "password_invalid"}
-    try:
-        name, username = family.reset_ha_password(pid, password)
-    except PermissionError:
-        return 403, {"error": "password_admin"}
-    end_family_sessions(pid)
-    account = accounts.find(username or "") if accounts.sync() else None
-    if account and not account.get("mfa"):
-        accounts.set_password(account["id"], password)
-    out = {"name": name, "username": username, "password": password, "care": env("CARE_URL"),
-           "senior": settings.senior(), "send": send_url()}
-    log("family member password reset")
-    return 200, out
+    account = people.new_password(pid, password, me)
+    end_family_sessions(account["id"])
+    log("password reset by an administrator")
+    return 200, {"name": account["name"], "username": account["username"], "password": password,
+                 "care": env("CARE_URL"), "senior": settings.senior(), "send": send_url()}
 
 
-def api_rename(pid, body):
-    """New name for a person in Home Assistant (person and user)."""
+def api_rename(pid, body, me):
     name = " ".join(str(body.get("name", "")).split())
     if not family.is_name(name):
         return 422, {"error": "name_invalid"}
-    family.rename_person(pid, name)
-    out = {"name": name}
-    accounts.sync()
+    people.rename(pid, name)
     log("family member renamed")
-    S.contacts_cache = (0.0, None)
-    return 200, out
+    return 200, {"name": name}
+
+
+def api_role(pid, body, me):
+    """Make someone an administrator of NonnaHub (not of Home Assistant), or no longer."""
+    if not isinstance(body.get("admin"), bool):
+        return 422, {"error": "invalid"}
+    people.set_admin(pid, body["admin"], me)
+    log("administrator added" if body["admin"] else "administrator back to family member")
+    return 200, {"admin": body["admin"]}
 
 
 def api_check(body):
@@ -434,14 +429,12 @@ def api_check(body):
         value = value.strip().casefold()
         if not family.is_username(value):
             return {"state": "bad", "code": "username_invalid"}
-        with ha.Ws(env("HA_TOKEN")) as ws:
-            _, _, usernames = family.people(ws)
-        return {"state": "bad", "code": "username_taken"} if value in usernames else {"state": "ok"}
+        return {"state": "bad", "code": "username_taken"} if accounts.find(value) else {"state": "ok"}
     return {"state": "ok"}
 
 
 def api_add(body):
-    """Add a family member: HA user + person (the same account opens the /family/ app)."""
+    """Add a family member: one account for the /family/ app and, for now, Home Assistant."""
     name = str(body.get("name", "")).strip()
     username = str(body.get("username", "")).strip().casefold() or family.slug(name)
     password = str(body.get("password", "")) or family.readable_password()
@@ -454,28 +447,16 @@ def api_add(body):
         errors["password"] = "password_invalid"
     if errors:
         return 422, {"errors": errors}
-    with ha.Ws(env("HA_TOKEN")) as ws:
-        try:
-            _, person_ok = family.add_ha_person(ws, name, username, password)
-        except ValueError:
-            return 422, {"errors": {"username": "username_taken"}}
-        except ha.HaError as e:
-            return 422, {"errors": {"": "ha_failed"}, "detail": str(e)[:200]}
+    try:
+        person_ok = people.add(name, username, password)
+    except ha.HaError as e:
+        return 422, {"errors": {"": "ha_failed"}, "detail": str(e)[:200]}
+    except ValueError:
+        return 422, {"errors": {"username": "username_taken"}}
     result = {"name": name, "username": username, "password": password, "person": person_ok,
               "care": env("CARE_URL"), "senior": settings.senior(), "send": send_url()}
-    accounts.sync()
     log("family member added")
-    S.contacts_cache = (0.0, None)
     return 200, result
-
-
-def tablet_contacts():
-    """Cached a few seconds: the tablet asks on every press of the Call button."""
-    at, data = S.contacts_cache
-    if data is None or time.time() - at > 15:
-        data = family.contacts()
-        S.contacts_cache = (time.time(), data)
-    return data
 
 
 # ---------------------------------------------------------------- HTTP
@@ -603,7 +584,7 @@ class Handler(BaseHTTPRequestHandler):
                 ALERTS.call(body.get("person"), body.get("answered") is True)
             return self.send(204)
         if path == "/api/contacts" and method == "GET":
-            return self.send(200, tablet_contacts())
+            return self.send(200, people.contacts())
         if path == "/api/settings" and method == "GET":
             return self.send(200, settings.for_tablet())
         if path == "/api/slides" and method == "GET":  # the family's photos, newest first
@@ -619,14 +600,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, data, "image/jpeg", {"Cache-Control": "private, max-age=31536000, immutable"})
         parts = path.strip("/").split("/")  # api / contacts / <id> / photo
         if method == "GET" and len(parts) == 4 and parts[1] == "contacts" and parts[3] == "photo":
-            known = {c["id"] for c in tablet_contacts()}
+            known = {c["id"] for c in people.contacts()}
             if parts[2] in known:
-                return self.photo(parts[2], 256)
+                return self.photo(parts[2])
         self.send(404, {"error": "not found"})
 
-    def photo(self, person_id, size):
-        image_id = family.photo_id(person_id)
-        data, ctype = family.image(image_id, size) if image_id else (None, None)
+    def photo(self, contact):
+        data, ctype = people.face(contact)
         if not data:
             return self.send(404, {"error": "no photo"})
         self.send(200, data, ctype, {"Cache-Control": "private, max-age=300"})
@@ -813,7 +793,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, {"error": "not found"})  # not our page (no CORS preflight is ever answered)
 
         if rest == "session" and method == "GET":
-            s = S.session(token)
+            s = admin_session(token)
             return self.send(200, {"user": s["name"] if s else None, "lang": env("NONNA_LANG") or "en",
                                    "senior": settings.senior(), "photos": env("ENABLE_PHOTOS") == "1",
                                    "meet": env("ENABLE_MEET") == "1", "hub": env("HUB_URL"),
@@ -824,14 +804,15 @@ class Handler(BaseHTTPRequestHandler):
             S.end(token or "")
             return self.send(200, {"ok": True}, headers={"Set-Cookie": self.session_cookie("", 0)})
 
-        if rest == "health" and method == "GET" and (tablet_paired(self) or S.session(token)):
+        if rest == "health" and method == "GET" and (tablet_paired(self) or admin_session(token)):
             return self.send(200, api_health())
-        if not S.session(token):
+        session = admin_session(token)
+        if not session:
             return self.send(401, {"error": "login"})
         if rest == "status" and method == "GET":
             return self.send(200, api_status())
         if rest == "family" and method == "GET":
-            return self.send(200, api_family())
+            return self.send(200, api_family(session["user"]))
         if rest == "family" and method == "POST":
             code, res = api_add(self.json_body())
             return self.send(code, res)
@@ -846,7 +827,6 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(order, list) or not all(isinstance(x, str) and ID_RE.fullmatch(x) for x in order):
                 return self.send(422, {"error": "invalid"})
             family.set_order(order[:500])
-            S.contacts_cache = (0.0, None)
             return self.send(200, {"ok": True})
         if rest == "family/phone-test" and method == "POST":
             body = self.json_body()
@@ -894,31 +874,33 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) == 3 and parts[0] == "family" and ID_RE.fullmatch(parts[1]):
             pid, what = parts[1], parts[2]
             if what == "photo" and method == "GET":
-                return self.photo(pid, 512)
+                return self.photo(pid)
             if what == "photo" and method == "PUT":
                 ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip()
-                if ctype not in ("image/jpeg", "image/png"):
+                if ctype != "image/jpeg":
                     return self.send(415, {"error": "photo_type"})
                 try:
                     data = self.body(MAX_PHOTO)
                 except ValueError:
                     return self.send(413, {"error": "photo_size"})
                 try:
-                    family.set_photo(pid, data, ctype)
+                    people.set_photo(pid, data)
                 except LookupError:
                     return self.send(404, {"error": "not found"})
-                S.contacts_cache = (0.0, None)
+                except photos.PhotoError as e:
+                    return self.send(415, {"error": "photo_size" if str(e) == "too_big" else "photo_type"})
                 return self.send(200, {"ok": True})
             if what == "tablet" and method == "POST":
                 family.set_hidden(pid, not bool(self.json_body().get("show")))
-                S.contacts_cache = (0.0, None)
                 return self.send(200, {"ok": True})
-            if what in ("remove", "password", "rename") and method == "POST":
-                handler = {"remove": api_remove, "password": api_password, "rename": api_rename}[what]
+            if what in ("remove", "password", "rename", "role") and method == "POST":
+                handler = {"remove": api_remove, "password": api_password, "rename": api_rename, "role": api_role}[what]
                 try:
-                    code, res = handler(pid, self.json_body())
+                    code, res = handler(pid, self.json_body(), session["user"])
                 except LookupError:
                     return self.send(404, {"error": "not found"})
+                except (people.Refused, PermissionError) as e:
+                    return self.send(403, {"error": "refused_" + str(e)})
                 return self.send(code, res)
         self.send(404, {"error": "not found"})
 
@@ -942,7 +924,7 @@ class Handler(BaseHTTPRequestHandler):
         if not account["admin"]:
             S.failed()
             return self.send(403, {"error": "not_admin"})
-        token = S.new_session(account["name"])
+        token = S.new_session(account["id"], account["name"])
         log("dashboard login")
         self.send(200, {"user": account["name"]},
                   headers={"Set-Cookie": self.session_cookie(token, SESSION_HOURS * 3600)})

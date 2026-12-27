@@ -7,15 +7,15 @@ Assistant (docs/ROADMAP.md).
     password     a scrypt hash, or missing until NonnaHub has seen the password once
     mfa          true: logs in with a two-factor code, still checked by Home Assistant
     since        sessions opened before this time are over (set by a new password)
+    contact      its ID on the dashboard and the tablet (the Home Assistant person's; contacts.json)
+    entity       its Home Assistant person entity: the tablet's calls name it
+    photo        a tag of the photo in faces/<id>, "" when there is none
 }]}
 
-For now Home Assistant still decides who exists: sync() copies its users here. Passwords are
-copied at a login, which Home Assistant checks one last time (server.py, check_login).
-
-Also a command, for an administrator who is locked out (./INSTALL.sh password, installer/steps.py):
-    python accounts.py list
-    python accounts.py reset USERNAME-OR-NAME
-Both print one "@@result <JSON>" line. The file is read again each time, so the server sees it."""
+This file is the list of people; people.py keeps Home Assistant in step while it is still there.
+Passwords from before are copied at a login, which Home Assistant checks one last time (server.py,
+check_login). The file is read again each time, so the server sees what the installer's command
+(people.py) changes."""
 
 import base64
 import contextlib
@@ -25,7 +25,6 @@ import hmac
 import json
 import os
 import secrets
-import sys
 import threading
 import time
 from pathlib import Path
@@ -138,66 +137,80 @@ def set_mfa(user_id):
                 a.pop("password", None)
 
 
-# ---------------------------------------------------------------- Home Assistant
-def sync():
-    """Copy who exists, their name, username and role from Home Assistant. False when it doesn't
-    answer (the last copy then stays)."""
-    try:
-        with ha.Ws(family.env("HA_TOKEN"), timeout=5) as ws:
-            users = ws.call("config/auth/list")
-    except (OSError, ha.HaError, ha.TokenRefused, ValueError):
-        return False
-    users = [u for u in users or [] if u.get("username") and u.get("is_active", True) and not u.get("system_generated")]
-    if not users:  # there is always an owner: something is wrong
+def by_contact(contact_id):
+    return next((a for a in _load() if contact(a) == contact_id), None)
+
+
+def contact(a):
+    return a.get("contact") or a["id"]
+
+
+def state(a):
+    """own (its password is here), mfa, or waiting (Home Assistant still has to check it)."""
+    return "own" if a.get("password") else "mfa" if a.get("mfa") else "waiting"
+
+
+# ---------------------------------------------------------------- changes
+def update(user_id, **fields):
+    with _change() as items:
+        for a in items:
+            if a["id"] == user_id:
+                a.update(fields)
+
+
+def add(user_id, name, username, password):
+    hashed = hash_password(password)
+    with _change() as items:
+        items.append({"id": user_id, "name": name, "username": username, "admin": False, "password": hashed,
+                      "contact": user_id, "entity": "person." + user_id, "photo": ""})
+
+
+def remove(user_id):
+    with _change() as items:
+        items[:] = [a for a in items if a["id"] != user_id]
+
+
+def set_admin(user_id, admin):
+    with _change() as items:
+        for a in items:
+            if a["id"] == user_id:
+                a["admin"] = bool(admin)
+        if not any(a["admin"] for a in items):  # two administrators removing each other at once
+            raise PermissionError("last_admin")
+
+
+def absorb(users, links):
+    """Add Home Assistant's users that aren't here, and link each account to its person
+    (links: user ID -> {contact, entity}). False when Home Assistant's list makes no sense."""
+    users = [u for u in users if u.get("username") and u.get("is_active", True) and not u.get("system_generated")]
+    if not users:  # there is always an owner
         return False
     with _change() as items:
-        known = {a["id"]: a for a in items}
-        items[:] = [{**known.get(u["id"], {}), "id": u["id"], "name": u.get("name") or u["username"],
-                     "username": u["username"].strip().casefold(), "admin": family.is_admin_user(u)} for u in users]
+        ids, names = {a["id"] for a in items}, {a["username"] for a in items}
+        for u in users:
+            username = u["username"].strip().casefold()
+            if u["id"] not in ids and username not in names:
+                items.append({"id": u["id"], "name": u.get("name") or username, "username": username,
+                              "admin": family.is_admin_user(u)})
+        for a in items:
+            if a.get("contact") in (None, a["id"]):
+                link = links.get(a["id"]) or {}
+                a["contact"], a["entity"] = link.get("contact") or a["id"], link.get("entity") or "person." + a["id"]
     return True
 
 
+# ---------------------------------------------------------------- Home Assistant
 def change_password(account, password):
     """A new password chosen for this account, in Home Assistant too while it is there (its app
     uses it). Raises HaError or OSError, with nothing changed here, when Home Assistant refuses or
     doesn't answer. An account with two-factor codes keeps being checked by Home Assistant."""
     with ha.Ws(family.env("HA_TOKEN"), timeout=10) as ws:
-        ws.call("config/auth_provider/homeassistant/admin_change_password", user_id=account["id"], password=password)
+        try:
+            ws.call("config/auth_provider/homeassistant/admin_change_password", user_id=account["id"], password=password)
+        except ha.HaError as e:
+            if e.code not in ("user_not_found", "credentials_not_found"):  # gone there, still here
+                raise
     if account.get("mfa"):
         end_sessions(account["id"])
     else:
         set_password(account["id"], password)
-
-
-# ---------------------------------------------------------------- the command
-def main(argv):
-    def result(**out):
-        print("@@result " + json.dumps(out, ensure_ascii=False))
-        return 0 if out.get("ok") else 1
-
-    sync()
-    items = listing()
-    people = [{"name": a["name"], "username": a["username"], "admin": a["admin"],
-               "state": "own" if a.get("password") else "mfa" if a.get("mfa") else "waiting"} for a in items]
-    if argv[1:] == ["list"]:
-        return result(ok=True, accounts=people)
-    if len(argv) != 3 or argv[1] != "reset":
-        print(__doc__)
-        return 2
-    asked = argv[2].strip().casefold()
-    found = [a for a in items if a["username"] == asked] or [a for a in items if a["name"].casefold() == asked]
-    if len(found) != 1:
-        return result(ok=False, error="which" if found else "unknown", accounts=people)
-    account, password = found[0], family.readable_password()
-    in_ha = True
-    try:
-        change_password(account, password)
-    except (OSError, ha.HaError, ha.TokenRefused):
-        in_ha = False  # still the way back into the dashboard
-    set_password(account["id"], password)  # two-factor or not: whoever runs this owns the server
-    return result(ok=True, name=account["name"], username=account["username"], password=password,
-                  ha=in_ha, mfa=bool(account.get("mfa")))
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv))

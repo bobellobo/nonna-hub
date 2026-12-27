@@ -24,7 +24,7 @@
       username: "Username", password: "Password", mfa_code: "Two-factor code", login: "Log in", logout: "Log out",
       invalid_auth: "Wrong username or password.", invalid_code: "Wrong two-factor code.",
       mfa_required: "This account uses two-factor authentication: enter the code from your app.",
-      not_admin: "This account is not a Home Assistant administrator.",
+      not_admin: "This account is not an administrator.",
       throttled: "Too many attempts. Try again in {s} seconds.", login_failed: "Home Assistant could not log you in right now.",
       unreachable: "Home Assistant did not answer. Is the server running? (./INSTALL.sh status)",
       ha_token: "The installer's Home Assistant token was refused. On the server, run: ./INSTALL.sh step homeassistant",
@@ -52,37 +52,46 @@
       people_line: { one: "{n} family member, {t} on the tablet's call screen ({p} with a photo)",
         other: "{n} family members, {t} on the tablet's call screen ({p} with a photo)" },
       phones_line: { one: "{n} phone gets the alerts", other: "{n} phones get the alerts" },
-      no_phones: "No phone gets the alerts yet: family members must log in to the Home Assistant app.",
+      no_phones: "No phone gets the alerts yet: each person turns on notifications in the family app (Settings).",
       note: "Family note: “{n}”", no_note: "No family note on the tablet.", ringing: "The tablet is ringing right now.",
       photos_off: "Photos are turned off.", photos_line: { one: "{n} photo on the tablet", other: "{n} photos on the tablet" },
       ago_s: "{n} s ago", ago_m: "{n} min ago", ago_h: "{n} h ago", ago_d: { one: "{n} day ago", other: "{n} days ago" },
       family_sub: "Who {senior} can call from the tablet, and whose phone gets the alerts.",
-      add_person: "Add a family member", add_intro_photos: "Creates their Home Assistant account: alerts and calls on their phone, and the same login sends photos to the tablet.",
-      add_intro_ha: "Creates their Home Assistant account (alerts and calls on their phone).",
-      f_name: "Name (as shown on the tablet)", f_username: "Home Assistant username",
-      f_password: "Initial password", f_password_help: "Suggested: easy to type on a phone. They can change it in the Home Assistant app.",
+      add_person: "Add a family member", add_intro_photos: "Creates their account: calls and alerts on their phone, messages and photos for the tablet.",
+      add_intro_ha: "Creates their account: calls and alerts on their phone, messages for the tablet.",
+      f_name: "Name (as shown on the tablet)", f_username: "Username",
+      f_password: "Initial password", f_password_help: "Suggested: easy to type on a phone. They can change it in the family app.",
       f_invite: "Tailscale invitation link (optional)", f_invite_help: "NonnaHub is only reachable through Tailscale. In the Tailscale admin console, open Machines, then the ⋯ menu of this server > Share…, and paste the link here: it goes into the message to send them.", invite_invalid: "Paste the whole link, starting with https://",
-      add_submit: "Create the accounts", cancel: "Cancel", close: "Close", copy: "Copy", copied: "Copied",
+      add_submit: "Create the account", cancel: "Cancel", close: "Close", copy: "Copy", copied: "Copied",
       name_invalid: "Enter a name (40 characters at most, no quotes or braces).",
-      username_invalid: "Lower-case letters, digits and . _ - @ only.", username_taken: "Already used in Home Assistant.",
+      username_invalid: "Lower-case letters, digits and . _ - @ only.", username_taken: "Already used.",
       password_invalid: "At least 8 characters, no spaces.",
       ha_failed: "Home Assistant refused to create the account.",
-      added_title: "{name} has been added", added_ha: "Home Assistant account and person created",
-      added_ha_noperson: "Home Assistant account created (but not the person: add one in Home Assistant > Settings > People)",
+      added_title: "{name} has been added", added_ha: "Account created",
+      added_ha_noperson: "Account created, but Home Assistant has no person for it: a call to them alone may ring everyone.",
       send_this: "Send this to {name} (by message, or read it to them):",
       message_ts: "First install the \"Tailscale\" app, then open this link to join NonnaHub's private network: {invite}\n   Keep Tailscale on: the apps below reach NonnaHub through it.\n",
       message_ts_nolink: "First install the \"Tailscale\" app, open the invitation link I am sending you, and keep Tailscale on: the apps below reach NonnaHub through it.\n",
-      message: "Hello {name}! Here is how to help {senior} with NonnaHub.\n{tailscale}1. Install the \"Home Assistant\" app. Server: {care}\n   Username: {username}   Password: {password}\n   Allow notifications: that is how you get {senior}'s alerts and calls.\n{photos}You can change your password in the Home Assistant app (your profile).",
-      message_photos: "2. Photos for {senior}'s tablet: open {send} on your phone and log in with the same username and password. Keep the page (add it to your home screen) to send more.\n",
-      password_message: "Hello {name}! Your NonnaHub password has changed.\nHome Assistant app ({care}): username {username}, password {password}\n{photos}A phone that is already logged in stays logged in.",
-      password_message_send: "Photo page ({send}): same username and password\n",
+      message: "Hello {name}! Here is how to help {senior} with NonnaHub.\n{tailscale}1. Install the \"Home Assistant\" app. Server: {care}\n   Username: {username}   Password: {password}\n   Allow notifications: that is how you get {senior}'s alerts and calls.\n{fam}To change your password: {family}, Settings.",
+      message_family: "2. Open {family} on your phone, log in with the same username and password, and add the page to your home screen. In it: call {senior}, change the message on the tablet{photos}. In Settings, turn on notifications.\n", message_photos: ", send photos",
+      password_message: "Hello {name}! Your NonnaHub password has changed.\nUsername: {username}   Password: {password}\nLog in again on {family}. The Home Assistant app stays logged in.",
       nobody: "Nobody yet: add the first family member.",
       preview_title: "The tablet's call screen",
       preview_help: "When {senior} presses Video call, the tablet shows these tiles. Calling one person alerts only their phones.",
       preview_none: "Nobody can be called on their own: the Video call button calls the whole family straight away.",
       everyone: "Everyone",
-      owner: "Owner", admin_badge: "Administrator", no_account: "No login, so they can't be called from the tablet.",
-      no_phone: "No phone yet: until they log in to the Home Assistant app, a call to them alerts everyone.",
+      admin_badge: "Administrator",
+      no_phone: "No phone yet: until they turn on notifications in the family app, a call to them alerts everyone.",
+      you: "You", waiting: "Hasn't logged in to NonnaHub since it has its own accounts. Until then their password is still Home Assistant's: ask them to log in once, or give them a new password.",
+      app_phones: { one: "{n} phone with the family app's notifications", other: "{n} phones with the family app's notifications" },
+      ha_silent: "Home Assistant doesn't answer: its phones aren't shown, and people can't be added, renamed or removed right now.",
+      self_help: "To change your own password, use the family app ({family}, Settings). Only another administrator can remove you or change your role.",
+      role_give: "Make administrator", role_take: "No longer administrator",
+      role_give_title: "Make {name} an administrator?", role_give_help: "They will be able to use this dashboard: add and remove people, give new passwords, see the tablet's start link. Several administrators are a good idea: one can help another who is locked out.",
+      role_take_title: "Remove {name}'s administrator role?", role_take_help: "They keep their account and the family app, but can no longer open this dashboard. If they are also an administrator in Home Assistant, that doesn't change.",
+      role_given: "{name} is now an administrator.", role_taken: "{name} is no longer an administrator.",
+      refused_self: "Another administrator must do this for you.", refused_last_admin: "There must always be an administrator.",
+      refused_ha_owner: "This account owns Home Assistant, which NonnaHub still needs: it can't be removed for now.",
       on_tablet: "Can be called from the tablet", on_tablet_title: "{senior} can call this person on their own, from the tablet's call screen",
       add_photo: "Add a photo", change_photo: "Change photo", uploading: "Sending…",
       photo_failed: "The photo could not be saved ({e}).", photo_type: "Use a JPEG or PNG picture.",
@@ -102,14 +111,12 @@
       test_phone: "Send a test", test_sent: "Sent: check the phone.", phone_unknown: "Home Assistant could not reach this phone (is the app still logged in?).",
       move_up: "Move up", move_down: "Move down", more: "More", remove: "Remove", new_password: "New password",
       rename: "Rename", rename_title: "Rename {name}", rename_save: "Save the name",
-      rename_help: "The name {senior} sees on the tablet, also changed in Home Assistant.",
+      rename_help: "The name {senior} sees on the tablet. The username stays the same.",
       renamed: "Renamed: {name}.",
-      remove_title: "Remove {name}?", remove_help: "Their Home Assistant account and person are deleted, and their phones ({n}) stop getting alerts. {senior} can no longer call them.",
+      remove_title: "Remove {name}?", remove_help: "Their account is deleted, in Home Assistant too, and their phones stop getting alerts. {senior} can no longer call them. The photos they sent stay on the tablet.",
       remove_confirm: "Remove {name}", removed: "{name} has been removed.",
-      remove_admin: "Administrators are managed in Home Assistant (Settings > People).",
-      password_title: "New password for {name}", password_help: "Replaces their password in Home Assistant and for sending photos. Phones already logged in to Home Assistant stay logged in; the photo page asks them to log in again.",
+      password_title: "New password for {name}", password_help: "Replaces their password, in Home Assistant too. They must log in to the family app again; phones in the Home Assistant app stay logged in.",
       password_set: "Set this password", password_done: "New password set for {name}",
-      password_admin: "Administrators change their own password in Home Assistant (their profile).",
     },
     fr: {
       language: "Langue",
@@ -131,7 +138,7 @@
       username: "Nom d'utilisateur", password: "Mot de passe", mfa_code: "Code à deux facteurs", login: "Se connecter", logout: "Se déconnecter",
       invalid_auth: "Nom d'utilisateur ou mot de passe incorrect.", invalid_code: "Code à deux facteurs incorrect.",
       mfa_required: "Ce compte utilise l'authentification à deux facteurs : saisissez le code de votre application.",
-      not_admin: "Ce compte n'est pas administrateur de Home Assistant.",
+      not_admin: "Ce compte n'est pas administrateur.",
       throttled: "Trop de tentatives. Réessayez dans {s} secondes.", login_failed: "Home Assistant ne peut pas vous connecter pour le moment.",
       unreachable: "Home Assistant n'a pas répondu. Le serveur tourne-t-il ? (./INSTALL.sh status)",
       ha_token: "Le jeton Home Assistant de l'installateur a été refusé. Sur le serveur, lancez : ./INSTALL.sh step homeassistant",
@@ -159,37 +166,46 @@
       people_line: { one: "{n} membre de la famille, {t} sur l'écran d'appel de la tablette ({p} avec une photo)",
         other: "{n} membres de la famille, {t} sur l'écran d'appel de la tablette ({p} avec une photo)" },
       phones_line: { one: "{n} téléphone reçoit les alertes", other: "{n} téléphones reçoivent les alertes" },
-      no_phones: "Aucun téléphone ne reçoit encore les alertes : la famille doit se connecter à l'appli Home Assistant.",
+      no_phones: "Aucun téléphone ne reçoit encore les alertes : chacun active les notifications dans l'appli de la famille (Réglages).",
       note: "Message de la famille : « {n} »", no_note: "Pas de message sur la tablette.", ringing: "La tablette sonne en ce moment.",
       photos_off: "Les photos sont désactivées.", photos_line: { one: "{n} photo sur la tablette", other: "{n} photos sur la tablette" },
       ago_s: "il y a {n} s", ago_m: "il y a {n} min", ago_h: "il y a {n} h", ago_d: { one: "il y a {n} jour", other: "il y a {n} jours" },
       family_sub: "Qui {senior} peut appeler depuis la tablette, et quels téléphones reçoivent les alertes.",
-      add_person: "Ajouter un utilisateur", add_intro_photos: "Crée son compte Home Assistant : alertes et appels sur son téléphone, et le même identifiant sert à envoyer des photos à la tablette.",
-      add_intro_ha: "Crée son compte Home Assistant (alertes et appels sur son téléphone).",
-      f_name: "Prénom (affiché sur la tablette)", f_username: "Nom d'utilisateur Home Assistant",
-      f_password: "Mot de passe initial", f_password_help: "Proposé : facile à taper sur un téléphone. Il pourra être changé dans l'appli Home Assistant.",
+      add_person: "Ajouter un utilisateur", add_intro_photos: "Crée son compte : appels et alertes sur son téléphone, messages et photos pour la tablette.",
+      add_intro_ha: "Crée son compte : appels et alertes sur son téléphone, messages pour la tablette.",
+      f_name: "Prénom (affiché sur la tablette)", f_username: "Nom d'utilisateur",
+      f_password: "Mot de passe initial", f_password_help: "Proposé : facile à taper sur un téléphone. Il pourra être changé dans l'appli de la famille.",
       f_invite: "Lien d'invitation Tailscale (facultatif)", f_invite_help: "NonnaHub n'est joignable que par Tailscale. Dans la console d'administration Tailscale, ouvrez Machines, puis le menu ⋯ de ce serveur > Share…, et collez le lien ici : il est ajouté au message à lui envoyer.", invite_invalid: "Collez le lien entier, qui commence par https://",
-      add_submit: "Créer les comptes", cancel: "Annuler", close: "Fermer", copy: "Copier", copied: "Copié",
+      add_submit: "Créer le compte", cancel: "Annuler", close: "Fermer", copy: "Copier", copied: "Copié",
       name_invalid: "Saisissez un prénom (40 caractères au plus, sans guillemets ni accolades).",
-      username_invalid: "Minuscules, chiffres et . _ - @ uniquement.", username_taken: "Déjà utilisé dans Home Assistant.",
+      username_invalid: "Minuscules, chiffres et . _ - @ uniquement.", username_taken: "Déjà utilisé.",
       password_invalid: "Au moins 8 caractères, sans espace.",
       ha_failed: "Home Assistant a refusé de créer le compte.",
-      added_title: "{name} fait maintenant partie de la famille", added_ha: "Compte et personne Home Assistant créés",
-      added_ha_noperson: "Compte Home Assistant créé (mais pas la personne : ajoutez-la dans Home Assistant > Paramètres > Personnes)",
+      added_title: "{name} fait maintenant partie de la famille", added_ha: "Compte créé",
+      added_ha_noperson: "Compte créé, mais Home Assistant n'a pas de personne pour ce compte : l'appeler peut faire sonner tout le monde.",
       send_this: "Envoyez ceci à {name} (par message, ou lisez-le-lui) :",
       message_ts: "Installez d'abord l'application « Tailscale », puis ouvrez ce lien pour rejoindre le réseau privé de NonnaHub : {invite}\n   Laissez Tailscale activé : les applications ci-dessous passent par lui pour joindre NonnaHub.\n",
       message_ts_nolink: "Installez d'abord l'application « Tailscale », ouvrez le lien d'invitation que je vous envoie, et laissez Tailscale activé : les applications ci-dessous passent par lui pour joindre NonnaHub.\n",
-      message: "Bonjour {name} ! Voici comment aider {senior} avec NonnaHub.\n{tailscale}1. Installez l'application « Home Assistant ». Serveur : {care}\n   Nom d'utilisateur : {username}   Mot de passe : {password}\n   Autorisez les notifications : c'est ainsi que vous recevez les alertes et appels de {senior}.\n{photos}Vous pouvez changer votre mot de passe dans l\'application Home Assistant (votre profil).",
-      message_photos: "2. Des photos pour la tablette de {senior} : ouvrez {send} sur votre téléphone et connectez-vous avec le même nom d'utilisateur et mot de passe. Gardez la page (sur l'écran d'accueil) pour en envoyer d'autres.\n",
-      password_message: "Bonjour {name} ! Votre mot de passe NonnaHub a changé.\nAppli Home Assistant ({care}) : nom d'utilisateur {username}, mot de passe {password}\n{photos}Un téléphone déjà connecté le reste.",
-      password_message_send: "Page des photos ({send}) : même nom d'utilisateur et mot de passe\n",
+      message: "Bonjour {name} ! Voici comment aider {senior} avec NonnaHub.\n{tailscale}1. Installez l'application « Home Assistant ». Serveur : {care}\n   Nom d'utilisateur : {username}   Mot de passe : {password}\n   Autorisez les notifications : c'est ainsi que vous recevez les alertes et appels de {senior}.\n{fam}Pour changer votre mot de passe : {family}, Réglages.",
+      message_family: "2. Ouvrez {family} sur votre téléphone, connectez-vous avec le même nom d'utilisateur et mot de passe, et ajoutez la page à l'écran d'accueil. Vous pourrez y appeler {senior}, changer le message de la tablette{photos}. Dans les Réglages, activez les notifications.\n", message_photos: ", envoyer des photos",
+      password_message: "Bonjour {name} ! Votre mot de passe NonnaHub a changé.\nNom d'utilisateur : {username}   Mot de passe : {password}\nReconnectez-vous sur {family}. L'appli Home Assistant reste connectée.",
       nobody: "Personne pour l'instant : ajoutez le premier membre de la famille.",
       preview_title: "Ecran d'appel de la tablette",
       preview_help: "Quand {senior} appuie sur Appel vidéo, la tablette montre ces vignettes. \nAppeler une personne ne fait sonner que son téléphone.",
       preview_none: "Personne n'est joignable seul : le bouton Appel vidéo appelle directement toute la famille.",
       everyone: "Toute la famille",
-      owner: "Propriétaire", admin_badge: "Administrateur", no_account: "Sans compte, cette personne ne peut pas être appelée depuis la tablette.",
-      no_phone: "Pas encore de téléphone : tant que la personne ne s'est pas connectée à l'appli Home Assistant, l'appeler depuis la tablette lance un appel de groupe avec tous les membres de la famille.",
+      admin_badge: "Administrateur",
+      no_phone: "Pas encore de téléphone : tant que la personne n'a pas activé les notifications dans l'appli de la famille, l'appeler lance un appel à toute la famille.",
+      you: "Vous", waiting: "Aucune connexion à NonnaHub depuis qu'il a ses propres comptes. D'ici là, son mot de passe reste celui de Home Assistant : demandez-lui de se connecter une fois, ou donnez-lui un nouveau mot de passe.",
+      app_phones: { one: "{n} téléphone avec les notifications de l'appli de la famille", other: "{n} téléphones avec les notifications de l'appli de la famille" },
+      ha_silent: "Home Assistant ne répond pas : ses téléphones ne sont pas affichés, et on ne peut pas ajouter, renommer ou retirer quelqu'un pour l'instant.",
+      self_help: "Pour changer votre propre mot de passe, utilisez l'appli de la famille ({family}, Réglages). Seul un autre administrateur peut vous retirer ou changer votre rôle.",
+      role_give: "Nommer administrateur", role_take: "Retirer le rôle d'administrateur",
+      role_give_title: "Nommer {name} administrateur ?", role_give_help: "Cette personne pourra utiliser ce tableau de bord : ajouter et retirer des personnes, donner de nouveaux mots de passe, voir le lien de démarrage de la tablette. Avoir plusieurs administrateurs est utile : l'un peut aider l'autre s'il ne peut plus se connecter.",
+      role_take_title: "Retirer le rôle d'administrateur à {name} ?", role_take_help: "Cette personne garde son compte et l'appli de la famille, mais ne peut plus ouvrir ce tableau de bord. Si elle est aussi administratrice dans Home Assistant, cela n'y change rien.",
+      role_given: "{name} fait maintenant partie des administrateurs.", role_taken: "{name} ne fait plus partie des administrateurs.",
+      refused_self: "Un autre administrateur doit le faire pour vous.", refused_last_admin: "Il faut toujours un administrateur.",
+      refused_ha_owner: "Ce compte est propriétaire de Home Assistant, dont NonnaHub a encore besoin : il ne peut pas être retiré pour l'instant.",
       on_tablet: "Joignable depuis la tablette", on_tablet_title: "{senior} peut appeler cette personne seule, depuis l'écran d'appel de la tablette",
       add_photo: "Ajouter une photo", change_photo: "Changer la photo", uploading: "Envoi…",
       photo_failed: "La photo n'a pas pu être enregistrée ({e}).", photo_type: "Utilisez une image JPEG ou PNG.",
@@ -209,14 +225,12 @@
       test_phone: "Envoyer un test", test_sent: "Envoyé : regardez le téléphone.", phone_unknown: "Home Assistant n'a pas pu joindre ce téléphone (l'appli est-elle toujours connectée ?).",
       move_up: "Monter", move_down: "Descendre", more: "Plus", remove: "Retirer", new_password: "Nouveau mot de passe",
       rename: "Renommer", rename_title: "Renommer {name}", rename_save: "Enregistrer le nom",
-      rename_help: "Le nom que {senior} voit sur la tablette, changé aussi dans Home Assistant.",
+      rename_help: "Le nom que {senior} voit sur la tablette. Le nom d'utilisateur ne change pas.",
       renamed: "Nouveau nom : {name}.",
-      remove_title: "Retirer {name} ?", remove_help: "Son compte et sa personne Home Assistant sont supprimés, et ses téléphones ({n}) ne reçoivent plus les alertes. {senior} ne peut plus l'appeler.",
+      remove_title: "Retirer {name} ?", remove_help: "Son compte est supprimé, dans Home Assistant aussi, et ses téléphones ne reçoivent plus les alertes. {senior} ne peut plus l'appeler. Les photos envoyées restent sur la tablette.",
       remove_confirm: "Retirer {name}", removed: "{name} ne fait plus partie de la famille.",
-      remove_admin: "Les administrateurs se gèrent dans Home Assistant (Paramètres > Personnes).",
-      password_title: "Nouveau mot de passe pour {name}", password_help: "Remplace son mot de passe dans Home Assistant et pour envoyer des photos. Les téléphones déjà connectés à Home Assistant le restent ; la page des photos lui redemande de se connecter.",
+      password_title: "Nouveau mot de passe pour {name}", password_help: "Remplace son mot de passe, dans Home Assistant aussi. Il faudra se reconnecter à l'appli de la famille ; les téléphones de l'appli Home Assistant restent connectés.",
       password_set: "Utiliser ce mot de passe", password_done: "Nouveau mot de passe pour {name}",
-      password_admin: "Les administrateurs changent leur mot de passe dans Home Assistant (leur profil).",
     }
   };
 
@@ -505,7 +519,7 @@
     else {
       if (h.version) facts.append(fact("ok", fmt(t.ha_version, { v: h.version })));
       if (h.people !== undefined) {
-        facts.append(h.phones ? fact("ok", plural("phones_line", h.phones)) : fact("bad", t.no_phones));
+        facts.append(h.phones ? fact("ok", plural("phones_line", h.phones)) : h.app_phones ? fact("ok", plural("app_phones", h.app_phones)) : fact("bad", t.no_phones));
         facts.append(fact(h.on_tablet ? "ok" : "warn",
           plural("people_line", h.people, { t: h.on_tablet, p: h.with_photo })));
       }
@@ -581,20 +595,22 @@
     const ul = $("people");
     ul.replaceChildren();
     const people = familyData.people || [];
+    if (!familyData.ha) ul.append(el("li", "warnline", t.ha_silent));
     if (!people.length) ul.append(el("li", "muted", t.nobody));
     people.forEach((p, i) => {
       const li = el("li", "person" + (p.on_tablet ? "" : " off"));
       const main = el("div", "pmain");
       const title = el("div", "ptitle");
       title.append(el("strong", "", p.name));
-      if (p.owner) title.append(el("span", "badge", t.owner));
-      else if (p.admin) title.append(el("span", "badge", t.admin_badge));
+      if (p.admin) title.append(el("span", "badge", t.admin_badge));
+      if (p.you) title.append(el("span", "badge", t.you));
       main.append(title);
       // The login name, unless it only repeats the name (e.g. both "sam").
       if (p.username && p.username.toLowerCase() !== p.name.toLowerCase()) main.append(el("div", "pmeta", p.username));
-      if (!p.account) main.append(el("p", "warnline", t.no_account));
-      else if (p.phones.length) main.append(phoneList(p.phones));
-      else main.append(el("p", "warnline", t.no_phone));
+      if (p.app_phones) main.append(el("p", "okline", plural("app_phones", p.app_phones)));
+      if (p.phones.length) main.append(phoneList(p.phones));
+      else if (!p.app_phones && familyData.ha) main.append(el("p", "warnline", t.no_phone));
+      if (p.login === "waiting") main.append(el("p", "warnline", t.waiting));
 
       const actions = el("div", "pactions");
       const photoBtn = smallButton(p.photo ? t.change_photo : t.add_photo, () => {
@@ -603,7 +619,7 @@
         $("photo-input").click();
       });
       actions.append(photoBtn);
-      if (p.account) {
+      {
         const lab = el("label", "switch");
         const cb = el("input");
         cb.type = "checkbox";
@@ -632,15 +648,20 @@
       const box = el("div", "actbox");
       box.hidden = true;
       {
-        // Rename for everyone; a new password and removal only for family members (administrators
-        // are managed in Home Assistant).
+        // Rename for everyone; the rest for others only, so there is always an administrator left.
         const row = el("div", "more-row");
         row.hidden = true;
         row.append(smallButton(t.rename, () => openRename(p, box)));
-        if (p.account && !p.admin) {
-          const rm = smallButton(t.remove, () => openRemove(p, box));
-          rm.className = "btn danger small";
-          row.append(smallButton(t.new_password, () => openPassword(p, box)), rm);
+        if (p.you) {
+          row.append(el("p", "muted", fmt(t.self_help, { family: familyLink() })));
+        } else {
+          row.append(smallButton(t.new_password, () => openPassword(p, box)),
+            smallButton(p.admin ? t.role_take : t.role_give, () => openRole(p, box)));
+          if (!p.ha_owner) {
+            const rm = smallButton(t.remove, () => openRemove(p, box));
+            rm.className = "btn danger small";
+            row.append(rm);
+          }
         }
         const more = smallButton(t.more + " ▾", () => {
           row.hidden = !row.hidden;
@@ -773,7 +794,7 @@
   function openRemove(p, box) {
     box.className = "actbox danger";
     box.replaceChildren(el("h3", "", fmt(t.remove_title, { name: p.name })),
-      el("p", "", fmt(t.remove_help, { n: p.phones.length })));
+      el("p", "", t.remove_help));
     const err = el("p", "form-error");
     const go = el("button", "btn solid-danger", fmt(t.remove_confirm, { name: p.name }));
     go.type = "button";
@@ -796,6 +817,38 @@
     box.append(err, buttons);
     box.hidden = false;
     box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  function openRole(p, box) {
+    const give = !p.admin;
+    box.className = "actbox";
+    const err = el("p", "form-error");
+    const go = el("button", "btn", give ? t.role_give : t.role_take);
+    go.type = "button";
+    go.onclick = async () => {
+      go.disabled = true;
+      err.textContent = "";
+      try {
+        const r = await api("POST", "family/" + encodeURIComponent(p.id) + "/role", { admin: give });
+        if (!r.ok) throw new Error(errorText(r.data, r.status));
+        $("family-error").textContent = "";
+        await loadFamily();
+        $("family-notice").textContent = fmt(give ? t.role_given : t.role_taken, { name: p.name });
+      } catch (e) {
+        if (e.message !== "login") err.textContent = e.message;
+        go.disabled = false;
+      }
+    };
+    const buttons = el("div", "buttons");
+    buttons.append(go, smallButton(t.cancel, () => { box.hidden = true; }));
+    box.replaceChildren(el("h3", "", fmt(give ? t.role_give_title : t.role_take_title, { name: p.name })),
+      el("p", "", give ? t.role_give_help : t.role_take_help), err, buttons);
+    box.hidden = false;
+    box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  function familyLink() {
+    return (info.hub || location.origin).replace(/\/$/, "") + "/family/";
   }
 
   async function openPassword(p, box) {
@@ -845,9 +898,10 @@
   function messageFor(d, passwordOnly) {
     const vals = {
       name: d.name.split(/\s+/)[0], senior: d.senior, care: d.care || "", username: d.username,
-      password: d.password, send: d.send || ""
+      password: d.password, family: familyLink()
     };
-    vals.photos = d.send ? fmt(passwordOnly ? t.password_message_send : t.message_photos, vals) : "";
+    vals.photos = d.send ? t.message_photos : "";
+    vals.fam = fmt(t.message_family, vals);
     vals.tailscale = info.tailscale && !passwordOnly
       ? fmt(d.invite ? t.message_ts : t.message_ts_nolink, { invite: d.invite }) : "";
     return fmt(passwordOnly ? t.password_message : t.message, vals);

@@ -186,7 +186,7 @@ family_step() {
   if host_python; then
     wizard step family || true
   else
-    warn "Add the family's accounts by hand in Home Assistant (docs/*/03-*)."
+    warn "Add the family's accounts in the admin dashboard (<tablet link>/admin/, Family)."
   fi
 }
 

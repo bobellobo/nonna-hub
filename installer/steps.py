@@ -43,7 +43,7 @@ TEXTS = {
         "admin_down": "the admin dashboard does not answer (see: ./INSTALL.sh logs admin; restart it: ./INSTALL.sh step services)",
         "ha_admin_stale": "the admin dashboard is not using the current Home Assistant token: redo this step (./INSTALL.sh step homeassistant)",
         "ha_waiting": "Waiting for Home Assistant",
-        "ha_owner_intro": "Create the Home Assistant owner account (you, the person who manages NonnaHub).\n"
+        "ha_owner_intro": "Create the administrator account (you, the person who manages NonnaHub).\n"
                           "  Family members get their own accounts later.",
         "ha_owner_name": "Your name",
         "ha_username": "Username (lowercase, no spaces)",
@@ -65,20 +65,20 @@ TEXTS = {
         "ha_gave_up": "Home Assistant step not finished. Redo it with: ./INSTALL.sh step homeassistant",
         "ha_failed": "Home Assistant refused",
         "not_used": "not used (photos are turned off)",
-        "fa_title": "Family (a Home Assistant account for each person)",
+        "fa_title": "Family (an account for each person)",
         "fa_none": "no family member yet",
         "fa_needs": "do these steps first: {}",
         "fa_current": "Family now:",
         "fa_nobody": "  (nobody yet)",
         "fa_add": "Add a family member?",
         "fa_add_more": "Add another family member?",
-        "fa_intro_ha": "Each person gets a Home Assistant account (alerts, the note, ringing the tablet,\n"
+        "fa_intro_ha": "Each person gets an account (calls and alerts, the message, ringing the tablet,\n"
                        "  sending photos to the tablet).",
         "fa_name": "Their name, as the family calls them (e.g. Julie)",
-        "fa_username": "Home Assistant username (lowercase, no spaces)",
+        "fa_username": "Username (lowercase, no spaces)",
         "fa_username_taken": "That username is already used.",
         "fa_password": "Initial password (at least 8 characters; Enter keeps the one shown)",
-        "fa_ha_ok": "Home Assistant account created for {}.",
+        "fa_ha_ok": "Account created for {}.",
         "fa_failed": "Not created",
         "fa_send": "Send this to {} (by message, or read it to them):",
         "fa_message": (
@@ -87,11 +87,13 @@ TEXTS = {
             "1. Install the \"Home Assistant\" app. Server: {care}\n"
             "   Username: {username}   Password: {password}\n"
             "   Allow notifications: that is how you get {senior}'s alerts and calls.\n"
-            "{photos}"
-            "You can change your password in the Home Assistant app (your profile)."),
-        "fa_message_photos": (
-            "2. Photos for {senior}'s tablet: open {send} on your phone and log in with the same\n"
-            "   username and password. Keep the page (add it to your home screen) to send more.\n"),
+            "{fam}"
+            "To change your password: {family}, Settings."),
+        "fa_message_family": (
+            "2. Open {family} on your phone, log in with the same username and password, and add the page to your\n"
+            "   home screen. In it: call {senior}, change the message on the tablet{photos}.\n"
+            "   In Settings, turn on notifications.\n"),
+        "fa_message_photos": ", send photos",
         "ba_title": "Basics (language, name shown on the tablet, time zone)",
         "ac_title": "Access (how the family reaches NonnaHub, domain and DNS)",
         "fe_title": "Features (photos, video calls, data folder)",
@@ -199,7 +201,7 @@ TEXTS = {
         "ha_paste_help": "In Home Assistant: your name (bottom-left) > Security > Long-lived access tokens > Create token.",
         "ha_login_submit": "Connect",
         "ha_all_set": "The owner account and the installer's token are in place. Run again to re-apply the proxy setting and the NonnaHub dashboard.",
-        "fa_password_help": "Easy to read aloud. They can change it in each app.",
+        "fa_password_help": "Easy to read aloud. They can change it in the family app.",
         "fa_add_submit": "Add this person",
         "done": "done",
         "todo": "to do",
@@ -218,7 +220,7 @@ TEXTS = {
         "admin_down": "le tableau de bord d'administration ne répond pas (voir : ./INSTALL.sh logs admin ; le relancer : ./INSTALL.sh step services)",
         "ha_admin_stale": "le tableau de bord d'administration n'utilise pas le jeton Home Assistant actuel : refaites cette étape (./INSTALL.sh step homeassistant)",
         "ha_waiting": "Attente de Home Assistant",
-        "ha_owner_intro": "Créez le compte propriétaire Home Assistant (vous, qui gérez NonnaHub).\n"
+        "ha_owner_intro": "Créez le compte administrateur (vous, qui gérez NonnaHub).\n"
                           "  Les membres de la famille auront leur propre compte ensuite.",
         "ha_owner_name": "Votre nom",
         "ha_username": "Nom d'utilisateur (minuscules, sans espaces)",
@@ -240,20 +242,20 @@ TEXTS = {
         "ha_gave_up": "Étape Home Assistant non terminée. Refaites-la avec : ./INSTALL.sh step homeassistant",
         "ha_failed": "Home Assistant a refusé",
         "not_used": "non utilisée (photos désactivées)",
-        "fa_title": "Famille (un compte Home Assistant par personne)",
+        "fa_title": "Famille (un compte par personne)",
         "fa_none": "pas encore de membre de la famille",
         "fa_needs": "faites d'abord ces étapes : {}",
         "fa_current": "La famille aujourd'hui :",
         "fa_nobody": "  (personne pour l'instant)",
         "fa_add": "Ajouter un membre de la famille ?",
         "fa_add_more": "Ajouter un autre membre de la famille ?",
-        "fa_intro_ha": "Chaque personne reçoit un compte Home Assistant (alertes, mot du jour, faire sonner la\n"
+        "fa_intro_ha": "Chaque personne reçoit un compte (appels et alertes, message, faire sonner la\n"
                        "  tablette, envoyer des photos à la tablette).",
         "fa_name": "Son prénom, comme la famille l'appelle (ex. Julie)",
-        "fa_username": "Nom d'utilisateur Home Assistant (minuscules, sans espaces)",
+        "fa_username": "Nom d'utilisateur (minuscules, sans espaces)",
         "fa_username_taken": "Ce nom d'utilisateur est déjà pris.",
         "fa_password": "Mot de passe initial (8 caractères minimum ; Entrée garde celui affiché)",
-        "fa_ha_ok": "Compte Home Assistant créé pour {}.",
+        "fa_ha_ok": "Compte créé pour {}.",
         "fa_failed": "Non créé",
         "fa_send": "Envoyez ceci à {} (par message, ou lisez-le-lui) :",
         "fa_message": (
@@ -262,11 +264,13 @@ TEXTS = {
             "1. Installez l'application « Home Assistant ». Serveur : {care}\n"
             "   Nom d'utilisateur : {username}   Mot de passe : {password}\n"
             "   Autorisez les notifications : c'est ainsi que vous recevez les alertes et appels de {senior}.\n"
-            "{photos}"
-            "Vous pouvez changer votre mot de passe dans l'application Home Assistant (votre profil)."),
-        "fa_message_photos": (
-            "2. Des photos pour la tablette de {senior} : ouvrez {send} sur votre téléphone et connectez-vous\n"
-            "   avec le même nom d'utilisateur et mot de passe. Gardez la page (sur l'écran d'accueil) pour en envoyer d'autres.\n"),
+            "{fam}"
+            "Pour changer votre mot de passe : {family}, Réglages."),
+        "fa_message_family": (
+            "2. Ouvrez {family} sur votre téléphone, connectez-vous avec le même nom d'utilisateur et mot de passe,\n"
+            "   et ajoutez la page à l'écran d'accueil. Vous pourrez y appeler {senior}, changer le message de la\n"
+            "   tablette{photos}. Dans les Réglages, activez les notifications.\n"),
+        "fa_message_photos": ", envoyer des photos",
         "ba_title": "Bases (langue, prénom affiché sur la tablette, fuseau horaire)",
         "ac_title": "Accès (comment la famille rejoint NonnaHub, domaine et DNS)",
         "fe_title": "Fonctions (photos, appels vidéo, dossier des données)",
@@ -373,7 +377,7 @@ TEXTS = {
         "ha_paste_help": "Dans Home Assistant : votre nom (en bas à gauche) > Sécurité > Jetons d'accès longue durée > Créer un jeton.",
         "ha_login_submit": "Se connecter",
         "ha_all_set": "Le compte propriétaire et le jeton de l'installateur sont en place. Relancez pour réappliquer le réglage du proxy et le tableau de bord NonnaHub.",
-        "fa_password_help": "Facile à lire à voix haute. Ils peuvent le changer dans chaque appli.",
+        "fa_password_help": "Facile à lire à voix haute. Il pourra être changé dans l'appli de la famille.",
         "fa_add_submit": "Ajouter cette personne",
         "done": "fait",
         "todo": "à faire",
@@ -561,6 +565,20 @@ def ha_api(cmd, *args, env=None, capture=False):
         else:
             wizard.say(line)
     return p.wait(), (res if capture else None)
+
+
+ADMIN_CONTAINER = os.environ.get("NONNA_ADMIN_CONTAINER") or "nonna-admin"  # override: tests only
+
+
+def admin_people(cmd, *args, password=None):
+    """Run admin/people.py (the accounts) inside the admin container; its result, or None. A
+    password goes through the environment, never on the command line."""
+    extra = ["-e", "NONNA_NEW_PASSWORD"] if password else []
+    env = {**os.environ, **({"NONNA_NEW_PASSWORD": password} if password else {})}
+    p = subprocess.run(["docker", "exec", *extra, ADMIN_CONTAINER, "python", "/app/people.py", cmd, *args],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", env=env)
+    line = next((x for x in p.stdout.splitlines() if x.startswith("@@result ")), None)
+    return json.loads(line[len("@@result "):]) if line else None
 
 
 # --------------------------------------------------------------------------- steps
@@ -1279,6 +1297,13 @@ class HomeAssistantStep(Step):
         # Both read the token at start-up. A no-op when they already run with it; otherwise
         # Compose recreates them (e.g. the admin container started before the token existed).
         compose("up", "-d", "hub", "admin")
+        if values.get("password") and values.get("username") and not values.get("mfa"):
+            # The administrator's NonnaHub account, with the password Home Assistant just accepted
+            # (otherwise it is copied at the first login to the dashboard).
+            for _ in range(5):
+                if (admin_people("learn", casefold(values["username"]), password=values["password"]) or {}).get("ok"):
+                    break
+                time.sleep(2)
         # Only after the owner exists: until then HA's onboarding API needs no login, and
         # refusing proxied requests is what keeps it out of reach from the internet.
         env = {"HA_TOKEN": v["HA_TOKEN"]}
@@ -1357,18 +1382,19 @@ def readable_password():
 
 
 class FamilyStep(Step):
-    """A Home Assistant account (non-admin) for each family member: alerts, the note, ringing the
-    tablet, and the /family/ app (photos, messages, calls). Redoable to add people later. Home Assistant is the
-    list: nothing about the family is stored here."""
+    """An account for each family member: calls and alerts, the message, ringing the tablet, photos.
+    Redoable to add people later. The admin container keeps the list (admin/people.py) and creates
+    the Home Assistant account too, while it is still there."""
 
     name = "family"
 
     def title(self, v):
         return texts(v)["fa_title"]
 
-    def ha_family(self, v):
-        _, res = ha_api("family-list", env={"HA_TOKEN": v.get("HA_TOKEN", "")}, capture=True)
-        return res if res and res.get("ok") else None
+    def accounts(self):
+        """Every account ({name, username, admin, state}), or None when the container is silent."""
+        res = admin_people("list")
+        return res["accounts"] if res and res.get("ok") else None
 
     def prerequisites(self, v):
         """Names of the steps that must be done first (their access is reused here)."""
@@ -1380,17 +1406,17 @@ class FamilyStep(Step):
         missing = self.prerequisites(v)
         if missing:
             return False, [t["fa_needs"].format(", ".join(missing))]
-        ha = self.ha_family(v)
-        if ha is None:
-            return False, [t["ha_down"]]
-        return (True, []) if ha["family"] else (False, [t["fa_none"]])
+        accounts = self.accounts()
+        if accounts is None:
+            return False, [t["admin_down"]]
+        return (True, []) if any(not a["admin"] for a in accounts) else (False, [t["fa_none"]])
 
     def taken(self, v):
-        """Home Assistant usernames already used; cached a few seconds for the page's live checks."""
+        """Usernames already used; cached a few seconds for the page's live checks."""
         now = time.time()
         if getattr(self, "_taken", None) and now - self._taken[0] < 10:
             return self._taken[1]
-        users = set((self.ha_family(v) or {}).get("usernames", []))
+        users = {a["username"] for a in self.accounts() or []}
         self._taken = (now, users)
         return users
 
@@ -1399,8 +1425,7 @@ class FamilyStep(Step):
         missing = self.prerequisites(v)
         if missing:
             return Form(intro=t["fa_needs"].format(", ".join(missing)))
-        ha = self.ha_family(v) or {"family": []}
-        names = sorted({p["name"] for p in ha["family"]}, key=str.casefold)
+        names = sorted({a["name"] for a in self.accounts() or [] if not a["admin"]}, key=str.casefold)
         typed = {"name": "*"}
         fields = [
             Field("current", t["fa_current"] + " " + (", ".join(names) if names else t["fa_nobody"].strip()),
@@ -1443,12 +1468,12 @@ class FamilyStep(Step):
         if missing:
             ui.warn(t["fa_needs"].format(", ".join(missing)))
             return False
-        ha = self.ha_family(v)
-        if ha is None:
-            ui.warn(t["ha_down"])
+        accounts = self.accounts()
+        if accounts is None:
+            ui.warn(t["admin_down"])
             return False
         ui.say("\n  " + t["fa_current"])
-        names = sorted({p["name"] for p in ha["family"]}, key=str.casefold)
+        names = sorted({a["name"] for a in accounts if not a["admin"]}, key=str.casefold)
         ui.say("\n".join(f"    - {n}" for n in names) if names else t["fa_nobody"])
         first = True
         while ui.ask_yes(t["fa_add"] if first and not names else t["fa_add_more"], default=not names and first):
@@ -1470,8 +1495,7 @@ class FamilyStep(Step):
         if username in self.taken(v):
             ui.field_error("username", t["fa_username_taken"])
             return False
-        _, res = ha_api("family-add", env={"HA_TOKEN": v["HA_TOKEN"], "FAM_NAME": name,
-                                           "FAM_USERNAME": username, "FAM_PASSWORD": password}, capture=True)
+        res = admin_people("add", name, username, password=password)
         if not (res and res.get("ok")):
             ui.field_error("", f"{t['fa_failed']}: {(res or {}).get('message') or (res or {}).get('error')}")
             return False
@@ -1479,11 +1503,12 @@ class FamilyStep(Step):
         ui.ok(t["fa_ha_ok"].format(name))
         urls = wizard.build_urls(v)
         senior = v.get("SENIOR_NAME") or "Nonna"
-        photos = t["fa_message_photos"].format(send=urls["hub"] + "/family/#photos", senior=senior) \
-            if v.get("ENABLE_PHOTOS") == "1" else ""
+        family = urls["hub"].rstrip("/") + "/family/"
+        fam = t["fa_message_family"].format(family=family, senior=senior,
+                                            photos=t["fa_message_photos"] if v.get("ENABLE_PHOTOS") == "1" else "")
         message = t["fa_message"].format(
             name=name.split()[0], senior=senior, care=urls.get("care", ""),
-            username=username, password=password, photos=photos,
+            username=username, password=password, fam=fam, family=family,
             tailscale="" if v.get("NONNA_MODE") != "tailscale" else
             t["fa_message_ts"].format(invite=values["ts_invite"]) if (values.get("ts_invite") or "").strip()
             else t["fa_message_ts_nolink"])
@@ -1548,23 +1573,16 @@ def cmd_install():
     return 0
 
 
-ADMIN_CONTAINER = os.environ.get("NONNA_ADMIN_CONTAINER") or "nonna-admin"  # override: tests only
-
-
 def cmd_password(name=None):
-    """./INSTALL.sh password: the accounts, or a new password for one of them (admin/accounts.py).
+    """./INSTALL.sh password: the accounts, or a new password for one of them (admin/people.py).
     The way back in for an administrator who forgot theirs."""
     v = wizard.read_env(wizard.ENV_FILE)
     use_language(v)
     t, ui = texts(v), TerminalUI()
-    p = subprocess.run(["docker", "exec", ADMIN_CONTAINER, "python", "/app/accounts.py",
-                        *(["reset", name] if name else ["list"])],
-                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
-    line = next((x for x in p.stdout.splitlines() if x.startswith("@@result ")), None)
-    if not line:
+    res = admin_people("reset", name) if name else admin_people("list")
+    if not res:
         ui.warn(t["pw_down"])
         return 1
-    res = json.loads(line[len("@@result "):])
     if "password" in res:
         print(f"\n\033[1m{t['pw_new'].format(**res)}\033[0m\n\n    {res['password']}\n")
         ui.say("  " + t["pw_ha" if res["ha"] else "pw_no_ha"])

@@ -1,7 +1,6 @@
-"""The family as Home Assistant knows it. NonnaHub keeps no list of its own: HA persons
-(linked to users) are the people Nonna can call, their HA person picture is their photo, their
-phones are the HA app installs attached to the person. Only the people hidden from the tablet
-and their order are stored here (contacts.json)."""
+"""What people.py and server.py need around the accounts: the rules for names and passwords, who is
+hidden from the tablet and in which order (contacts.json), the people and phones of Home Assistant,
+and the note and the ringing, which still go through it."""
 
 import json
 import os
@@ -101,77 +100,47 @@ def forget(person_id):
 
 
 # ---------------------------------------------------------------- Home Assistant
-def people(ws):
-    """Every HA person stored in the UI, with its user, phones and photo, plus the HA app
-    installs that are not attached to anyone."""
-    users = {u["id"]: u for u in ws.call("config/auth/list")}
-    persons = (ws.call("person/list") or {}).get("storage", [])
-    entities = ws.call("config/entity_registry/list")
+def links(ws):
+    """user ID -> its Home Assistant person: {contact (person ID), entity, picture (image ID)}."""
+    entity = {e.get("unique_id"): e["entity_id"] for e in ws.call("config/entity_registry/list")
+              if e.get("platform") == "person"}
+    out = {}
+    for p in (ws.call("person/list") or {}).get("storage", []):
+        if p.get("user_id"):
+            m = PICTURE_RE.match(p.get("picture") or "")
+            out[p["user_id"]] = {"contact": p["id"], "entity": entity.get(p["id"], "person." + p["id"]),
+                                 "picture": m.group(1) if m else None}
+    return out
+
+
+def ha_phones(ws):
+    """The Home Assistant app installs: (user ID -> its phones, those attached to nobody), and the
+    owner's user ID."""
     devices = {d["id"]: d for d in ws.call("config/device_registry/list")}
-    person_entity = {e.get("unique_id"): e["entity_id"] for e in entities if e.get("platform") == "person"}
-    trackers = {e["entity_id"]: e.get("device_id") for e in entities
+    trackers = {e["entity_id"]: e.get("device_id") for e in ws.call("config/entity_registry/list")
                 if e.get("platform") == "mobile_app" and e["entity_id"].startswith("device_tracker.")}
 
     def phone(entity_id):
         d = devices.get(trackers.get(entity_id)) or {}
         return {"entity": entity_id, "name": d.get("name_by_user") or d.get("name") or entity_id}
 
-    saved = _contacts_file()
-    hide, order = set(saved["hidden"]), {pid: i for i, pid in enumerate(saved["order"])}
-    out, attached = [], set()
-    for p in persons:
-        user = users.get(p.get("user_id")) or {}
-        account = bool(user) and user.get("is_active") and not user.get("system_generated")
-        phones = [phone(t) for t in p.get("device_trackers") or [] if t in trackers]
-        attached.update(x["entity"] for x in phones)
-        m = PICTURE_RE.match(p.get("picture") or "")
-        out.append({
-            "id": p["id"],
-            "entity_id": person_entity.get(p["id"], "person." + p["id"]),
-            "name": p.get("name") or user.get("name") or p["id"],
-            "username": user.get("username"),
-            "account": bool(account),
-            "admin": bool(user.get("is_owner") or ADMIN_GROUP in (user.get("group_ids") or [])),
-            "owner": bool(user.get("is_owner")),
-            "photo": m.group(1) if m else None,
-            "phones": phones,
-            "on_tablet": bool(account) and p["id"] not in hide,
-            "hidden": p["id"] in hide,
-        })
-    # The saved order first (set on the Family page), then everyone else: family, then admins, by name.
-    out.sort(key=lambda x: (order.get(x["id"], len(order)), x["admin"], x["name"].casefold()))
-    loose = [phone(t) for t in trackers if t not in attached]
-    usernames = sorted(u["username"] for u in users.values() if u.get("username"))
-    return out, loose, usernames
+    phones, attached = {}, set()
+    for p in (ws.call("person/list") or {}).get("storage", []):
+        mine = [t for t in p.get("device_trackers") or [] if t in trackers]
+        attached.update(mine)
+        if p.get("user_id"):
+            phones[p["user_id"]] = [phone(t) for t in mine]
+    owner = next((u["id"] for u in ws.call("config/auth/list") if u.get("is_owner")), None)
+    return phones, [phone(t) for t in trackers if t not in attached], owner
 
 
-def accounts():
-    """For alerts.py: the IDs of the active users, and each person's user ID and whether they have
-    a phone in the Home Assistant app."""
-    with ha.Ws(env("HA_TOKEN"), timeout=5) as ws:
-        found, _, _ = people(ws)
-        users = {u["id"] for u in ws.call("config/auth/list") if u.get("is_active", True)}
-        owner = {p["id"]: p.get("user_id") for p in (ws.call("person/list") or {}).get("storage", [])}
-    return users, {p["entity_id"]: (owner.get(p["id"]), bool(p["phones"])) for p in found}
-
-
-def contacts():
-    """The people shown on the tablet's call picker: only what the tablet needs."""
-    with ha.Ws(env("HA_TOKEN")) as ws:
-        found, _, _ = people(ws)
-    return [{"id": p["id"], "entity_id": p["entity_id"], "name": p["name"],
-             "photo": f"api/contacts/{p['id']}/photo" if p["photo"] else None}
-            for p in found if p["on_tablet"]]
-
-
-def photo_id(person_id):
-    """The HA image ID of a person's picture, or None."""
-    with ha.Ws(env("HA_TOKEN")) as ws:
-        for p in (ws.call("person/list") or {}).get("storage", []):
-            if p["id"] == person_id:
-                m = PICTURE_RE.match(p.get("picture") or "")
-                return m.group(1) if m else None
-    return None
+def has_ha_phone(user_id):
+    """For alerts.py: does Home Assistant's own alert reach this person? False when it doesn't say."""
+    try:
+        with ha.Ws(env("HA_TOKEN"), timeout=5) as ws:
+            return bool(ha_phones(ws)[0].get(user_id))
+    except (OSError, ha.HaError, ha.TokenRefused):
+        return False
 
 
 def image(image_id, size):
@@ -179,45 +148,26 @@ def image(image_id, size):
     code, data = ha.http("GET", f"/api/image/serve/{image_id}/{size}x{size}")
     if code != 200 or not isinstance(data, bytes):
         return None, None
-    ctype = "image/png" if data[:4] == b"\x89PNG" else "image/gif" if data[:3] == b"GIF" else "image/jpeg"
-    return data, ctype
+    return data, image_type(data)
 
 
-def set_photo(person_id, data, content_type):
-    """Upload the picture to HA and make it the person's picture; the old one is deleted."""
-    token = env("HA_TOKEN")
-    with ha.Ws(token) as ws:
-        person = next((p for p in (ws.call("person/list") or {}).get("storage", []) if p["id"] == person_id), None)
-        if person is None:
-            raise LookupError(person_id)
-        item = ha.upload_image(token, data, "photo." + content_type.split("/")[-1], content_type)
-        # person/update replaces the device trackers with [] unless they are passed along.
-        ws.call("person/update", person_id=person_id, name=person["name"], user_id=person.get("user_id"),
-                device_trackers=person.get("device_trackers") or [],
-                picture=f"/api/image/serve/{item['id']}/512x512")
-        old = PICTURE_RE.match(person.get("picture") or "")
-        if old and old.group(1) != item["id"]:
-            try:
-                ws.call("image/delete", image_id=old.group(1))
-            except ha.HaError:
-                pass  # still used elsewhere or already gone: harmless
+def image_type(data):
+    return "image/png" if data[:4] == b"\x89PNG" else "image/gif" if data[:3] == b"GIF" else "image/jpeg"
 
 
-def rename_person(person_id, name):
-    """New name for a person, and for their HA user (the name HA shows when they log in).
-    Returns the old name."""
-    with ha.Ws(env("HA_TOKEN")) as ws:
-        person, user = _person_and_user(ws, person_id)
+def rename_ha_person(ws, user_id, name):
+    """New name for a person and for their user in Home Assistant, if they are there."""
+    person, user = _person_and_user(ws, user_id)
+    if person:
         # person/update replaces the device trackers and picture unless they are passed along.
-        ws.call("person/update", person_id=person_id, name=name, user_id=person.get("user_id"),
+        ws.call("person/update", person_id=person["id"], name=name, user_id=user_id,
                 device_trackers=person.get("device_trackers") or [], picture=person.get("picture"))
-        if user and not user.get("system_generated"):
-            ws.call("config/auth/update", user_id=user["id"], name=name)
-    return person.get("name") or ""
+    if user:
+        ws.call("config/auth/update", user_id=user_id, name=name)
 
 
 def add_ha_person(ws, name, username, password):
-    """Non-admin user + login + person (same as installer/ha_api.py family-add)."""
+    """Non-admin user + login + person in Home Assistant."""
     if any(u.get("username") == username for u in ws.call("config/auth/list")):
         raise ValueError("username_taken")
     user = ws.call("config/auth/create", name=name, group_ids=[USER_GROUP], local_only=False)["user"]
@@ -290,27 +240,25 @@ def test_phone(entity_id, lang=None, senior="Nonna"):
     return code == 200
 
 
-def _person_and_user(ws, person_id):
-    person = next((p for p in (ws.call("person/list") or {}).get("storage", []) if p["id"] == person_id), None)
-    if person is None:
-        raise LookupError(person_id)
-    user = next((u for u in ws.call("config/auth/list") if u["id"] == person.get("user_id")), None)
-    return person, user
+def _person_and_user(ws, user_id):
+    """Someone's Home Assistant person and user; None for what isn't there."""
+    person = next((p for p in (ws.call("person/list") or {}).get("storage", []) if p.get("user_id") == user_id), None)
+    return person, next((u for u in ws.call("config/auth/list") if u["id"] == user_id), None)
 
 
 def is_admin_user(user):
     return bool(user and (user.get("is_owner") or ADMIN_GROUP in (user.get("group_ids") or [])))
 
 
-def remove_person(person_id):
-    """Remove a family member from Home Assistant: their phones (so they stop getting alerts),
-    their person and picture, and their user. Administrators are refused (PermissionError):
-    they are managed in Home Assistant. Returns the number of phones removed."""
-    token = env("HA_TOKEN")
-    with ha.Ws(token) as ws:
-        person, user = _person_and_user(ws, person_id)
-        if is_admin_user(user):
-            raise PermissionError("admin")
+def remove_ha_person(ws, user_id):
+    """Remove someone from Home Assistant: their phones (so they stop getting alerts), their person
+    and picture, and their user. PermissionError for its owner and for the user HA_TOKEN belongs to:
+    NonnaHub couldn't use it any more. Returns the number of phones removed."""
+    person, user = _person_and_user(ws, user_id)
+    if user and (user.get("is_owner") or user_id == (ws.call("auth/current_user") or {}).get("id")):
+        raise PermissionError("owner")
+    entries = set()
+    if person:
         # Each phone is a mobile_app config entry; HA keeps pushing to it even once the user is
         # gone, so it must go too. Only the phones attached to this person.
         trackers = set(person.get("device_trackers") or [])
@@ -320,34 +268,19 @@ def remove_person(person_id):
         entries = {c for d in ws.call("config/device_registry/list") if d["id"] in devices
                    for c in d.get("config_entries") or [] if c in app_entries}
         for entry_id in entries:
-            code, _ = ha.http("DELETE", f"/api/config/config_entries/entry/{entry_id}", token=token, timeout=20)
+            code, _ = ha.http("DELETE", f"/api/config/config_entries/entry/{entry_id}", token=env("HA_TOKEN"), timeout=20)
             if code != 200:
                 raise ha.HaError("remove phone", {"message": f"HTTP {code}"})
-        ws.call("person/delete", person_id=person_id)
-        if user and not user.get("system_generated"):
-            ws.call("config/auth/delete", user_id=user["id"])
-        old = PICTURE_RE.match(person.get("picture") or "")
-        if old:
-            try:
-                ws.call("image/delete", image_id=old.group(1))
-            except ha.HaError:
-                pass
-    forget(person_id)
+        ws.call("person/delete", person_id=person["id"])
+    if user:
+        ws.call("config/auth/delete", user_id=user_id)
+    old = PICTURE_RE.match((person or {}).get("picture") or "")
+    if old:
+        try:
+            ws.call("image/delete", image_id=old.group(1))
+        except ha.HaError:
+            pass
     return len(entries)
-
-
-def reset_ha_password(person_id, password):
-    """New Home Assistant password for a family member (not an administrator). Their logged-in
-    phones stay logged in (HA keeps their refresh tokens)."""
-    with ha.Ws(env("HA_TOKEN")) as ws:
-        person, user = _person_and_user(ws, person_id)
-        if not user or user.get("system_generated"):
-            raise LookupError(person_id)
-        if is_admin_user(user):
-            raise PermissionError("admin")
-        ws.call("config/auth_provider/homeassistant/admin_change_password", user_id=user["id"], password=password)
-        login = next((c for c in user.get("credentials") or [] if c.get("type") == "homeassistant"), None)
-        return person.get("name") or user.get("name"), user.get("username") or (login or {}).get("username")
 
 
 # ---------------------------------------------------------------- status

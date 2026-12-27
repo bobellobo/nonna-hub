@@ -67,24 +67,23 @@ LONG_NOTES = {
 }
 
 
-def person(pid, name, username, *, admin=False, owner=False, photo=True, phones=(), on_tablet=True,
-           account=True):
-    return {"id": pid, "entity_id": "person." + pid, "name": name, "username": username if account else None,
-            "account": account, "admin": admin, "owner": owner,
-            "photo": pid.encode().hex().ljust(32, "0")[:32] if photo else None,
+def person(pid, name, username, *, admin=False, you=False, photo=True, phones=(), app_phones=0, on_tablet=True,
+           login="own"):
+    return {"id": pid, "name": name, "username": username, "admin": admin, "you": you, "ha_owner": you, "login": login,
+            "photo": pid.encode().hex().ljust(12, "0")[:12] if photo else None,
             "phones": [{"entity": "device_tracker." + re.sub(r"[^a-z0-9]+", "_", p.lower()).strip("_"), "name": p}
                        for p in phones],
-            "on_tablet": account and on_tablet, "hidden": not on_tablet}
+            "app_phones": app_phones, "on_tablet": on_tablet}
 
 
 def sample_people():
     return [
-        person("marie", "Marie Rossi", "marie", admin=True, owner=True, phones=["Pixel 8"]),
-        person("luca", "Luca Rossi", "luca", phones=["iPhone de Luca", "Old Galaxy S9"]),
-        person("sophie", "Sophie Martin", "sophie"),
+        person("marie", "Marie Rossi", "marie", admin=True, you=True, phones=["Pixel 8"], app_phones=1),
+        person("luca", "Luca Rossi", "luca", phones=["iPhone de Luca", "Old Galaxy S9"], login="waiting"),
+        person("sophie", "Sophie Martin", "sophie", admin=True, app_phones=1),
         person("paul", "Paul", "paul", photo=False, phones=["Moto G"]),
         person("jean", "Jean Bernard", "jean", photo=False, on_tablet=False, phones=["Jean's tablet"]),
-        person("guest", "Visitor", "", photo=False, account=False),
+        person("nina", "Nina", "nina", photo=False),
     ]
 
 
@@ -121,8 +120,9 @@ TABLET = {
 # Dashboard scenarios.
 DEFAULT_ADMIN = {"session": True, "people": "family", "tablet_ago": 35, "ha_token": "ok",
                  "photos": True, "meet": True, "ringing": False, "note": True, "link": True,
-                 "ring_minutes": 3, "tailscale": False, "photo_list": "family"}
+                 "ring_minutes": 3, "tailscale": False, "photo_list": "family", "ha": True}
 ADMIN = {
+    "hadown": {"ha": False},
     "default": {},
     "login": {"session": False},
     "fresh": {"people": "owner", "tablet_ago": None, "note": False, "photo_list": "none"},
@@ -184,6 +184,7 @@ SCENARIO_HELP = {
         "login": "Not logged in. Try user mfa (two-factor), password wrong, user user (not an admin), user throttle",
         "fresh": "Just installed: only the owner, tablet never seen, no note",
         "tabletoff": "Tablet last seen three hours ago",
+        "hadown": "Home Assistant does not answer: Family still shows everyone",
         "tokens": "No Home Assistant token",
         "nophotos": "Photos and video calls turned off",
         "ringing": "The tablet is ringing",
@@ -209,6 +210,7 @@ ACTIONS = {
         "added": "Family: add someone (the message to send them)",
         "password": "Family: open New password for Luca",
         "password-done": "Family: set Luca's new password",
+        "role": "Family: open Make administrator for Luca",
         "remove": "Family: open Remove for Luca",
         "removed": "Family: remove Luca with his photo account",
         "test": "Family: send a test to every phone (one fails)",
@@ -235,7 +237,7 @@ def contacts_for(kind):
     for p in sample_people():
         if p["on_tablet"]:
             photo = f"api/contacts/{p['id']}/photo" if p["photo"] and kind != "nofaces" else None
-            out.append({"id": p["id"], "entity_id": p["entity_id"], "name": p["name"], "photo": photo})
+            out.append({"id": p["id"], "entity_id": "person." + p["id"], "name": p["name"], "photo": photo})
     return out
 
 
@@ -383,7 +385,10 @@ def admin_status(sc, lang):
 
 
 def admin_family(sc, lang, senior):
-    return {"people": admin_people(sc), "loose_phones": loose_phones(sc), "photos": {"enabled": sc["photos"]}}
+    people = admin_people(sc)
+    if not sc["ha"]:
+        people = [{**p, "phones": []} for p in people]
+    return {"ha": sc["ha"], "people": people, "loose_phones": loose_phones(sc) if sc["ha"] else [], "photos": {"enabled": sc["photos"]}}
 
 
 def find_person(sc, pid):
@@ -454,7 +459,7 @@ def admin_api(h, method, rest, sc, lang, senior):
             value = value.casefold()
             if not family.is_username(value):
                 return h.json(200, {"state": "bad", "code": "username_invalid"})
-            taken = {p["username"] for p in sample_people() if p["username"]}
+            taken = {p["username"] for p in sample_people() }
             return h.json(200, {"state": "bad", "code": "username_taken"} if value in taken else {"state": "ok"})
         return h.json(200, {"state": "ok"})
     if rest == "family" and method == "POST":
@@ -467,7 +472,7 @@ def admin_api(h, method, rest, sc, lang, senior):
             errors["name"] = "name_invalid"
         if not family.is_username(username):
             errors["username"] = "username_invalid"
-        elif username in {p["username"] for p in sample_people() if p["username"]}:
+        elif username in {p["username"] for p in sample_people() }:
             errors["username"] = "username_taken"
         if len(password) < 8 or " " in password:
             errors["password"] = "password_invalid"
@@ -537,14 +542,19 @@ def admin_api(h, method, rest, sc, lang, senior):
         if what == "tablet" and method == "POST":
             return h.json(200, {"ok": True})
         if what == "password" and method == "POST":
-            if p["admin"]:
-                return h.json(403, {"error": "password_admin"})
+            if p["you"]:
+                return h.json(403, {"error": "refused_self"})
             password = str(h.body_json().get("password", "")) or family.readable_password()
             if len(password) < 8 or " " in password:
                 return h.json(422, {"error": "password_invalid"})
             time.sleep(0.6)
             return h.json(200, {"name": p["name"], "username": p["username"], "password": password, "care": care,
                                 "senior": senior, "send": send})
+        if what == "role" and method == "POST":
+            if p["you"]:
+                return h.json(403, {"error": "refused_self"})
+            time.sleep(0.6)
+            return h.json(200, {"admin": bool(h.body_json().get("admin"))})
         if what == "rename" and method == "POST":
             name = " ".join(str(h.body_json().get("name", "")).split())
             if not family.is_name(name):
@@ -552,8 +562,8 @@ def admin_api(h, method, rest, sc, lang, senior):
             time.sleep(0.6)
             return h.json(200, {"name": name})
         if what == "remove" and method == "POST":
-            if p["admin"]:
-                return h.json(403, {"error": "remove_admin"})
+            if p["you"]:
+                return h.json(403, {"error": "refused_self"})
             time.sleep(0.6)
             return h.json(200, {"phones": len(p["phones"])})
     return h.json(404, {"error": "not found"})

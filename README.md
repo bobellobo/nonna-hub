@@ -11,7 +11,7 @@ On the tablet, the family's latest note and two big buttons:
 | **Video call** | Pick who to call (or everyone); their phones ring with a notification that opens the call. |
 | **Photos** | Full-screen slideshow of the photos the family sends from their phones (a web page, no app), with a big Home button. |
 
-Under the hood: [Caddy](https://caddyserver.com) (web server and HTTPS), [Home Assistant](https://www.home-assistant.io) (notes, alerts, notifications and the family's accounts), a small dashboard of its own (family, photos, tablet settings), and [Jitsi Meet](https://jitsi.org) (video). Everything runs in Docker on your own hardware: a home mini-PC/NUC, an old laptop, or a small VPS.
+Under the hood: [Caddy](https://caddyserver.com) (web server and HTTPS), [Home Assistant](https://www.home-assistant.io) (notes, alerts and notifications), a small dashboard of its own (accounts, photos, tablet settings), and [Jitsi Meet](https://jitsi.org) (video). Everything runs in Docker on your own hardware: a home mini-PC/NUC, an old laptop, or a small VPS.
 
 ## Install
 

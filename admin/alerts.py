@@ -11,6 +11,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import accounts
 import family
 import ha
 import push
@@ -108,16 +109,14 @@ class Alerts:
         phones = push.phones()
         if not phones:
             return [], True
-        try:
-            users, people = family.accounts()
-        except (OSError, ha.HaError, ha.TokenRefused) as e:
-            self.log(f"alert: Home Assistant doesn't say who is who ({type(e).__name__}), alerting everyone")
+        known = accounts.listing()
+        if not known:  # not copied from Home Assistant yet
             return phones, True
-        phones = [p for p in phones if p["user"] in users]
-        if person in people:
-            user, has_ha_phone = people[person]
+        phones = [p for p in phones if p["user"] in {a["id"] for a in known}]
+        user = next((a["id"] for a in known if person and a.get("entity") == person), None)
+        if user:
             mine = [p for p in phones if p["user"] == user]
-            if mine or has_ha_phone:  # none here, but Home Assistant reaches them
+            if mine or family.has_ha_phone(user):  # none here, but Home Assistant reaches them
                 return mine, False
         return phones, True
 

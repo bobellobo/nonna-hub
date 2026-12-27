@@ -11,7 +11,7 @@ Les appels vidéo se font simplement avec un lien dans le navigateur (ou l'appli
 Sur la page de la famille, un menu mène à **Appel**, **Message**, **Photos** et **Réglages**. Dans **Réglages**, activez les notifications : les appels de la tablette arrivent alors aussi sur ce téléphone (sur iPhone, seulement une fois la page sur l'écran d'accueil ; les Réglages expliquent comment). Gardez l'appli Home Assistant pour l'instant : les appels arrivent dans les deux.
 
 ## Vos comptes
-L'administrateur ajoute chaque membre de la famille avec `./INSTALL.sh step family` (à refaire quand on veut pour ajouter quelqu'un). Cela crée votre compte Home Assistant et affiche un court message à vous envoyer : les liens, votre nom d'utilisateur et votre mot de passe. Les mêmes identifiants servent sur la page des photos. Vous pouvez changer votre mot de passe dans l'appli Home Assistant (votre profil). Vous pouvez changer votre mot de passe sur la page de la famille : **Réglages > Changer mon mot de passe** (il change aussi dans Home Assistant). Oublié ? Demandez-en un nouveau à l'administrateur.
+L'administrateur ajoute chaque membre de la famille avec `./INSTALL.sh step family` (à refaire quand on veut pour ajouter quelqu'un). Cela crée votre compte et affiche un court message à vous envoyer : les liens, votre nom d'utilisateur et votre mot de passe. Les mêmes identifiants servent dans l'appli de la famille et dans l'appli Home Assistant. Pour changer votre mot de passe, utilisez l'appli de la famille : **Réglages > Changer mon mot de passe** (il change aussi dans Home Assistant, mais pas l'inverse). Oublié ? Demandez-en un nouveau à l'administrateur.
 
 Home Assistant s'ouvre sur le tableau de bord **NonnaHub** (aussi dans son menu latéral), pour tous les comptes. Tout y est : faire sonner la tablette, le lien de la salle vidéo, le message affiché sur la tablette et l'activité récente (appels, sonneries).
 
@@ -33,7 +33,7 @@ Les alertes apparaissent aussi dans le panneau **Notifications** de Home Assista
 Sur la page de la famille, ouvrez **Message**, écrivez le texte (255 caractères max) et touchez **Afficher sur la tablette**. La tablette l'affiche en moins d'une minute. Le tableau de bord **NonnaHub** de Home Assistant permet aussi de le changer.
 
 ## Envoyer des photos
-1. Ouvrez sur votre téléphone le lien photos du message de l'administrateur (`<lien de la tablette>/family/#photos` ; l'ancien lien `/send/` y mène aussi) et connectez-vous avec votre nom d'utilisateur et votre mot de passe Home Assistant. Le téléphone reste connecté 90 jours après votre dernière visite ; un nouveau mot de passe le déconnecte.
+1. Ouvrez sur votre téléphone le lien photos du message de l'administrateur (`<lien de la tablette>/family/#photos` ; l'ancien lien `/send/` y mène aussi) et connectez-vous avec votre nom d'utilisateur et votre mot de passe. Le téléphone reste connecté 90 jours après votre dernière visite ; un nouveau mot de passe le déconnecte.
 2. Appuyez sur **Envoyer des photos** et choisissez-en une ou plusieurs. Chaque photo est réduite sur votre téléphone avant l'envoi (rapide même en 4G) et sa position est retirée. La tablette l'affiche d'ici quelques minutes, des plus récentes aux plus anciennes, avec « De » et votre nom.
 3. La page liste les dernières photos ; les vôtres ont un bouton **Supprimer**. L'administrateur peut supprimer n'importe quelle photo depuis le tableau de bord d'administration (**Photos**).
 

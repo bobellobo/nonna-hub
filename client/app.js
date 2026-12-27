@@ -4,6 +4,7 @@
   const NOTE_REFRESH_MS = 60 * 1000;
   const OFFLINE_RETRY_MS = 15 * 1000;
   const NOTE_CACHE_KEY = "nonna.latestNote";
+  const NOTE_BY_CACHE_KEY = "nonna.latestNoteBy";
   const CALL_LOAD_TIMEOUT_MS = 20 * 1000;
   const CALL_MAX_MS = 2 * 60 * 60 * 1000;
   const CALL_NO_ANSWER_MS = 60 * 1000;
@@ -150,9 +151,15 @@
   }
 
   // --- Family note ---------------------------------------------------------
-  function showNote(text) {
+  // The note and who wrote it. No note: the default text, from the whole family.
+  function showNote(text, by) {
+    $("note-title").textContent = text && by ? format(t.noteFrom, { who: by }) : t.noteTitle;
+    $("latest-message").textContent = text || t.noteDefault;
+    fitNote();
+  }
+
+  function fitNote() {
     const el = $("latest-message");
-    el.textContent = text;
     // Three lines at most on the home screen; the whole note from "Read more".
     $("note-more").hidden = true;
     $("note-more").hidden = el.scrollHeight <= el.clientHeight + 2;
@@ -168,15 +175,17 @@
       }
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
-      const note = (data.note || "").trim();
-      if (note) {
-        showNote(note);
-        storage((s) => s.setItem(NOTE_CACHE_KEY, note));
-      } else {
-        // The family removed the note.
-        showNote(t.noteDefault);
-        storage((s) => s.removeItem(NOTE_CACHE_KEY));
-      }
+      const note = (data.note || "").trim(), by = data.by || "";
+      showNote(note, by);
+      storage((s) => {
+        if (note) {
+          s.setItem(NOTE_CACHE_KEY, note);
+          s.setItem(NOTE_BY_CACHE_KEY, by);
+        } else { // the family removed it
+          s.removeItem(NOTE_CACHE_KEY);
+          s.removeItem(NOTE_BY_CACHE_KEY);
+        }
+      });
       setConnection("ok");
     } catch (e) {
       setConnection("offline");
@@ -184,7 +193,7 @@
   }
 
   function openNote() {
-    openModal(t.noteTitle, $("latest-message").textContent, [{ label: t.close, onClick: closeModal }]);
+    openModal($("note-title").textContent, $("latest-message").textContent, [{ label: t.close, onClick: closeModal }]);
     $("modal").classList.add("is-note"); // its text follows the note size; closeModal resets it
   }
 
@@ -608,7 +617,8 @@
       back.classList.add("on");
       s.front.classList.remove("on");
       s.front = back;
-      $("slide-from").textContent = p.name ? format(t.photoFrom, { who: p.name }) : "";
+      // The sender's note on the photo; without one, who sent it.
+      $("slide-from").textContent = p.note ? p.note : p.name ? format(t.photoFrom, { who: p.name }) : "";
       break;
     }
     s.loading = false;
@@ -751,7 +761,7 @@
     applyTranslations();
     showTiles();
 
-    showNote(storage((s) => s.getItem(NOTE_CACHE_KEY)) || t.noteDefault);
+    showNote(storage((s) => s.getItem(NOTE_CACHE_KEY)), storage((s) => s.getItem(NOTE_BY_CACHE_KEY)));
     $("note-more").onclick = openNote;
     $("tile-call").onclick = onCallTile;
     $("pick-back").onclick = closePicker;
@@ -763,7 +773,7 @@
     $("ring-dismiss").onclick = dismissRing;
     document.addEventListener("pointerdown", unlockAudio, { capture: true });
     window.addEventListener("resize", () => {
-      showNote($("latest-message").textContent);
+      fitNote();
       layoutPicker();
     });
 

@@ -24,11 +24,12 @@ You are notified when:
 To avoid a burst of alerts, the same call pressed again within 30 seconds isn't notified twice.
 
 ## Write the message shown on the tablet
-Open **Message**, write the text (255 characters max) and press **Show on the tablet**. The tablet shows it within one minute.
+Open **Message**, write the text (255 characters max) and press **Show on the tablet**. The tablet shows it within one minute, under "Note from" and your name. The recent activity (on the **Call** page) keeps the latest messages, with who wrote them.
 
 ## Send photos
-1. Open **Photos**, press **Send photos** and pick one or more. Each photo is made smaller on your phone before it is sent (so it is quick even on mobile data) and its location is removed. The tablet shows it within a few minutes, newest first, with "From" and your name. A bar shows how far the sending is; keep the page open until it says how many were sent. If some were not, it says why, with a **Try again** button when that can help.
-2. Below are all the photos on the tablet, newest first, 12 per page. To delete some of yours, press **Select**, tap them (on several pages if you like), then **Delete**. The administrator can delete any photo from the admin dashboard (**Photos**).
+1. Open **Photos**, press **Send photos** and pick one or more. Each photo is made smaller on your phone before it is sent (so it is quick even on mobile data) and its location is removed. The tablet shows it within a few minutes, newest first, with "From" and your name, or your note. A bar shows how far the sending is; keep the page open until it says how many were sent. If some were not, it says why, with a **Try again** button when that can help.
+2. Once they are sent, you can **add a note** (140 characters max): it goes on all the photos you just sent, and the tablet shows it instead of "From" and your name.
+3. Below are all the photos on the tablet, newest first, 12 per page. Under each of yours, **Add a note** or **Edit the note** changes that photo's note (save it empty to remove it). To delete some of yours, press **Select**, tap them (on several pages if you like), then **Delete**. The administrator can delete any photo from the admin dashboard (**Photos**).
 
 ## Video calls
 - **When the tablet calls you:** you get the 📞 notification: tap it to join. When your relative presses **Video call**, the tablet shows the family members with their photo, plus **Everyone**. If they pick you, only your phones get the notification; **Everyone** alerts the whole family. Someone whose phone has no notifications yet can't be reached alone, so a call to them alerts everyone.

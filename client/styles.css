@@ -96,6 +96,8 @@ body {
   font-size: var(--n-fs-lg);
   font-weight: 800;
   color: var(--n-note-ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .note-more { flex: none; min-height: 2.6rem; font-size: var(--n-fs-md); background: var(--n-surface); }
@@ -390,6 +392,7 @@ button.tile:active {
 .slide.on { opacity: 1; }
 .slide-from {
   position: absolute; left: var(--n-s5); bottom: var(--n-s5); margin: 0;
+  max-width: calc(100% - 2 * var(--n-s5)); box-sizing: border-box; overflow-wrap: anywhere; line-height: 1.3;
   padding: var(--n-s2) var(--n-s4); border-radius: var(--n-r-md);
   background: rgba(0, 0, 0, 0.55); color: #fff;
   font-size: var(--n-fs-xl); font-weight: 700;

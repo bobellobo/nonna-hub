@@ -82,9 +82,13 @@
 .rows li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .55rem 0; border-bottom: 1px solid var(--ink); }
 .rows li:first-child { border-top: 1px solid var(--ink); }
 .rows li > span:last-child { font-weight: 700; text-align: right; }
+#activity li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 #activity li > span:last-child { font-weight: 400; white-space: nowrap; }
 .upload { margin: 1.2rem 0; }
 .upload p { margin: 0 0 .5rem; font-weight: 700; }
+#upload-note { margin: 1rem 0; }
+#upload-note label { font-weight: 700; }
+#upload-note .btn { margin: .7rem 0; }
 .upload small { display: block; font-weight: 400; color: var(--n-muted); overflow-wrap: anywhere; }
 .upload progress {
   display: block; width: 100%; height: 1.1rem; appearance: none; border: var(--bw) solid var(--ink); background: var(--n-surface-2);

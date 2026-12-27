@@ -20,9 +20,10 @@
       activity: "Recent activity", act_call: "{senior} called the family", act_call_to: "{senior} called {to}",
       act_ring: "{by} rang the tablet", act_ring_stopped: "{by} stopped the ringing", act_answered: "{senior} answered",
       act_no_answer: "No answer", act_note: "{by} changed the message",
+      act_note_text: "Note from {by}: “{text}”", act_note_removed: "{by} removed the message",
       callout: "This phone doesn't ring yet when {senior} calls.",
 
-      note_title: "Message on the tablet", note_help: "{senior} sees it on the home screen, within a minute.",
+      note_title: "Message on the tablet", note_help: "{senior} sees it on the home screen with your name, within a minute.",
       note_save: "Show on the tablet", note_clear: "Remove the message", note_count: "{n} / {max}",
       note_saved: "Saved.", note_cleared: "Removed.", note_long: "The message is too long (255 characters at most).",
 
@@ -33,6 +34,10 @@
       not_sent: "check your connection and try again.",
       up_now: "Sending photo {i} of {n}…", up_sent: { one: "✓ {n} photo sent.", other: "✓ {n} photos sent." },
       up_failed: { one: "{n} photo not sent: {why}", other: "{n} photos not sent: {why}" }, retry: "Try again",
+      photo_note: { one: "Add a note to this photo? {senior} sees it instead of your name.",
+        other: "Add a note to these {n} photos? {senior} sees it instead of your name." },
+      photo_note_save: "Save the note", photo_note_long: "The note is too long (140 characters at most).",
+      photo_gone: "This photo is no longer on the tablet.",
       ago_now: "just now", ago_m: "{n} min ago", ago_h: "{n} h ago", ago_d: "{n} d ago",
 
       notif_title: "Notifications",
@@ -71,9 +76,10 @@
       activity: "Activité récente", act_call: "{senior} a appelé la famille", act_call_to: "{senior} a appelé {to}",
       act_ring: "{by} a fait sonner la tablette", act_ring_stopped: "{by} a arrêté la sonnerie", act_answered: "{senior} a répondu",
       act_no_answer: "Pas de réponse", act_note: "{by} a changé le message",
+      act_note_text: "Le mot de {by} : « {text} »", act_note_removed: "{by} a retiré le message",
       callout: "Ce téléphone ne sonne pas encore quand {senior} appelle.",
 
-      note_title: "Message sur la tablette", note_help: "{senior} le voit sur l'écran d'accueil, d'ici une minute.",
+      note_title: "Message sur la tablette", note_help: "{senior} le voit sur l'écran d'accueil avec votre nom, d'ici une minute.",
       note_save: "Afficher sur la tablette", note_clear: "Retirer le message", note_count: "{n} / {max}",
       note_saved: "Enregistré.", note_cleared: "Retiré.", note_long: "Le message est trop long (255 caractères au plus).",
 
@@ -84,6 +90,10 @@
       not_sent: "vérifiez votre connexion et réessayez.",
       up_now: "Envoi de la photo {i} sur {n}…", up_sent: { one: "✓ {n} photo envoyée.", other: "✓ {n} photos envoyées." },
       up_failed: { one: "{n} photo non envoyée : {why}", other: "{n} photos non envoyées : {why}" }, retry: "Réessayer",
+      photo_note: { one: "Ajouter un mot à cette photo ? {senior} le voit à la place de votre nom.",
+        other: "Ajouter un mot à ces {n} photos ? {senior} le voit à la place de votre nom." },
+      photo_note_save: "Enregistrer le mot", photo_note_long: "Le mot est trop long (140 caractères au plus).",
+      photo_gone: "Cette photo n'est plus sur la tablette.",
       ago_now: "à l'instant", ago_m: "il y a {n} min", ago_h: "il y a {n} h", ago_d: "il y a {n} j",
 
       notif_title: "Notifications",
@@ -129,7 +139,7 @@
   let ringSince = 0;       // when it started ringing (ms)
   let ringTimer = null;    // shows for how long
   let settleUntil = 0;     // a ring just ended: the tablet may still have answered it (ms)
-  let upload = null;       // the photos being sent, or how it went: {files, done, sent, failed: [{file, why}], running}
+  let upload = null;       // the photos being sent, or how it went: {files, done, sent, ids, failed: [{file, why}], running}
   let noteTouched = false; // being written: a refresh must not replace it
 
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -192,7 +202,7 @@
     document.querySelectorAll("[data-t-label]").forEach((e) => { e.setAttribute("aria-label", t[e.dataset.tLabel]); });
     document.querySelectorAll(".lang-select").forEach((s) => { s.value = lang; });
     $("who").textContent = info.user ? fmt(t.logged_as, { name: info.user }) : "";
-    ["ring-error", "note-state", "photos-error", "test-error", "password-state"].forEach((id) => { $(id).textContent = ""; });
+    ["ring-error", "note-state", "photos-error", "upload-note-state", "test-error", "password-state"].forEach((id) => { $(id).textContent = ""; });
     drawNotif();
     drawDelays();
     drawTablet();
@@ -341,9 +351,11 @@
     const items = (tablet && tablet.activity) || [];
     $("activity-title").hidden = !items.length;
     $("activity").replaceChildren(...items.map((x) => {
-      const text = t["act_" + x.kind + (x.kind === "call" && x.to ? "_to" : "")];
+      const more = x.kind === "call" && x.to ? "_to"
+        : x.kind === "note" && x.text !== undefined ? (x.text ? "_text" : "_removed") : ""; // no text: an entry from before it was kept
+      const text = t["act_" + x.kind + more];
       const li = el("li");
-      li.append(el("span", "", text ? fmt(text, { by: x.by, to: x.to }) : x.kind), el("span", "muted", ago(x.at)));
+      li.append(el("span", "", text ? fmt(text, { by: x.by, to: x.to, text: x.text }) : x.kind), el("span", "muted", ago(x.at)));
       return li;
     }));
   }
@@ -465,12 +477,17 @@
       return p;
     }));
     $("upload-retry").hidden = running || !failed.some(again);
+    $("upload-note").hidden = running || !upload.ids.length;
+    $("upload-note-label").textContent = plural("photo_note", upload.ids.length);
   }
 
   const again = (f) => f.why !== "not_jpeg" && f.why !== "too_big"; // the same photo would fail the same way
 
-  async function sendPhotos(files) {
-    const u = upload = { files, done: 0, sent: 0, failed: [], running: true };
+  // earlier: the ones of the same choice already sent, when trying again. A note is for all of them.
+  async function sendPhotos(files, earlier) {
+    const u = upload = { files, done: 0, sent: 0, ids: earlier || [], failed: [], running: true };
+    if (!earlier) $("upload-note-input").value = "";
+    $("upload-note-state").textContent = "";
     $("files").disabled = true;
     drawUpload();
     let lost = 0; // times in a row without an answer
@@ -481,8 +498,10 @@
         if (!ready) why = "not_jpeg";
         else {
           const r = await api("POST", "photos", ready);
-          if (r.ok) u.sent++;
-          else why = (r.data && r.data.error) || "not_sent"; // no reason given: the server is down
+          if (r.ok) {
+            u.sent++;
+            u.ids.push(r.data.id);
+          } else why = (r.data && r.data.error) || "not_sent"; // no reason given: the server is down
           lost = 0;
         }
       } catch (e) {
@@ -505,6 +524,29 @@
     $("files").value = "";
     drawUpload();
     if (u.sent) grid.load(1);
+  }
+
+  // The same note for these photos of mine. Returns the error to show, "" when saved, null when logged out.
+  async function savePhotoNote(ids, note) {
+    try {
+      const r = await api("POST", "photos/note", { ids, note });
+      return r.ok ? "" : errorText(r.data, r.status);
+    } catch (e) {
+      return e.message === "login" ? null : t.offline;
+    }
+  }
+
+  async function noteUpload(ev) {
+    ev.preventDefault();
+    const u = upload, line = $("upload-note-state"), text = $("upload-note-input").value;
+    line.textContent = "";
+    $("upload-note-save").disabled = true;
+    const error = await savePhotoNote(u.ids, text);
+    $("upload-note-save").disabled = false;
+    if (error === null || upload !== u) return; // logged out, or other photos meanwhile
+    line.className = "state " + (error ? "badline" : "okline");
+    line.textContent = error || (oneLine(text) ? t.note_saved : t.note_cleared);
+    if (!error) grid.load();
   }
 
   const photoError = (text) => { $("photos-error").textContent = text; };
@@ -534,6 +576,7 @@
       return d;
     },
     remove: async (ids) => !!(await photoApi("POST", "photos/delete", { ids })),
+    note: savePhotoNote,
     lang: () => lang, senior: () => info.senior || "Nonna", ago
   });
 
@@ -743,7 +786,8 @@
       drawNote();
     });
     $("files").onchange = (ev) => { if (ev.target.files.length) sendPhotos(Array.from(ev.target.files)); };
-    $("upload-retry").onclick = () => sendPhotos(upload.failed.filter(again).map((f) => f.file));
+    $("upload-retry").onclick = () => sendPhotos(upload.failed.filter(again).map((f) => f.file), upload.ids);
+    $("upload-note").addEventListener("submit", noteUpload);
     $("callout-on").onclick = turnOn;
     $("turn-on").onclick = turnOn;
     $("password-form").addEventListener("submit", changePassword);

@@ -320,6 +320,14 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
 .shots .meta { padding: .5rem .6rem .6rem; display: grid; gap: .15rem; flex: 1; }
 .shots .meta strong { font-family: var(--title); font-size: 1.1rem; line-height: 1.15; }
 .shots .meta .muted { font-family: var(--mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
+.shots .shot-note { margin: 0 0 .2rem; overflow-wrap: anywhere; }
+.shots .note-edit { justify-self: start; margin-top: .4rem; }
+/* Writing a photo's note: its card takes the whole row. */
+.shots li.editing { grid-column: 1 / -1; }
+.shots li.editing img { aspect-ratio: auto; max-height: 40vh; object-fit: contain; }
+.shots .note-label { display: block; font-weight: 700; cursor: auto; }
+.shots .note-buttons { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .4rem; }
+.photo-note { display: block; width: 100%; box-sizing: border-box; margin-top: .4rem; padding: .6rem; font: inherit; font-size: 1.1rem; font-weight: 400; line-height: 1.4; resize: vertical; }
 /* Above the photos: how many, Select; while selecting it stays in view, with Delete. */
 .shots-bar { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin: .8rem 0; }
 .shots-text { flex: 1 1 auto; font-weight: 700; }

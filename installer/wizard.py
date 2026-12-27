@@ -21,6 +21,7 @@ Commands:
   step NAME            Do (or redo) one setup step; each is safe to re-run. Needs the host's
                        Python, since steps talk to Docker (see installer/steps.py).
   status [--json]      Checklist of the setup steps (done / to do, and why).
+  password [NAME]      A new password for someone who is locked out; without NAME, the accounts.
   install              The whole installation: the questions, then every step in order.
 
 Environment:
@@ -810,6 +811,9 @@ def main(argv):
     elif cmd == "step" and len(argv) == 3:
         import steps
         return steps.cmd_step(argv[2])
+    elif cmd == "password" and len(argv) in (2, 3):
+        import steps
+        return steps.cmd_password(argv[2] if len(argv) == 3 else None)
     elif cmd == "status":
         import steps
         return steps.cmd_status("--json" in argv)

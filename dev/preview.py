@@ -138,8 +138,8 @@ ADMIN = {
 FAMILY_PHOTOS = [("s1", "Marie Rossi", 600, True), ("s2", "Luca", 5400, False), ("s3", "Sophie", 86400 * 2, False),
                ("s4", "Marie Rossi", 86400 * 6, True), ("s5", "Luca", 86400 * 9, False)]
 
-DEFAULT_FAMILY = {"session": True, "ringing": False, "meet": True, "ha": True, "photos": True, "list": "family", "upload": "ok"}
-FAMILY = {"default": {}, "login": {"session": False}, "ringing": {"ringing": True}, "nomeet": {"meet": False},
+DEFAULT_FAMILY = {"session": True, "ringing": False, "meet": True, "ha": True, "photos": True, "list": "family", "upload": "ok", "confirm": False}
+FAMILY = {"confirm": {"confirm": True}, "default": {}, "login": {"session": False}, "ringing": {"ringing": True}, "nomeet": {"meet": False},
           "hadown": {"ha": False}, "nophotos": {"photos": False}, "empty": {"list": "none"},
           "full": {"upload": "disk_full"}, "offline": {"upload": "offline"}}
 
@@ -150,6 +150,7 @@ SCENARIO_HELP = {
         "ringing": "The tablet is ringing",
         "nomeet": "Video calls turned off: no ringing, no call link",
         "hadown": "Home Assistant doesn't answer: no note, no ringing",
+        "confirm": "Logged in since before NonnaHub had its own accounts: Settings asks for the password once",
         "nophotos": "Photos turned off: no Photos page",
         "empty": "No photos yet",
         "full": "Every photo is refused: the server is full",
@@ -566,7 +567,7 @@ def family_api(h, method, rest, sc, lang, senior):
     log = h.cookies().get("pv_slog")  # "in" / "out": logged in or out from the page (like the dashboard's pv_out)
     logged_in = log == "in" or (sc["session"] and log != "out")
     if rest == "session" and method == "GET":
-        return h.json(200, {"user": "Marie Rossi" if logged_in else None, "lang": lang, "senior": senior, "push_key": "",
+        return h.json(200, {"user": "Marie Rossi" if logged_in else None, "lang": lang, "senior": senior, "push_key": "", "confirm": sc["confirm"],
                             "meet": sc["meet"], "photos": sc["photos"]})
     if rest == "login" and method == "POST":
         b = h.body_json()
@@ -583,6 +584,12 @@ def family_api(h, method, rest, sc, lang, senior):
         return h.json(200, {"ok": True}, {"Set-Cookie": "pv_slog=out; Path=/family"})
     if not logged_in:
         return h.json(401, {"error": "login"})
+    if rest in ("password", "password/confirm") and method == "POST":
+        b = h.body_json()
+        new = str(b.get("new", ""))
+        if rest == "password" and (len(new) < 8 or " " in new):
+            return h.json(422, {"error": "password_invalid"})
+        return h.json(403, {"error": "password_wrong"}) if b.get("password") in ("", "wrong") else h.json(200, {"ok": True})
     if rest.startswith("tablet") and not sc["ha"]:
         return h.json(503, {"error": "unreachable"})
     if rest == "tablet" and method == "GET":

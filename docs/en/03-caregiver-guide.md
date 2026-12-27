@@ -11,7 +11,7 @@ Video calls just use a browser link (or the Jitsi Meet app).
 On the family page, a menu leads to **Call**, **Message**, **Photos** and **Settings**. In **Settings**, turn on notifications: the tablet's calls then arrive on that phone too (on an iPhone, only once the page is on the home screen; Settings explains how). Keep the Home Assistant app for now: calls arrive in both.
 
 ## Your accounts
-The administrator adds each family member with `./INSTALL.sh step family` (it can be redone any time to add someone). It creates your Home Assistant account and prints a short message to send you: the links, your username and your password. The same username and password work on the photo page. You can change your password in the Home Assistant app (your profile).
+The administrator adds each family member with `./INSTALL.sh step family` (it can be redone any time to add someone). It creates your Home Assistant account and prints a short message to send you: the links, your username and your password. The same username and password work on the photo page. You can change your password in the Home Assistant app (your profile). You can change your password on the family page: **Settings > Change my password** (it changes in Home Assistant too). Forgotten? Ask the administrator for a new one.
 
 Home Assistant opens on the **NonnaHub** dashboard (also in its side menu), for every account. It has everything in one place: ring the tablet, the video room link, the note shown on the tablet, and recent activity (calls, rings).
 

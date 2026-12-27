@@ -138,6 +138,19 @@ TEXTS = {
         "later": "Run ./INSTALL.sh again when ready.",
         "all_done": "Done. Next: set up the tablet (docs/*/02-*). Add family members later with: ./INSTALL.sh step family",
         "step_done": "Step done.",
+        "pw_title": "NonnaHub accounts",
+        "pw_admin": "administrator",
+        "pw_family": "family",
+        "pw_waiting": "still uses the Home Assistant password: log in to NonnaHub once",
+        "pw_mfa": "logs in with a two-factor code",
+        "pw_how": "New password: ./INSTALL.sh password USERNAME",
+        "pw_unknown": "No account is called {name}.",
+        "pw_which": "Several accounts are called {name}: use the username.",
+        "pw_down": "The admin container does not answer. Check with: ./INSTALL.sh status",
+        "pw_new": "New password for {name} (username {username}):",
+        "pw_ha": "It is also the new Home Assistant password.",
+        "pw_no_ha": "Home Assistant could not be changed: its app keeps the old password.",
+        "pw_was_mfa": "NonnaHub no longer asks this account for a two-factor code (Home Assistant still does).",
         # forms
         "run": "Run",
         "run_again": "Run again",
@@ -300,6 +313,19 @@ TEXTS = {
         "later": "Relancez ./INSTALL.sh quand vous serez prêt.",
         "all_done": "Terminé. Ensuite : installez la tablette (docs/*/02-*). Ajoutez la famille plus tard avec : ./INSTALL.sh step family",
         "step_done": "Étape terminée.",
+        "pw_title": "Comptes NonnaHub",
+        "pw_admin": "administrateur",
+        "pw_family": "famille",
+        "pw_waiting": "utilise encore le mot de passe Home Assistant : à connecter une fois à NonnaHub",
+        "pw_mfa": "se connecte avec un code à deux facteurs",
+        "pw_how": "Nouveau mot de passe : ./INSTALL.sh password NOM_UTILISATEUR",
+        "pw_unknown": "Aucun compte ne s'appelle {name}.",
+        "pw_which": "Plusieurs comptes s'appellent {name} : utilisez le nom d'utilisateur.",
+        "pw_down": "Le conteneur admin ne répond pas. Vérifiez avec : ./INSTALL.sh status",
+        "pw_new": "Nouveau mot de passe de {name} (nom d'utilisateur {username}) :",
+        "pw_ha": "C'est aussi le nouveau mot de passe Home Assistant.",
+        "pw_no_ha": "Home Assistant n'a pas pu être changé : son application garde l'ancien mot de passe.",
+        "pw_was_mfa": "NonnaHub ne demande plus de code à deux facteurs à ce compte (Home Assistant, si).",
         "run": "Lancer",
         "run_again": "Relancer",
         "save": "Enregistrer",
@@ -1520,6 +1546,39 @@ def cmd_install():
     wizard.links(wizard.read_env(wizard.ENV_FILE))  # the recap, last, so it doesn't scroll away
     print(f"\n\033[1m{t['all_done']}\033[0m")
     return 0
+
+
+ADMIN_CONTAINER = os.environ.get("NONNA_ADMIN_CONTAINER") or "nonna-admin"  # override: tests only
+
+
+def cmd_password(name=None):
+    """./INSTALL.sh password: the accounts, or a new password for one of them (admin/accounts.py).
+    The way back in for an administrator who forgot theirs."""
+    v = wizard.read_env(wizard.ENV_FILE)
+    use_language(v)
+    t, ui = texts(v), TerminalUI()
+    p = subprocess.run(["docker", "exec", ADMIN_CONTAINER, "python", "/app/accounts.py",
+                        *(["reset", name] if name else ["list"])],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
+    line = next((x for x in p.stdout.splitlines() if x.startswith("@@result ")), None)
+    if not line:
+        ui.warn(t["pw_down"])
+        return 1
+    res = json.loads(line[len("@@result "):])
+    if "password" in res:
+        print(f"\n\033[1m{t['pw_new'].format(**res)}\033[0m\n\n    {res['password']}\n")
+        ui.say("  " + t["pw_ha" if res["ha"] else "pw_no_ha"])
+        if res["mfa"]:
+            ui.say("  " + t["pw_was_mfa"])
+        return 0
+    if not res["ok"]:
+        ui.warn(t["pw_" + res["error"]].format(name=name))
+    print(f"\n\033[1m{t['pw_title']}\033[0m")
+    for a in res["accounts"]:
+        state = "" if a["state"] == "own" else " - " + t["pw_" + a["state"]]
+        print(f"  {a['username']:<20} {a['name']} ({t['pw_admin' if a['admin'] else 'pw_family']}){state}")
+    print("  " + t["pw_how"])
+    return 0 if res["ok"] else 1
 
 
 def cmd_status(as_json=False):

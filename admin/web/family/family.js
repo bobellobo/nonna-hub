@@ -7,7 +7,7 @@
   const TEXTS = {
     en: {
       brand_sub: "Family", menu: "Menu", nav_ring: "Call", nav_note: "Message", nav_photos: "Photos", nav_settings: "Settings",
-      login_intro: "Log in with your HomeAssistant username and password.",
+      login_intro: "Log in with your username and password.",
       username: "Username", password: "Password", mfa_code: "Two-factor code", login: "Log in", logout: "Log out",
       invalid_auth: "Wrong username or password.", invalid_code: "Wrong two-factor code.",
       mfa_required: "This account uses two-factor authentication: enter the code from your app.",
@@ -49,11 +49,17 @@
       d0: "Now", d1800: "In 30 minutes", too_many_tests: "Several tests are already waiting.",
       waiting: "Planned", took: "Arrived in {n} s", sent_wait: "Sent, not arrived yet", gone: "This phone no longer accepts notifications",
       refused: "Refused by the notification service", unreachable: "Notification service unreachable",
-      install_title: "App", install: "Install on this device", language: "Language", account: "Account", logged_as: "Logged in as {name}."
+      install_title: "App", install: "Install on this device", language: "Language", account: "Account", logged_as: "Logged in as {name}.",
+      confirm_help: "NonnaHub now has its own accounts. Type your password once so you can keep using it.", confirm: "Confirm", confirmed: "✓ Thank you, that's all.",
+      password_change: "Change my password", password_old: "Current password", password_new: "New password",
+      password_help: "At least 8 characters, no spaces. It also becomes your Home Assistant password.",
+      password_save: "Change", password_saved: "✓ Password changed. Your other devices must log in again.",
+      password_wrong: "Wrong current password.", password_invalid: "The new password needs at least 8 characters and no spaces.",
+      password_mfa: "This account uses two-factor codes: change its password in Home Assistant."
     },
     fr: {
       brand_sub: "Famille", menu: "Menu", nav_ring: "Appel", nav_note: "Message", nav_photos: "Photos", nav_settings: "Réglages",
-      login_intro: "Connectez-vous avec le nom d'utilisateur et le mot de passe HomeAssistant.",
+      login_intro: "Connectez-vous avec votre nom d'utilisateur et votre mot de passe.",
       username: "Nom d'utilisateur", password: "Mot de passe", mfa_code: "Code à deux facteurs", login: "Se connecter", logout: "Se déconnecter",
       invalid_auth: "Nom d'utilisateur ou mot de passe incorrect.", invalid_code: "Code à deux facteurs incorrect.",
       mfa_required: "Ce compte utilise l'authentification à deux facteurs : saisissez le code de votre application.",
@@ -95,7 +101,13 @@
       d0: "Maintenant", d1800: "Dans 30 minutes", too_many_tests: "Plusieurs tests sont déjà en attente.",
       waiting: "Prévu", took: "Arrivé en {n} s", sent_wait: "Envoyé, pas encore arrivé", gone: "Ce téléphone n'accepte plus les notifications",
       refused: "Refusé par le service de notifications", unreachable: "Service de notifications injoignable",
-      install_title: "Application", install: "Installer sur cet appareil", language: "Langue", account: "Compte", logged_as: "Connecté : {name}."
+      install_title: "Application", install: "Installer sur cet appareil", language: "Langue", account: "Compte", logged_as: "Connecté : {name}.",
+      confirm_help: "NonnaHub a maintenant ses propres comptes. Tapez votre mot de passe une fois pour continuer à l'utiliser.", confirm: "Confirmer", confirmed: "✓ Merci, c'est tout.",
+      password_change: "Changer mon mot de passe", password_old: "Mot de passe actuel", password_new: "Nouveau mot de passe",
+      password_help: "Au moins 8 caractères, sans espace. Il devient aussi votre mot de passe Home Assistant.",
+      password_save: "Changer", password_saved: "✓ Mot de passe changé. Vos autres appareils devront se reconnecter.",
+      password_wrong: "Mot de passe actuel incorrect.", password_invalid: "Le nouveau mot de passe doit avoir au moins 8 caractères, sans espace.",
+      password_mfa: "Ce compte utilise des codes à deux facteurs : changez son mot de passe dans Home Assistant."
     }
   };
   const LANG_NAMES = { en: "English", fr: "Français" };
@@ -171,7 +183,7 @@
     document.querySelectorAll("[data-t-label]").forEach((e) => { e.setAttribute("aria-label", t[e.dataset.tLabel]); });
     document.querySelectorAll(".lang-select").forEach((s) => { s.value = lang; });
     $("who").textContent = info.user ? fmt(t.logged_as, { name: info.user }) : "";
-    ["ring-error", "note-state", "photos-error", "test-error"].forEach((id) => { $(id).textContent = ""; });
+    ["ring-error", "note-state", "photos-error", "test-error", "password-state"].forEach((id) => { $(id).textContent = ""; });
     drawNotif();
     drawDelays();
     drawTablet();
@@ -218,6 +230,7 @@
       });
       if (r.ok) {
         info.user = r.data.user;
+        info.confirm = false; // just typed
         $("lg-pass").value = "";
         $("lg-code").value = "";
         $("login-wrap").hidden = true;
@@ -478,7 +491,8 @@
     const todo = !["", "on", "working", "unsupported"].includes(key);
     $("turn-on").hidden = !todo || key === "ios" || key === "denied";
     $("callout").hidden = !todo;
-    document.querySelector('.navitem[href="#settings"]').classList.toggle("todo", todo);
+    $("confirm-form").hidden = !info.confirm;
+    document.querySelector('.navitem[href="#settings"]').classList.toggle("todo", todo || !!info.confirm);
   }
 
   // The server's key as the browser wants it.
@@ -559,6 +573,45 @@
     await sub.unsubscribe().catch(() => null);
     sub = null;
     await api("POST", "push/unsubscribe", { endpoint });
+  }
+
+  // ------------------------------------------------------------------ own password
+  async function sendPassword(path, body, done) {
+    const line = $("password-state");
+    line.textContent = "";
+    let error = "";
+    try {
+      const r = await api("POST", path, body);
+      if (!r.ok) error = r.data.error === "throttled" ? fmt(t.throttled, { s: r.data.wait }) : tabletError(r.data, r.status);
+    } catch (e) {
+      if (e.message === "login") return false;
+      error = t.offline;
+    }
+    line.className = "state " + (error ? "badline" : "okline");
+    line.textContent = error || done;
+    return !error;
+  }
+
+  async function confirmPassword(ev) {
+    ev.preventDefault();
+    if (await sendPassword("password/confirm", { password: $("confirm-pass").value }, t.confirmed)) {
+      info.confirm = false;
+      drawNotif();
+    }
+    $("confirm-pass").value = "";
+  }
+
+  async function changePassword(ev) {
+    ev.preventDefault();
+    $("pw-save").disabled = true;
+    if (await sendPassword("password", { password: $("pw-old").value, new: $("pw-new").value }, t.password_saved)) {
+      $("pw-old").value = $("pw-new").value = "";
+      $("password-box").open = false;
+      info.confirm = false;
+      drawNotif();
+      if (sub) register(); // the server forgot this account's phones: only this one comes back
+    }
+    $("pw-save").disabled = false;
   }
 
   // ------------------------------------------------------------------ test notifications
@@ -642,6 +695,8 @@
     $("files").onchange = (ev) => { if (ev.target.files.length) sendPhotos(ev.target.files); };
     $("callout-on").onclick = turnOn;
     $("turn-on").onclick = turnOn;
+    $("confirm-form").addEventListener("submit", confirmPassword);
+    $("password-form").addEventListener("submit", changePassword);
     $("turn-off").onclick = async () => {
       await turnOff().catch(() => null);
       refresh();

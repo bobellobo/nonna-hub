@@ -29,7 +29,7 @@
     ["login"], ["default"], ["default", "", "call"], ["ringing"], ["nomeet"], ["hadown"],
     ["default", "", "note"], ["hadown", "", "note"],
     ["default", "", "photos"], ["empty", "", "photos"], ["nophotos"], ["full", "", "photos"], ["offline", "", "photos"],
-    ["default", "", "settings"],
+    ["default", "", "settings"], ["confirm", "", "settings"],
   ];
 
   let help = null;

@@ -122,6 +122,7 @@ Then go on to [tablet setup](02-tablet-setup.md). The family guide is [here](03-
 | `./INSTALL.sh update` | Apply a NonnaHub update (after `git pull`) and restart |
 | `./INSTALL.sh logs [service]` | Live logs (e.g. `logs homeassistant`) |
 | `./INSTALL.sh stop` | Stop everything (data is kept) |
+| `./INSTALL.sh password NAME` | New password for someone who is locked out, administrator included (without a name: list the accounts) |
 
 ## Versions and updates
 Each NonnaHub release uses exact versions of Home Assistant, Jitsi and the rest, tested together. Updating never pulls an untested version on its own.

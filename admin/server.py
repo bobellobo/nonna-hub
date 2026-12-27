@@ -4,11 +4,12 @@ Runs in the `admin` container (docker-compose.yml) and is reached at <hub URL>/a
 hub's Caddy (docker/hub/Caddyfile). It also serves the cookie-gated tablet endpoints
 /api/contacts, /api/settings, /api/hello and /api/slides (the family's photos). Stdlib only.
 
-Login: a Home Assistant admin account (HA's own login flow; the HA session is revoked at once).
-The dashboard then keeps its own session cookie and does its work with HA_TOKEN.
+Login: an administrator's NonnaHub account (accounts.py; Home Assistant checks a password the first
+time, and always for accounts with two-factor codes: its session is revoked at once). The dashboard
+then keeps its own session cookie and does its work with HA_TOKEN.
 It never logs request paths, passwords or tokens.
 
-It also serves the family's app at <hub URL>/family/ (any Home Assistant user, own long session
+It also serves the family's app at <hub URL>/family/ (any NonnaHub account, own long session
 cookie on Path=/family): an installable page to call the tablet, change its message, send photos
 (photos.py) and get its calls (alerts.py, push.py). It will replace Home Assistant for the family.
 """
@@ -28,6 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import accounts
 import alerts
 import family
 import ha
@@ -133,13 +135,71 @@ def ring(on):
     ALERTS.ring(on)
 
 
-def ha_user_exists(user_id):
-    """For family sessions: True/False, or None when Home Assistant can't say right now."""
-    try:
-        with ha.Ws(env("HA_TOKEN")) as ws:
-            return any(u["id"] == user_id and u.get("is_active", True) for u in ws.call("config/auth/list"))
-    except (OSError, ha.HaError):
+def account_exists(user_id):
+    """For family sessions: True/False, or None before the first copy of the accounts."""
+    known = accounts.listing()
+    return any(a["id"] == user_id for a in known) if known else None
+
+
+def family_session(token):
+    """The session for a cookie, or None: also over when the account got a new password."""
+    s = FAMILY.get(token, account_exists)
+    if s and (accounts.get(s["user"]) or {}).get("since", 0) > s.get("since", 0):
+        FAMILY.end(token)
         return None
+    return s
+
+
+def check_login(username, password, code):
+    """The account that logs in with these. Raises ha.LoginError (invalid_auth, invalid_code,
+    mfa_required, login_failed)."""
+    account = accounts.find(username)
+    # Home Assistant is only needed for someone it may know and we don't, or whose password it has.
+    synced = False if account else accounts.sync()
+    account = account or accounts.find(username)
+    if (account and account.get("password")) or (synced and not account):
+        if not accounts.verify(account, password):
+            raise ha.LoginError("invalid_auth")
+        return account
+    # Its password isn't known here yet (or it uses two-factor codes): Home Assistant checks it.
+    try:
+        access, refresh, mfa = ha.login(username, password, code)
+    except OSError:
+        raise ha.LoginError("login_failed") from None
+    try:
+        with ha.Ws(access) as ws:
+            me = ws.call("auth/current_user")
+    except (OSError, ha.HaError):
+        raise ha.LoginError("login_failed") from None
+    finally:
+        ha.revoke(refresh)
+    if not account:
+        accounts.sync()
+    if mfa:
+        accounts.set_mfa(me["id"])
+    else:
+        accounts.set_password(me["id"], password, over=False)
+        log("password copied to NonnaHub's accounts")
+    account = accounts.get(me["id"])
+    if not account:
+        raise ha.LoginError("login_failed")
+    return account
+
+
+def follow_accounts():
+    """Copy Home Assistant's accounts as soon as it answers, then every 5 minutes (someone added or
+    removed there). What the dashboard changes is copied at once."""
+    first = True
+    while True:
+        try:
+            done = accounts.sync()
+            if done and first:
+                log(f"accounts: {len(accounts.listing())} copied from Home Assistant")
+                first = False
+        except Exception as e:  # a damaged file, a full disk: say it, and keep trying
+            done = False
+            log(f"accounts not copied: {type(e).__name__}")
+        time.sleep(300 if done else 20)
 
 
 def end_family_sessions(person_id):
@@ -152,6 +212,7 @@ def end_family_sessions(person_id):
     if user:
         FAMILY.end_user(user["id"])
         push.forget_user(user["id"])
+        accounts.end_sessions(user["id"])
 
 
 def cookies(header):
@@ -327,14 +388,15 @@ def api_remove(pid, body):
     except PermissionError:
         return 403, {"error": "remove_admin"}
     out = {"phones": phones}
+    accounts.sync()
     log("family member removed")
     S.contacts_cache = (0.0, None)
     return 200, out
 
 
 def api_password(pid, body):
-    """New password for a family member (Home Assistant: also the "Send a photo" page, whose
-    sessions on their phones end)."""
+    """New password for a family member, in Home Assistant and in NonnaHub (their phones must log
+    in to the /family/ app again)."""
     password = str(body.get("password", "")) or family.readable_password()
     if len(password) < 8 or " " in password:
         return 422, {"error": "password_invalid"}
@@ -343,6 +405,9 @@ def api_password(pid, body):
     except PermissionError:
         return 403, {"error": "password_admin"}
     end_family_sessions(pid)
+    account = accounts.find(username or "") if accounts.sync() else None
+    if account and not account.get("mfa"):
+        accounts.set_password(account["id"], password)
     out = {"name": name, "username": username, "password": password, "care": env("CARE_URL"),
            "senior": settings.senior(), "send": send_url()}
     log("family member password reset")
@@ -356,6 +421,7 @@ def api_rename(pid, body):
         return 422, {"error": "name_invalid"}
     family.rename_person(pid, name)
     out = {"name": name}
+    accounts.sync()
     log("family member renamed")
     S.contacts_cache = (0.0, None)
     return 200, out
@@ -397,6 +463,7 @@ def api_add(body):
             return 422, {"errors": {"": "ha_failed"}, "detail": str(e)[:200]}
     result = {"name": name, "username": username, "password": password, "person": person_ok,
               "care": env("CARE_URL"), "senior": settings.senior(), "send": send_url()}
+    accounts.sync()
     log("family member added")
     S.contacts_cache = (0.0, None)
     return 200, result
@@ -571,7 +638,7 @@ class Handler(BaseHTTPRequestHandler):
         logged in there stays logged in."""
         headers = {"Location": "/family/#photos"}
         token = cookies(self.headers.get("Cookie")).get(FAMILY_COOKIE)
-        if FAMILY.get(token, ha_user_exists):
+        if family_session(token):
             headers["Set-Cookie"] = self.family_cookie(token, photos.SESSION_DAYS * 86400)
         self.send(302, b"", headers=headers)
 
@@ -623,9 +690,11 @@ class Handler(BaseHTTPRequestHandler):
         token = cookies(self.headers.get("Cookie")).get(FAMILY_COOKIE)
         if rest == "login" and method == "POST":
             return self.family_login()
-        s = FAMILY.get(token, ha_user_exists)
+        s = family_session(token)
         if rest == "session" and method == "GET":
+            account = accounts.get(s["user"]) if s else None
             return self.send(200, {"user": s["name"] if s else None, "lang": env("NONNA_LANG") or "en",
+                                   "confirm": bool(account) and not (account.get("password") or account.get("mfa")),
                                    "senior": settings.senior(), "push_key": push.public_key(),
                                    "meet": env("ENABLE_MEET") == "1", "photos": env("ENABLE_PHOTOS") == "1"})
         if rest == "logout" and method == "POST":
@@ -637,6 +706,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, PUSH_TESTS.listing(s["user"]))
         if rest == "tablet" and method == "GET":
             return self.send(200, api_family_tablet())
+        if rest in ("password", "password/confirm") and method == "POST":
+            return self.family_password(s, token, change=rest == "password")
         if rest == "photos" or rest.startswith("photos/"):
             return self.family_photos(method, rest, s)
         body = self.json_body() if method == "POST" else {}
@@ -679,8 +750,41 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         self.send(404, {"error": "not found"})
 
+    def family_password(self, s, token, change):
+        """Their own password: a new one, or typed once more so NonnaHub keeps its own copy (someone
+        logged in since before the accounts wouldn't type it for months)."""
+        wait = S.throttled()
+        if wait:
+            return self.send(429, {"error": "throttled", "wait": wait})
+        body = self.json_body()
+        new = str(body.get("new", ""))
+        if change and (len(new) < 8 or " " in new):
+            return self.send(422, {"error": "password_invalid"})
+        account = accounts.get(s["user"])
+        if not account:
+            return self.send(401, {"error": "login"})
+        try:
+            account = check_login(account["username"], str(body.get("password", "")), None)
+        except ha.LoginError as e:
+            if e.code == "mfa_required":
+                accounts.set_mfa(account["id"])
+                return self.send(409, {"error": "password_mfa"})
+            if e.code == "login_failed":
+                return self.send(503, {"error": e.code})
+            S.failed()
+            return self.send(403, {"error": "password_wrong"})
+        if not change:
+            return self.send(200, {"ok": True})
+        accounts.change_password(account, new)
+        # Everyone else using this account logs in again; this phone goes on with a new session.
+        FAMILY.end_user(account["id"])
+        push.forget_user(account["id"])
+        log("password changed by its owner")
+        fresh = FAMILY.new(account["id"], account["name"], account["admin"])
+        self.send(200, {"ok": True}, headers={"Set-Cookie": self.family_cookie(fresh, photos.SESSION_DAYS * 86400)})
+
     def family_login(self):
-        """Any active Home Assistant user (the family's own account, or an administrator)."""
+        """Any NonnaHub account (the family's, or an administrator's)."""
         wait = S.throttled()
         if wait:
             return self.send(429, {"error": "throttled", "wait": wait})
@@ -691,19 +795,14 @@ class Handler(BaseHTTPRequestHandler):
         if not username or not password:
             return self.send(422, {"error": "invalid_auth"})
         try:
-            access, refresh = ha.login(username, password, code)
+            account = check_login(username, password, code)
         except ha.LoginError as e:
             if e.code in ("invalid_auth", "invalid_code"):
                 S.failed()
                 log("failed family login")
             return self.send(401 if e.code != "login_failed" else 503, {"error": e.code})
-        try:
-            with ha.Ws(access) as ws:
-                me = ws.call("auth/current_user")
-        finally:
-            ha.revoke(refresh)
-        name = me.get("name") or username
-        token = FAMILY.new(me["id"], name, me.get("is_admin"))
+        name = account["name"]
+        token = FAMILY.new(account["id"], name, account["admin"])
         log("family login")
         self.send(200, {"user": name},
                   headers={"Set-Cookie": self.family_cookie(token, photos.SESSION_DAYS * 86400)})
@@ -834,23 +933,18 @@ class Handler(BaseHTTPRequestHandler):
         if not username or not password:
             return self.send(422, {"error": "invalid_auth"})
         try:
-            access, refresh = ha.login(username, password, code)
+            account = check_login(username, password, code)
         except ha.LoginError as e:
             if e.code in ("invalid_auth", "invalid_code"):
                 S.failed()
                 log("failed dashboard login")
             return self.send(401 if e.code != "login_failed" else 503, {"error": e.code})
-        try:
-            with ha.Ws(access) as ws:
-                me = ws.call("auth/current_user")
-        finally:
-            ha.revoke(refresh)  # the dashboard keeps its own session, not HA's
-        if not me.get("is_admin"):
+        if not account["admin"]:
             S.failed()
             return self.send(403, {"error": "not_admin"})
-        token = S.new_session(me.get("name") or username)
+        token = S.new_session(account["name"])
         log("dashboard login")
-        self.send(200, {"user": me.get("name") or username},
+        self.send(200, {"user": account["name"]},
                   headers={"Set-Cookie": self.session_cookie(token, SESSION_HOURS * 3600)})
 
 
@@ -858,6 +952,7 @@ def main():
     port = int(os.environ.get("ADMIN_PORT_INTERNAL", "8000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     server.daemon_threads = True
+    threading.Thread(target=follow_accounts, daemon=True).start()
     log(f"NonnaHub admin dashboard listening on port {port}")
     try:
         server.serve_forever()

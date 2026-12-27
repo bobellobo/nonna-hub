@@ -5,6 +5,7 @@
 #   ./INSTALL.sh caddy       (existing Caddy) copy NonnaHub's config to /etc/caddy and reload (= step proxy)
 #   ./INSTALL.sh step NAME   do or redo one setup step: basics, access, features, services, proxy,
 #                            homeassistant, family
+#   ./INSTALL.sh password [NAME]  a new password for someone who is locked out (no NAME: list the accounts)
 #   ./INSTALL.sh ha-token    same as: step homeassistant
 #   ./INSTALL.sh status      show containers, health and the setup checklist
 #   ./INSTALL.sh update      pull new images and restart
@@ -259,6 +260,7 @@ case "${1:-install}" in
   install)    install ;;
   caddy)      if host_python; then wizard step proxy; else host_caddy; fi ;;
   step)       need_host_python; shift; wizard step "$@" ;;
+  password)   need_host_python; shift; wizard password "$@" ;;
   ha-token)   ha_step ;;
   status)     compose ps; if host_python; then wizard status || true; else health; fi ;;
   update)     check_prereqs; wizard upgrade-env; wizard ha-bootstrap
@@ -268,5 +270,5 @@ case "${1:-install}" in
   links)      wizard summary ;;
   logs)       shift; compose logs -f --tail 100 "$@" ;;
   stop)       compose down ;;
-  *)          sed -n '2,13p' "$0"; exit 2 ;;
+  *)          sed -n '2,14p' "$0"; exit 2 ;;
 esac

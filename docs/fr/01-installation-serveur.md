@@ -122,6 +122,7 @@ Passez ensuite à la [configuration de la tablette](02-configuration-tablette.md
 | `./INSTALL.sh update` | Applique une mise à jour de NonnaHub (après `git pull`) et redémarre |
 | `./INSTALL.sh logs [service]` | Journaux en direct (ex. `logs homeassistant`) |
 | `./INSTALL.sh stop` | Arrête tout (les données sont conservées) |
+| `./INSTALL.sh password NOM` | Nouveau mot de passe pour quelqu'un qui ne peut plus se connecter, administrateur compris (sans nom : liste les comptes) |
 
 ## Versions et mises à jour
 Chaque version de NonnaHub utilise des versions exactes de Home Assistant, Jitsi et du reste, testées ensemble. Une mise à jour ne télécharge jamais seule une version non testée.

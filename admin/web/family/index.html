@@ -139,6 +139,24 @@
 
         <h2 data-t="account"></h2>
         <p id="who"></p>
+        <!-- Once, for someone logged in since before NonnaHub had its own accounts -->
+        <form class="callout" id="confirm-form" novalidate hidden>
+          <p data-t="confirm_help"></p>
+          <input type="password" id="confirm-pass" autocomplete="current-password" data-t-label="password">
+          <button type="submit" class="btn small" data-t="confirm"></button>
+        </form>
+        <p class="state" id="password-state" role="status"></p>
+        <details class="services" id="password-box">
+          <summary data-t="password_change"></summary>
+          <form class="inside" id="password-form" novalidate>
+            <label class="flabel" for="pw-old" data-t="password_old"></label>
+            <input type="password" id="pw-old" autocomplete="current-password">
+            <label class="flabel" for="pw-new" data-t="password_new"></label>
+            <input type="password" id="pw-new" autocomplete="new-password">
+            <p class="help" data-t="password_help"></p>
+            <button type="submit" class="btn" id="pw-save" data-t="password_save"></button>
+          </form>
+        </details>
         <button type="button" class="btn ghost" id="logout" data-t="logout"></button>
       </section>
     </main>

@@ -24,7 +24,7 @@ Vous êtes prévenu quand :
 Pour éviter une rafale d'alertes, le même appel relancé dans les 30 secondes n'est pas notifié deux fois.
 
 ## Écrire le message affiché sur la tablette
-Ouvrez **Message**, écrivez le texte (255 caractères max) et touchez **Afficher sur la tablette**. La tablette l'affiche en moins d'une minute, sous « Le mot de » et votre nom. L'activité récente (page **Appel**) garde les derniers messages, avec leur auteur.
+Ouvrez **Message**, écrivez le texte (255 caractères max) et touchez **Afficher sur la tablette**. La tablette l'affiche en moins d'une minute, sous « Mot de » et votre nom. L'activité récente (page **Appel**) garde les derniers messages, avec leur auteur.
 
 ## Envoyer des photos
 1. Ouvrez **Photos**, touchez **Envoyer des photos** et choisissez-en une ou plusieurs. Chaque photo est réduite sur votre téléphone avant l'envoi (rapide même en 4G) et sa position est retirée. La tablette l'affiche d'ici quelques minutes, des plus récentes aux plus anciennes, avec « De » et votre nom, ou votre mot. Une barre montre l'avancement de l'envoi ; gardez la page ouverte jusqu'à ce qu'elle indique combien de photos ont été envoyées. Si certaines ne l'ont pas été, elle dit pourquoi, avec un bouton **Réessayer** quand cela peut aider.

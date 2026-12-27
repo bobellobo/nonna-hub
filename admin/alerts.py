@@ -1,5 +1,6 @@
 """Ringing the tablet, and the alerts on the family's phones, through Web Push (push.py): the tablet
-is calling, it answered, or nobody answered a ring (this one only for the person who rang).
+is calling, it answered, or nobody answered a ring (this one only for the person who rang;
+"it answered" too if the dashboard says so).
 
 The ring is in memory: a restart stops it. It stops when the tablet opens the call, when someone
 stops it, or after the ring duration (settings.py)."""
@@ -32,16 +33,18 @@ AGAIN = 30   # seconds: the same call pressed again so soon doesn't alert the ph
 
 
 class Alerts:
-    def __init__(self, log, senior, ring_minutes, contact, late=7):
-        """senior, ring_minutes, contact: functions giving the current value. late: seconds after a
+    def __init__(self, log, senior, ring_minutes, answered_to, contact, late=7):
+        """senior, ring_minutes, answered_to, contact: functions giving the current value. late: seconds after a
         ring during which the tablet may still answer it (it looks every 5 seconds)."""
         self.log, self.senior, self.ring_minutes, self.contact, self.late = log, senior, ring_minutes, contact, late
+        self.answered_to = answered_to  # settings.ANSWERED_TO
         self.lock = threading.Lock()
         self.sent = {}       # id -> (kind, device, user, time)
         self.ring_no = 0     # the current ring; an older one is no longer watched
         self.ring_id = 0     # the same, for the tablet: still different after a restart
         self.until = 0.0     # ringing until then (monotonic)
         self.ring_by = ""    # the name of who rings, for the tablet's screen
+        self.ring_person = None  # who rang last (account ID; None after a restart)
         self.calls = {}      # who was called -> when (monotonic)
 
     # -- what happens
@@ -62,9 +65,12 @@ class Alerts:
             if answered or self.ringing():
                 answered, self.until = True, 0.0
                 self.ring_no += 1
+            ringer = self.ring_person
         account = accounts.get(person) if not answered and isinstance(person, str) else None
         if answered:
             self._record("answered")
+            if ringer and self.answered_to() == "ringer":
+                return self._background(self._alert, "answered", ringer, 0, True)
             return self._background(self._alert, "answered", None)
         who = account["id"] if account else None
         with self.lock:
@@ -86,6 +92,8 @@ class Alerts:
             self.ring_id = int(time.time() * 1000)
             self.until = time.monotonic() + minutes * 60 if on else 0.0
             self.ring_by = by if on else ""
+            if on:
+                self.ring_person = person  # kept once it stops: the tablet may still answer it
         if on != before:
             self._record("ring" if on else "ring_stopped", by=by)
         if on:
@@ -124,7 +132,7 @@ class Alerts:
             if number != self.ring_no:
                 return  # answered, stopped or rung again meanwhile
         self._record("no_answer")
-        self._alert("no_answer", person, minutes)
+        self._alert("no_answer", person, minutes, True)
 
     def _phones(self, person):
         """Which phones to alert, and whether that is everyone. Phones of people who left are
@@ -134,11 +142,12 @@ class Alerts:
         mine = [p for p in phones if person and p["user"] == person]
         return (mine, False) if mine else (phones, True)
 
-    def _alert(self, kind, person, minutes=0):
+    def _alert(self, kind, person, minutes=0, only=False):
+        """only: this person or nobody, not everyone when they have no phone."""
         at = int(time.time())
         phones, everyone = self._phones(person)
-        if kind == "no_answer" and everyone:
-            return self.log("alert 'no_answer' not sent: who rang has no phone with notifications on")
+        if only and everyone:
+            return self.log(f"alert '{kind}' not sent: who rang has no phone with notifications on")
         if not phones:
             return self.log(f"alert '{kind}': no phone with the family app's notifications on")
         key = "call_all" if kind == "call" and everyone else kind

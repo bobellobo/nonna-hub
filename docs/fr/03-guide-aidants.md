@@ -18,7 +18,7 @@ Faites-le sur chaque téléphone qui doit sonner. Pour un test complet, appuyez 
 
 Vous êtes prévenu quand :
 - 📞 la tablette appelle : touchez la notification, puis **Rejoindre l'appel vidéo** ;
-- ✅ la tablette a répondu à votre sonnerie ;
+- ✅ la tablette a répondu à une sonnerie ;
 - 📵 elle a sonné sans réponse (3 minutes par défaut) : touchez la notification pour refaire sonner.
 
 Pour éviter une rafale d'alertes, le même appel relancé dans les 30 secondes n'est pas notifié deux fois.
@@ -35,7 +35,7 @@ Ouvrez **Message**, écrivez le texte (255 caractères max) et touchez **Affiche
 - **Pour appeler la tablette (la faire sonner) :**
   1. Ouvrez **Appel** et touchez **Faire sonner la tablette**.
   2. Touchez **Rejoindre l'appel vidéo**.
-  3. La tablette sonne et affiche votre nom (« Luca vous appelle ! ») avec un grand bouton **Répondre**. Quand votre proche répond, vous recevez une notification ✅ et il vous rejoint. Sans réponse au bout de quelques minutes (3 par défaut), la sonnerie s'arrête et vous recevez une notification 📵 (vous seulement, pas toute la famille).
+  3. La tablette sonne et affiche votre nom (« Luca vous appelle ! ») avec un grand bouton **Répondre**. Quand votre proche répond, la famille reçoit une notification ✅ (ou vous seulement, si l'administrateur l'a choisi) et il vous rejoint. Sans réponse au bout de quelques minutes (3 par défaut), la sonnerie s'arrête et vous recevez une notification 📵 (vous seulement, pas toute la famille).
 - **Activité récente**, sur la même page, liste les derniers appels, sonneries et messages : chacun sait qui a donné des nouvelles.
 - Sur ordinateur, tout navigateur récent fonctionne. Sur téléphone, utilisez le navigateur ou l'appli Jitsi Meet avec l'adresse du serveur.
 

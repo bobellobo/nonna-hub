@@ -480,7 +480,8 @@ def admin_api(h, method, rest, sc, lang, senior):
     if rest == "tablet/ring" and method == "POST":
         return h.json(200, {"ringing": bool(h.body_json().get("on"))})
     if rest == "settings" and method in ("GET", "POST"):
-        values = {"senior_name": "", "tablet_lang": "", "show_call": True, "show_photos": True, "note_size": "normal"}
+        values = {"senior_name": "", "tablet_lang": "", "show_call": True, "show_photos": True, "note_size": "normal",
+                  "answered_to": "everyone"}
         minutes = sc["ring_minutes"]
         if method == "POST":  # checked like admin/settings.py, then answered as saved (nothing is stored)
             b = h.body_json()
@@ -492,6 +493,9 @@ def admin_api(h, method, rest, sc, lang, senior):
                 return h.json(422, {"errors": {"": "invalid"}})
             if "ring_minutes" in b and not (isinstance(b["ring_minutes"], int) and 1 <= b["ring_minutes"] <= 10):
                 return h.json(422, {"errors": {"ring_minutes": "invalid"}})
+            if b.get("answered_to", "everyone") not in ("everyone", "ringer"):
+                return h.json(422, {"errors": {"answered_to": "invalid"}})
+            values["answered_to"] = b.get("answered_to", "everyone")
             values.update(senior_name=name, tablet_lang=b.get("tablet_lang", ""), note_size=b.get("note_size", "normal"))
             for k in ("show_call", "show_photos"):
                 if k in b:

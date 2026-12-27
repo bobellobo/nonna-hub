@@ -57,6 +57,17 @@
 @keyframes call-wave { from { transform: scale(1); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
 .key:disabled { opacity: .45; cursor: default; }
 
+/* The tablet is calling: the whole screen, above the menu. */
+.incoming {
+  position: fixed; inset: 0; z-index: 20; display: grid; align-content: space-evenly; justify-items: center; gap: 1.5rem;
+  padding: calc(2rem + env(safe-area-inset-top)) 1.5rem calc(2rem + env(safe-area-inset-bottom));
+  background: var(--n-surface); text-align: center; overflow-y: auto;
+}
+.incoming h1 { margin: 0; font-size: 2rem; line-height: 1.25; overflow-wrap: anywhere; }
+.incoming-icon { width: 5rem; height: 5rem; color: var(--n-ok); animation: call-shake 1.2s ease-in-out infinite; }
+.incoming .key .key-dot { width: 5.6rem; height: 5.6rem; }
+@keyframes call-shake { 10%, 30% { transform: rotate(-12deg); } 20%, 40% { transform: rotate(12deg); } 50% { transform: none; } }
+
 .callout {
   display: flex; align-items: center; justify-content: space-between; gap: .8rem 1rem; flex-wrap: wrap;
   margin: 0 0 1.4rem; padding: .8rem 1rem; background: var(--n-warn-bg); border: 1px solid var(--n-warn);

@@ -8,7 +8,7 @@ Sur la tablette, le dernier mot de la famille et deux grands boutons :
 
 | | |
 |---|---|
-| **Appel vidéo** | Choisir qui appeler (ou toute la famille) ; son téléphone reçoit une notification qui ouvre l'appel. |
+| **Appel vidéo** | Choisir qui appeler (ou toute la famille) ; son téléphone sonne, et l'appel vidéo s'ouvre dès que quelqu'un répond. |
 | **Photos** | Diaporama plein écran des photos que la famille envoie depuis son téléphone (une page web, sans appli), avec un grand bouton Accueil. |
 
 Sous le capot : [Caddy](https://caddyserver.com) (serveur web et HTTPS), un petit serveur à lui (l'appli de la famille et ses notifications, le tableau de bord, les comptes et les photos) et [Jitsi Meet](https://jitsi.org) (vidéo). Tout tourne dans Docker sur votre propre matériel : mini-PC/NUC à la maison, vieux portable ou petit VPS.

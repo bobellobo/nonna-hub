@@ -9,6 +9,9 @@
   const CALL_MAX_MS = 2 * 60 * 60 * 1000;
   const CALL_NO_ANSWER_MS = 60 * 1000;
   const RING_POLL_MS = 5 * 1000;
+  const CALL_POLL_MS = 1500;          // while the family's phones ring
+  const CALL_LOST_MS = 20 * 1000;     // no answer from the server for that long: give up
+  const CALL_RESULT_MS = 60 * 1000;   // "nobody answered" stays that long, then the home screen
   const PHOTOS_CHECK_TIMEOUT_MS = 4 * 1000;
   const SLIDE_MS = 8 * 1000; // each of the family's photos stays this long
   const SLIDES_REFRESH_MS = 5 * 60 * 1000; // photos sent while the slideshow runs join it
@@ -237,7 +240,9 @@
   // "Not now" only hides this ring (identified by its id).
   let ringing = null;      // id of the ring being shown
   let dismissedRing = null;
+  let ringBy = "";         // who rings
   let ringAudio = null;
+  let toneAudio = null;    // what the senior hears while the family's phones ring
   let audioUnlocked = false;
 
   function inFully() {
@@ -258,27 +263,33 @@
     }).catch(() => { audioUnlocked = false; ringAudio.muted = false; });
   }
 
-  function startSound() {
+  // tone: the family's phones are ringing, instead of this tablet.
+  function startSound(tone) {
+    const file = tone ? "ringback.wav" : "ring.wav";
     try {
       if (inFully()) {
-        window.fully.playSound(new URL("ring.wav", window.location.href).href, true);
+        window.fully.playSound(new URL(file, window.location.href).href, true);
         return;
       }
     } catch (e) { /* fall back to the audio element */ }
-    ringAudio = ringAudio || new Audio("ring.wav");
-    ringAudio.loop = true;
-    ringAudio.muted = false;
-    ringAudio.currentTime = 0;
-    ringAudio.play().catch(() => { /* blocked until a touch: the screen still shows the ring */ });
+    let audio;
+    if (tone) audio = toneAudio = toneAudio || new Audio(file);
+    else audio = ringAudio = ringAudio || new Audio(file);
+    audio.loop = true;
+    audio.muted = false;
+    audio.currentTime = 0;
+    audio.play().catch(() => { /* blocked until a touch: the screen still shows the ring */ });
   }
 
   function stopSound() {
     try { if (inFully() && window.fully.stopSound) window.fully.stopSound(); } catch (e) { /* ignore */ }
     if (ringAudio) ringAudio.pause();
+    if (toneAudio) toneAudio.pause();
   }
 
   function startRinging(id, by) {
     ringing = id;
+    ringBy = by || "";
     $("ring-title").textContent = by ? format(t.ringTitleOne, { who: by }) : t.ringTitle;
     $("ring-screen").hidden = false;
     // Fully Kiosk (with its JavaScript interface on) can wake the screen.
@@ -304,7 +315,7 @@
       if (!res.ok) return; // unpaired or offline: the note check already says so
       const data = await res.json();
       const id = data.id || 1;
-      if (data.ringing && !call && id !== dismissedRing) {
+      if (data.ringing && !call && !(calling && calling.on) && id !== dismissedRing) {
         if (ringing !== id) startRinging(id, data.by);
       } else if (ringing) {
         stopRinging();
@@ -320,7 +331,16 @@
     closeModal(); // e.g. the family note: the call takes the whole screen
     closePicker();
     closePhotos();
-    openVideoCall(null, true);
+    closeCalling(); // "nobody answered", still shown
+    // Stops the ring and tells the family (fire-and-forget; must not delay the call).
+    fetch("api/call-started", {
+      method: "POST",
+      keepalive: true,
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answered: true })
+    }).catch(() => {});
+    openVideoCall(ringBy);
   }
 
   function dismissRing() {
@@ -328,11 +348,124 @@
     stopRinging();
   }
 
+  // --- Calling the family ---------------------------------------------------
+  // The family's phones ring (admin/alerts.py) while this screen says who is being called. The
+  // video call opens once someone answered, never before; otherwise the same screen says how it
+  // ended, with Try again.
+  let calling = null; // { person, id, on, timer, heard } while that screen is open; on: still ringing
+
+  async function callApi(path, body) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch("api/call" + path, {
+        method: "POST", credentials: "same-origin", signal: ctrl.signal, keepalive: true,
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.status === 204 ? {} : await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function setFace(face, name, photo) {
+    face.classList.toggle("everyone", !name);
+    if (!name) face.replaceChildren(icon("family"));
+    else if (photo) {
+      const img = document.createElement("img");
+      img.alt = "";
+      img.onerror = () => { face.textContent = initials(name); };
+      img.src = photo;
+      face.replaceChildren(img);
+    } else face.textContent = initials(name);
+  }
+
+  // person: a contact ({id, name, photo}) or nothing (everyone).
+  async function startCalling(person) {
+    if (!config.meetUrl || call || (calling && calling.on)) return;
+    closeCalling();
+    const c = calling = { person: person || null, id: "", on: true, timer: null, heard: Date.now() };
+    setFace($("calling-face"), person ? person.name : "", person && person.photo);
+    $("calling-title").textContent = person ? format(t.callCallingOne, { who: person.name }) : t.callCallingAll;
+    $("calling-screen").dataset.state = "calling";
+    $("calling-retry").hidden = $("calling-home").hidden = true;
+    $("calling-cancel").hidden = false;
+    $("calling-screen").hidden = false;
+    startSound(true);
+    try {
+      const d = await callApi("", { person: person ? person.id : null });
+      if (calling !== c) { // cancelled before the server answered
+        if (d.id) callApi("/cancel", { id: d.id }).catch(() => {});
+        return;
+      }
+      c.id = d.id;
+      c.heard = Date.now();
+      if (person && !d.to) { // no phone of theirs has notifications: everyone's ring
+        setFace($("calling-face"), "");
+        $("calling-title").textContent = t.callCallingAll;
+        c.all = true;
+      }
+      followCall(c, d);
+    } catch (e) {
+      if (calling === c) callResult(c, "failed");
+    }
+  }
+
+  function followCall(c, d) {
+    if (d.state === "answered") {
+      closeCalling();
+      openVideoCall(d.by);
+    } else if (d.state === "calling") {
+      c.timer = setTimeout(() => pollCall(c), CALL_POLL_MS);
+    } else callResult(c, d.state, d.by);
+  }
+
+  async function pollCall(c) {
+    let d;
+    try {
+      d = await callApi("/state", { id: c.id });
+      c.heard = Date.now();
+    } catch (e) { // a short cut in the Wi-Fi: keep asking for a while
+      d = { state: Date.now() - c.heard > CALL_LOST_MS ? "failed" : "calling" };
+    }
+    if (calling === c) followCall(c, d);
+  }
+
+  function callResult(c, state, by) {
+    c.on = false;
+    clearTimeout(c.timer);
+    stopSound();
+    const who = c.person && !c.all ? c.person.name : "";
+    $("calling-title").textContent = state === "failed" ? t.callFailedTitle + "\n" + t.callFailedBody
+      : state === "no_phone" ? t.callNoPhone
+      : state === "declined" ? (by ? format(t.callDeclinedOne, { who: by }) : t.callDeclinedAll)
+      : who ? format(t.callNobodyOne, { who }) : t.callNobodyAll;
+    $("calling-screen").dataset.state = "over";
+    $("calling-cancel").hidden = true;
+    $("calling-retry").hidden = $("calling-home").hidden = false;
+    c.timer = setTimeout(() => { if (calling === c) closeCalling(); }, CALL_RESULT_MS);
+  }
+
+  function closeCalling() {
+    if (!calling) return;
+    clearTimeout(calling.timer);
+    if (calling.on) stopSound();
+    calling = null;
+    $("calling-screen").hidden = true;
+  }
+
+  function cancelCalling() {
+    const id = calling && calling.id;
+    closeCalling();
+    if (id) callApi("/cancel", { id }).catch(() => {}); // lost: the server stops by itself without news from here
+  }
+
   // --- Video call (Jitsi embedded in this page) ----------------------------
   // The call runs in a full-screen frame through Jitsi's IFrame API, so the tablet never leaves
   // the hub: when the call ends (our Hang up button, Jitsi closing, or the time limit) the home
   // screen is simply shown again. Jitsi's own toolbar has no hang-up: ours is the only one.
-  // Under the call, a line says who is being called until someone joins.
+  // Under the call, a line says who is expected until someone joins.
   let call = null; // { api, timer, others, waitTimer, who } while the call screen is open
   let jitsiScript = null;
 
@@ -359,17 +492,21 @@
     $("call-status").textContent = text || "";
   }
 
-  // Nobody else in the call: "Calling Luca…", then after a minute "no answer yet".
+  // Nobody else in the call: "Joining Luca…", then after a minute "not there yet".
   function waitForOthers(c, left) {
     clearTimeout(c.waitTimer);
     if (left) {
       callStatus(t.callAllLeft);
       return;
     }
-    callStatus(c.who ? format(t.callCallingOne, { who: c.who }) : t.callCallingAll);
+    callStatus(joiningText(c.who));
     c.waitTimer = setTimeout(() => {
       if (call === c && c.others === 0) callStatus(c.who ? format(t.callNoAnswerOne, { who: c.who }) : t.callNoAnswerAll);
     }, CALL_NO_ANSWER_MS);
+  }
+
+  function joiningText(who) {
+    return who ? format(t.callJoiningOne, { who }) : t.callJoining;
   }
 
   function endCall() {
@@ -492,9 +629,9 @@
   function openPicker(list) {
     const grid = $("pick-grid");
     grid.replaceChildren();
-    grid.appendChild(pickTile(t.everyone, null, () => { closePicker(); openVideoCall(); }, true));
+    grid.appendChild(pickTile(t.everyone, null, () => { closePicker(); startCalling(); }, true));
     list.forEach((c) => {
-      grid.appendChild(pickTile(c.name, c.photo, () => { closePicker(); openVideoCall(c); }));
+      grid.appendChild(pickTile(c.name, c.photo, () => { closePicker(); startCalling(c); }));
     });
     $("pick-screen").hidden = false;
     layoutPicker();
@@ -507,32 +644,22 @@
     if (!config.meetUrl || !config.showCall) return;
     const fresh = Date.now() - contacts.at < CONTACTS_FRESH_MS;
     const list = fresh ? contacts.list : await loadContacts(CONTACTS_TIMEOUT_MS);
-    if (!list.length) return openVideoCall();
+    if (!list.length) return startCalling();
     openPicker(list);
   }
 
-  // person: a contact ({id, name}) or nothing (everyone); answering: the family rang.
-  async function openVideoCall(person, answering) {
+  // who: the name of who is in the call or about to join it ("": not known).
+  async function openVideoCall(who) {
     if (!config.meetUrl || call) return;
     let meet;
     try { meet = new URL(config.meetUrl); } catch (e) { return; }
     const room = decodeURIComponent(meet.pathname.replace(/^\/+/, ""));
 
-    // Let the family know: everyone, or only the person picked (fire-and-forget; must not
-    // delay the call).
-    fetch("api/call-started", {
-      method: "POST",
-      keepalive: true,
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ person: person ? person.id : null, answered: !!answering })
-    }).catch(() => {});
-
-    const c = { api: null, timer: null, waitTimer: null, others: 0, seen: false, who: person ? person.name : "" };
+    const c = { api: null, timer: null, waitTimer: null, others: 0, seen: false, who: who || "" };
     call = c;
     $("call-connecting").hidden = false;
     $("call-hangup").disabled = false;
-    callStatus(answering ? t.callJoining : "");
+    callStatus(joiningText(c.who));
     $("call-screen").hidden = false;
 
     try {
@@ -737,7 +864,7 @@
   // The page is only ever reloaded on the home screen with nothing open: never during a call, a
   // ring, the photos or a dialog.
   function busy() {
-    return !!(call || ringing || !$("photos-screen").hidden || !$("pick-screen").hidden ||
+    return !!(call || calling || ringing || !$("photos-screen").hidden || !$("pick-screen").hidden ||
       $("modal").classList.contains("open"));
   }
 
@@ -804,6 +931,9 @@
     $("photos-home").onclick = closePhotos;
     $("slides").onclick = () => { if (slides) nextSlide(); };
     $("call-hangup").onclick = hangUp;
+    $("calling-cancel").onclick = cancelCalling;
+    $("calling-home").onclick = closeCalling;
+    $("calling-retry").onclick = () => startCalling(calling && calling.person);
     $("ring-answer").onclick = answerRing;
     $("ring-dismiss").onclick = dismissRing;
     document.addEventListener("pointerdown", unlockAudio, { capture: true });

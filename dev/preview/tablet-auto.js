@@ -22,7 +22,7 @@
 
   async function call(which) {
     $("tile-call").click();
-    await until(() => shown("pick-screen") || shown("call-screen"));
+    await until(() => shown("pick-screen") || shown("calling-screen"));
     if (shown("pick-screen")) {
       const tiles = document.querySelectorAll("#pick-grid .pick-tile");
       (tiles[which] || tiles[0]).click();

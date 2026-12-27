@@ -80,6 +80,21 @@
     <button class="btn quiet big ring-dismiss" id="ring-dismiss" type="button" data-i18n="ringDismiss"></button>
   </div>
 
+  <!-- The family's phones are ringing; then, if nobody answered, how it ended. data-state: calling, over -->
+  <div class="calling-screen" id="calling-screen" hidden role="dialog" aria-labelledby="calling-title">
+    <span class="face calling-face" id="calling-face" aria-hidden="true"></span>
+    <h2 id="calling-title" aria-live="polite"></h2>
+    <button class="call-hangup calling-cancel" id="calling-cancel" type="button">
+      <svg class="icon-svg"><use href="#i-hangup"/></svg><span data-i18n="hangUp"></span>
+    </button>
+    <button class="ring-answer calling-retry" id="calling-retry" type="button" hidden>
+      <svg class="icon-svg"><use href="#i-video"/></svg><span data-i18n="callRetry"></span>
+    </button>
+    <button class="btn quiet big ring-dismiss" id="calling-home" type="button" hidden>
+      <svg class="icon-svg"><use href="#i-home"/></svg><span data-i18n="home"></span>
+    </button>
+  </div>
+
   <div class="call-screen" id="call-screen" hidden>
     <div class="call-stage">
       <div class="call-frame" id="call-frame"></div>

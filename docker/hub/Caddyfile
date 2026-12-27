@@ -1,8 +1,6 @@
-# Hub container: serves the tablet page and a tiny API gateway to Home Assistant (and the admin container).
+# Hub container: serves the tablet page, and passes the rest to the admin container (admin/server.py):
+# the tablet's API, the dashboard and the family's app.
 # Values in {$...} come from docker/.env (passed through docker-compose.yml).
-# The Home Assistant token never leaves this server: the browser only sees /api/*.
-# X-Forwarded-For is dropped towards Home Assistant so these internal calls don't depend on
-# HA's reverse-proxy setting (HA answers 400 to forwarded requests it isn't configured for).
 {
 	admin off
 	auto_https off
@@ -15,7 +13,7 @@
 	handle /config.json {
 		header Content-Type application/json
 		header Cache-Control no-store
-		respond `{"lang":"{$NONNA_LANG}","seniorName":"{$SENIOR_NAME}","meetUrl":"{$TABLET_MEET_URL}","ownPhotos":"{$ENABLE_PHOTOS}","cookieDomain":"{$COOKIE_DOMAIN}","careUrl":"{$CARE_URL}"}` 200
+		respond `{"lang":"{$NONNA_LANG}","seniorName":"{$SENIOR_NAME}","meetUrl":"{$TABLET_MEET_URL}","ownPhotos":"{$ENABLE_PHOTOS}","cookieDomain":"{$COOKIE_DOMAIN}"}` 200
 	}
 
 	# Admin dashboard (admin/server.py, the `admin` container). It has its own login.
@@ -24,7 +22,7 @@
 		reverse_proxy admin:8000
 	}
 
-	# The family's app (same container, its own login: any Home Assistant user); /send/ is its old
+	# The family's app (same container, its own login: any account); /send/ is its old
 	# photo page, now a redirect. Photos are resized on the phone: a request stays well under the
 	# 8 MB the admin accepts.
 	@family path /family /family/* /send /send/
@@ -42,57 +40,12 @@
 			@unpaired not header Cookie *nonna_key={$TABLET_KEY}*
 			respond @unpaired `{"error":"unpaired"}` 401
 
-			@note {
-				path /api/note
-				method GET
+			# What the tablet reads (message, ringing, contacts, settings, photos) and tells ("I'm
+			# online", "a call was opened"): the admin container checks the cookie again.
+			request_body {
+				max_size 64KB
 			}
-			handle @note {
-				rewrite * /api/states/input_text.nonna_latest_note
-				reverse_proxy homeassistant:8123 {
-					header_up Authorization "Bearer {$HA_TOKEN}"
-					header_up -Cookie
-					header_up -X-Forwarded-For
-				}
-			}
-
-			# Polled by the tablet: is the family ringing? (state of an input_boolean)
-			@incoming {
-				path /api/incoming
-				method GET
-			}
-			handle @incoming {
-				rewrite * /api/states/input_boolean.nonnahub_incoming_call
-				reverse_proxy homeassistant:8123 {
-					header_up Authorization "Bearer {$HA_TOKEN}"
-					header_up -Cookie
-					header_up -X-Forwarded-For
-				}
-			}
-
-			# The family members the tablet can call (names and photos), the settings changed in the
-			# dashboard, the tablet's "I'm online" signal, "a call was opened" (alerts on the family
-			# app; Home Assistant is told separately below) and the family's photos: served by the
-			# admin container.
-			@admin_api path /api/contacts /api/contacts/* /api/settings /api/hello /api/alert /api/slides /api/slides/*
-			handle @admin_api {
-				reverse_proxy admin:8000 {
-					header_up -X-Forwarded-For
-				}
-			}
-
-			@call {
-				path /api/call-started
-				method POST
-			}
-			handle @call {
-				rewrite * /api/webhook/{$HA_CALL_WEBHOOK_ID}
-				reverse_proxy homeassistant:8123 {
-					header_up -Cookie
-					header_up -X-Forwarded-For
-				}
-			}
-
-			respond `{"error":"not found"}` 404
+			reverse_proxy admin:8000
 		}
 	}
 

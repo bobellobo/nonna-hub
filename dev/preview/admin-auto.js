@@ -119,7 +119,6 @@
       await until(() => !$("pair-show").disabled);
       $("pair-show").click();
     },
-    "login-mfa": () => login("mfa", "anything"),
     "login-error": () => login("marie", "wrong"),
   };
 

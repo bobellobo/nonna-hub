@@ -29,8 +29,8 @@ sudo usermod -aG docker $USER   # then log out and back in
 Both work at home and on a VPS. Without a domain, choose Tailscale.
 
 ### Domain mode
-1. Choose a main name, e.g. `nonna.example.com`. NonnaHub uses it plus two sub-domains: `care.` and `meet.`.
-2. At your DNS provider, create an **A record** for each of the three names (or one wildcard `*.nonna.example.com` plus `nonna.example.com`) pointing at the server's public IP.
+1. Choose a main name, e.g. `nonna.example.com`. NonnaHub uses it plus one sub-domain for the video calls: `meet.nonna.example.com`.
+2. At your DNS provider, create an **A record** for each of the two names pointing at the server's public IP.
 3. Open **TCP 80, TCP 443 and UDP 10000** in your firewall (on a VPS, also in the provider's cloud firewall). At home, forward these ports from the router to the server.
 4. **Is a Caddy already running on the server** for other sites? Answer *yes* in the wizard. NonnaHub then won't start its own proxy. The installer copies its config to `/etc/caddy/nonnahub.Caddyfile` (Caddy can't read your home folder), asks you to add this line once to `/etc/caddy/Caddyfile`:
    ```
@@ -45,7 +45,7 @@ Both work at home and on a VPS. Without a domain, choose Tailscale.
 3. checks that **MagicDNS** and **HTTPS certificates** are on in your Tailscale account, and otherwise gives the page where to turn them on ([DNS settings](https://login.tailscale.com/admin/dns)), then checks again;
 4. fills in the server's Tailscale name (e.g. `nuc.tail1234.ts.net`) and address: press Enter.
 
-**Shorter links.** Every link starts with the server's Tailscale name and differs only by its port (`https://nuc.tail1234.ts.net:9444` for the family app, `:9443` for video calls): Tailscale gives a machine a single name, and Home Assistant and Jitsi can't run under a sub-path, so the ports stay. You can shorten the name, **before the family sets up their apps** (they save the address): in the admin console, rename the machine (**⋯** menu, **Edit machine name**, e.g. `nonna`), and optionally pick a friendlier tailnet name than `tail1234` ([DNS settings](https://login.tailscale.com/admin/dns), **Rename tailnet**). Then run `./INSTALL.sh step access` again: it picks up the new name. That gives links like `https://nonna.cat-crocodile.ts.net:9444`.
+**Shorter links.** Every link starts with the server's Tailscale name (`https://nuc.tail1234.ts.net/family/` for the family app, port `:9443` for video calls, because Tailscale gives a machine a single name). You can shorten the name, **before the family sets up their phones** (they save the address): in the admin console, rename the machine (**⋯** menu, **Edit machine name**, e.g. `nonna`), and optionally pick a friendlier tailnet name than `tail1234` ([DNS settings](https://login.tailscale.com/admin/dns), **Rename tailnet**). Then run `./INSTALL.sh step access` again: it picks up the new name. That gives links like `https://nonna.cat-crocodile.ts.net/family/`.
 
 Then, once, in the [Tailscale admin console](https://login.tailscale.com/admin/machines), in the server's **⋯** menu:
 - **Disable key expiry.** Otherwise the server's Tailscale login expires after a few months and NonnaHub stops answering. The installer reminds you as long as it is on.
@@ -67,12 +67,12 @@ The installer checks Docker, then goes through these steps in order:
 |---|---|
 | **basics** | asks the language, the senior's first name and the time zone |
 | **access** | asks how the family will connect (domain or Tailscale); checks the domain's DNS, or sets up Tailscale |
-| **features** | asks which services to enable (photos, video calls) and where to keep the data; writes `docker/.env` (with random secrets), the Caddy config and the Home Assistant starter files |
+| **features** | asks which services to enable (photos, video calls) and where to keep the data; writes `docker/.env` (with random secrets) and the Caddy config |
 | **services** | downloads and starts everything, then checks that each service answers |
 | **proxy** | gives the config to Caddy (yours, or the bundled one) and checks every link over HTTPS |
-| **homeassistant**, **family** | the accounts: see section 4 |
+| **account**, **family** | the accounts: see section 4 |
 
-It ends with **your links** (tablet start URL, admin dashboard, family/caregivers, photos, video room); `./INSTALL.sh links` prints them again. Keep the *tablet start URL* private: it contains the tablet key.
+It ends with **your links** (tablet start URL, admin dashboard, family app, video room); `./INSTALL.sh links` prints them again. Keep the *tablet start URL* private: it contains the tablet key.
 
 Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secrets are kept. Each step can also be redone on its own, e.g. `./INSTALL.sh step access` to change the domain (then `step services` and `step proxy` to apply it). `./INSTALL.sh status` shows ✔ or ✘ for each step, with the reason.
 
@@ -80,33 +80,23 @@ Re-running `./INSTALL.sh` is safe: your answers become the defaults and the secr
 >
 > **Without Python 3.9+** (`sudo apt install python3` on Debian/Ubuntu/Raspberry Pi OS), the questions run in a small container and a few steps ask you to do things by hand: they are mentioned below.
 
-## 4. Accounts (5 minutes, in the terminal)
+## 4. Accounts (2 minutes, in the terminal)
 
-**Home Assistant** (link "Family / caregivers"):
+The installer asks for **your** name, a username and a password (at least 8 characters, typed twice and not shown). That creates **your administrator account**, for the admin dashboard and the family app. Redo it with `./INSTALL.sh step account`: it only asks when there is no administrator yet.
 
-The installer does this part in the terminal, **without opening Home Assistant and without an SSH tunnel**:
-- **First install:** it asks for **your** name, a username and a password (at least 8 characters, typed twice and not shown). That creates **your administrator account**, for the admin dashboard and the family app (and, for now, it also owns Home Assistant) (family members get their own accounts later). It also completes Home Assistant's welcome screens (time zone and language from the wizard).
-- **Home Assistant already has an owner** (e.g. re-installing, or a token that was deleted): it asks you to log in with that administrator account, including a two-factor code if you turned that on (leave it empty otherwise). Or choose **Paste a long-lived token** instead (in Home Assistant: your name > **Security** > **Long-lived access tokens**).
+**Family** (redo any time with `./INSTALL.sh step family`): for each person, the installer asks their name, a username and an initial password (Enter keeps a generated, easy-to-type one). It creates their account and prints a message to send them with the link and their login. That login opens the family app at `<tablet link>/family/`: calls, message, photos, notifications.
 
-It then creates its own token, allows Home Assistant behind NonnaHub's proxy (Home Assistant restarts, about a minute), checks the caregiver link and confirms the setting, and makes the **NonnaHub** dashboard everyone's home page. Until that is done, the caregiver link answers "400: Bad Request". Your password is not stored anywhere, only the token, in `docker/.env`.
-
-Redo it any time with `./INSTALL.sh step homeassistant`; it only does what is missing.
-
-> **Without Python** (Linux without Python 3.9+, or Windows when the portable Python could not be downloaded): the installer still asks you to open Home Assistant directly (**http://localhost:8123** on the server, or `ssh -L 8123:127.0.0.1:8123 you@your-server` from your computer), create the owner account, then create a long-lived token (your name > **Security** > **Long-lived access tokens**) and paste it. It then sets up the proxy and the dashboard itself.
-
-**Family** (redo any time with `./INSTALL.sh step family`): for each person, the installer asks their name, a username and an initial password (Enter keeps a generated, easy-to-type one). It creates their account and prints a message to send them with the links and their login. The same login opens the family app at `<tablet link>/family/` (calls, messages, photos) and, for now, the Home Assistant app.
-
-> **Without Python** (Linux without Python 3.9+, or Windows when the portable Python could not be downloaded): create the family's accounts in the admin dashboard below.
+> **Without Python** (Linux without Python 3.9+, or Windows when the portable Python could not be downloaded): the installer still asks for your administrator account; create the family's accounts in the admin dashboard below.
 
 Check everything with `./INSTALL.sh status`: each step shows ✔, or ✘ with the reason.
 
 ### The admin dashboard
 Once installed, NonnaHub has an **admin dashboard** at `<tablet link>/admin/` (for example `https://example.com/admin/`; `./INSTALL.sh links` shows it). Log in with an **administrator** account (yours was created during setup). It shows:
 - **Status:** whether the tablet is on, how many phones get the alerts, the family note and how many photos the tablet has, then the services in one line (opened, one by one, when one doesn't answer).
-- **Family:** the people your relative can call, with their phones. **Add a photo** to each one: it appears on the tablet's call screen, so your relative can recognise who they are calling. Below the list is a preview of the tablet's call screen. Untick **Can be called from the tablet** to remove someone's tile: they still get the calls to everyone. **Add a family member** creates their accounts (as the installer's family step does) and gives you the message to send them. Next to each phone, **Send a test** sends a notification to that phone only, to check it gets the alerts. The ↑ ↓ buttons (for people on the tablet) set the order of the tiles on the tablet's call screen. Behind **More**: **Rename**; **New password** gives you the message to send them (they log in to the family app again); **Make administrator** lets them use this dashboard, and several administrators are a good idea, since one can help another who is locked out; **Remove** deletes their account and their phones (which stop getting alerts), while the photos they sent stay on the tablet. For your own role or removal, ask another administrator: that way there is always one left.
+- **Family:** the people your relative can call, with their phones. **Add a photo** to each one: it appears on the tablet's call screen, so your relative can recognise who they are calling. Below the list is a preview of the tablet's call screen. Untick **Can be called from the tablet** to remove someone's tile: they still get the calls to everyone. **Add a family member** creates their account (as the installer's family step does) and gives you the message to send them. Each phone with the family app's notifications on is listed; next to it, **Send a test** sends a notification to that phone only, to check it gets the alerts. The ↑ ↓ buttons (for people on the tablet) set the order of the tiles on the tablet's call screen. Behind **More**: **Rename**; **New password** gives you the message to send them (they log in to the family app again and turn its notifications back on); **Make administrator** lets them use this dashboard, and several administrators are a good idea, since one can help another who is locked out; **Remove** deletes their account, and their phones stop getting alerts, while the photos they sent stay on the tablet. For your own role or removal, ask another administrator: that way there is always one left.
 - **Photos** (when photos are on): the link the family uses to send photos (`<tablet link>/family/#photos`, to copy into a message), how much room is left on the server, and every photo on the tablet, newest first, with who sent it. **Delete** removes one from the tablet. Each family member can also delete their own photos from the family page.
 - **Tablet:** change or remove the **family note** shown on the tablet, **ring the tablet** (when video calls are on), and **set up a tablet**: the start link and its **QR code**, to scan with a new or reset tablet's camera.
-- **Settings:** what the tablet shows, without running the installer again: the **name** in the greeting and in video calls (empty = the name chosen at setup), the **tablet's language**, which **buttons** it shows (Video call, Photos; the family can still ring the tablet without the Video call button), the **size of the family note**, and the **ring duration** (1 to 10 minutes, 3 by default). The tablet applies a change within two minutes, once it is back on its home screen. These settings are kept in the data folder (`admin/settings.json`); the ring duration is kept in Home Assistant.
+- **Settings:** what the tablet shows, without running the installer again: the **name** in the greeting and in video calls (empty = the name chosen at setup), the **tablet's language**, which **buttons** it shows (Video call, Photos; the family can still ring the tablet without the Video call button), the **size of the family note**, and the **ring duration** (1 to 10 minutes, 3 by default). The tablet applies a change within two minutes, once it is back on its home screen. These settings are kept in the data folder (`admin/settings.json`).
 - **Language:** the menu at the bottom of the navigation (and on the login box) switches the dashboard between English and French, for this browser only. It starts in the setup language. The tablet's language is in Settings.
 
 Then go on to [tablet setup](02-tablet-setup.md). The family guide is [here](03-caregiver-guide.md).
@@ -117,15 +107,15 @@ Then go on to [tablet setup](02-tablet-setup.md). The family guide is [here](03-
 |---|---|
 | `./INSTALL.sh status` | Container list, health checks and the setup checklist (✔ / ✘ per step, and why), and whether devices reached the video server in the last call |
 | `./INSTALL.sh step family` | Add a family member (account, message to send them) |
-| `./INSTALL.sh step NAME` | Redo one setup step (basics, access, features, services, proxy, homeassistant, family): safe to repeat |
+| `./INSTALL.sh step NAME` | Redo one setup step (basics, access, features, services, proxy, account, family): safe to repeat |
 | `./INSTALL.sh links` | Print the links again |
 | `./INSTALL.sh update` | Apply a NonnaHub update (after `git pull`) and restart |
-| `./INSTALL.sh logs [service]` | Live logs (e.g. `logs homeassistant`) |
+| `./INSTALL.sh logs [service]` | Live logs (e.g. `logs admin`) |
 | `./INSTALL.sh stop` | Stop everything (data is kept) |
 | `./INSTALL.sh password NAME` | New password for someone who is locked out, administrator included (without a name: list the accounts) |
 
 ## Versions and updates
-Each NonnaHub release uses exact versions of Home Assistant, Jitsi and the rest, tested together. Updating never pulls an untested version on its own.
+Each NonnaHub release uses exact versions of Jitsi and the rest, tested together. Updating never pulls an untested version on its own.
 
 To update: back up first (see below), then
 ```sh
@@ -133,10 +123,10 @@ git pull
 ./INSTALL.sh update
 ```
 
-To try a newer version of a single service, set it in `docker/.env` (e.g. `HOMEASSISTANT_VERSION=2026.12.1`) and run `./INSTALL.sh update`. Clear the value to go back to the tested version. Home Assistant upgrades its database when it starts, so **going back to an older version needs your backup**.
+To try a newer version of a single service, set it in `docker/.env` (e.g. `JITSI_VERSION=stable-11031`) and run `./INSTALL.sh update`. Clear the value to go back to the tested version.
 
 ## Backups
-Everything important is in the `data/` folder (photos, Home Assistant, the dashboard's settings). Until `INSTALL.sh backup` exists (see the [roadmap](../ROADMAP.md)), back up `data/` and `docker/.env` regularly.
+Everything important is in the `data/` folder (accounts, photos, settings). Until `INSTALL.sh backup` exists (see the [roadmap](../ROADMAP.md)), back up `data/` and `docker/.env` regularly.
 
 ## Troubleshooting
 
@@ -144,7 +134,6 @@ Everything important is in the `data/` folder (photos, Home Assistant, the dashb
 |---|---|
 | "port is already allocated" | Another program uses that port. Change the matching `*_PORT` in `docker/.env` and re-run. |
 | Tablet says "This tablet is not set up yet" | Open the full start URL (with `?key=…`) once on the tablet. |
-| Family note never updates | The Home Assistant token is missing or was deleted: `./INSTALL.sh step homeassistant`. |
+| Family note never updates, or the tablet says it has no connection | The `admin` container may be stopped: `./INSTALL.sh status`, then `./INSTALL.sh logs admin`. |
 | Video call connects but no sound/picture | UDP 10000 is not reachable (`./INSTALL.sh status` says whether devices reached the video server in the last call): check the firewall/router, and that the public IP in the wizard is right. |
-| Home Assistant shows "400: Bad Request" | Reverse-proxy access isn't allowed yet: `./INSTALL.sh step homeassistant` allows it again. |
-| The family app says "wrong username or password" | Admin dashboard, **Family**, **More**, **New password**. An administrator who is locked out: ask another administrator, or `./INSTALL.sh password NAME` on the server. A password changed in the Home Assistant app doesn't change the NonnaHub one. |
+| The family app says "wrong username or password" | Admin dashboard, **Family**, **More**, **New password**. An administrator who is locked out: ask another administrator, or `./INSTALL.sh password NAME` on the server. |

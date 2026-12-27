@@ -3,9 +3,9 @@
 #
 #   INSTALL.bat             first install, or re-configure + restart
 #   INSTALL.bat step NAME   do or redo one setup step (basics, access, features, services, proxy,
-#                           homeassistant, family)
+#                           account, family)
 #   INSTALL.bat password [NAME]  a new password for someone who is locked out (no NAME: list the accounts)
-#   INSTALL.bat status | update | links | logs [svc] | stop | ha-token
+#   INSTALL.bat status | update | links | logs [svc] | stop
 #
 # The setup itself is Python (installer\wizard.py and steps.py, as on Linux). On first use this
 # script downloads python.org's official "embeddable" Python into installer\.python (about
@@ -155,7 +155,7 @@ function Test-Health {
     Write-Bold "Checking services / Verification des services"
     $profiles = ",$(Get-EnvValue 'COMPOSE_PROFILES'),"
     Test-Url "Tablet hub" "http://127.0.0.1:$(Get-EnvValue 'HUB_PORT')/config.json" 60
-    Test-Url "Home Assistant" "http://127.0.0.1:$(Get-EnvValue 'HA_PORT')/" 180
+    Test-Url "Admin dashboard" "http://127.0.0.1:$(Get-EnvValue 'HUB_PORT')/admin/" 60
     if ($profiles -like "*,meet,*") { Test-Url "Jitsi (video)" "http://127.0.0.1:$(Get-EnvValue 'MEET_PORT')/" 120 }
 }
 
@@ -174,12 +174,11 @@ function Start-Stack {
 }
 
 # After a git pull: the hub mounts its Caddyfile as a single file, which keeps pointing at the
-# old copy, and "up -d" doesn't recreate an unchanged container. Home Assistant only reads its
-# packages at start-up. So recreate the (stateless) hub and restart Home Assistant.
+# old copy, and "up -d" doesn't recreate an unchanged container; admin
+# reads its code at start-up. So recreate both.
 function Update-RepoChanges {
-    Write-Bold "Applying the new NonnaHub files (hub page/API, Caddy config, Home Assistant package)"
+    Write-Bold "Applying the new NonnaHub files (tablet page, dashboard, Caddy config)"
     Invoke-Compose up -d --force-recreate --no-deps hub admin | Out-Null
-    Invoke-Compose restart homeassistant | Out-Null
     # The edge Caddyfile was regenerated (wizard upgrade-env): give it to whichever Caddy serves it.
     if (",$(Get-EnvValue 'COMPOSE_PROFILES')," -like "*,edge,*") {
         Invoke-Compose up -d --force-recreate --no-deps edge | Out-Null
@@ -188,39 +187,9 @@ function Update-RepoChanges {
     }
 }
 
-# Admin calls to Home Assistant (installer\ha_api.py runs inside its container, with HA's own
-# aiohttp). The token is passed by name (-e HA_TOKEN), so it never shows on a command line.
-function Invoke-HaApi {
-    $token = Get-EnvValue "HA_TOKEN"
-    if (-not $token) { return }
-    $env:HA_TOKEN = $token
-    Get-Content -Raw (Join-Path $Root "installer\ha_api.py") | docker exec -i -e HA_TOKEN nonna-homeassistant python3 - @args
-    Remove-Item Env:HA_TOKEN
-}
-
-# Home Assistant's reverse-proxy setting (UI-only since HA 2026.8), done over its API: stored,
-# checked through the care link, then confirmed. A no-op when it is already in place.
-function Set-HaProxy {
-    $careUrl = (Invoke-Wizard url care | Out-String).Trim()
-    Invoke-HaApi reverse-proxy $careUrl
-}
-
-function Read-HaToken {
-    Write-Bold "`nHome Assistant token"
-    Write-Host "  The caregiver link answers '400: Bad Request' until this is done: the installer then allows it."
-    Write-Host "  1. On this PC, open Home Assistant DIRECTLY: http://localhost:$(Get-EnvValue 'HA_PORT')"
-    Write-Host "  2. Create the owner account."
-    Write-Host "  3. Click your name (bottom-left) > Security > Long-lived access tokens > Create token."
-    Write-Host "  4. Paste it here (or press Enter to do it later with: INSTALL.bat ha-token)."
-    $token = Read-Host "  Token"
-    if ($token) {
-        Invoke-Wizard set HA_TOKEN $token
-        Invoke-Compose up -d hub admin | Out-Null
-        Write-Ok "Token saved, the tablet will now show the family note."
-        Set-HaProxy
-        Invoke-HaApi default-dashboard
-        Invoke-HaApi entity-names (Get-EnvValue 'NONNA_LANG')
-    }
+# The first administrator, asked only when there is none. Without Python, the admin container asks.
+function Add-Administrator {
+    if (Get-Python) { Invoke-Step step account } else { docker exec -it nonna-admin python /app/people.py setup }
 }
 
 function Install-NonnaHub {
@@ -240,7 +209,7 @@ function Install-NonnaHub {
         Write-Bold "Do the Caddy step above now, then reload your Caddy."
         Read-Host "  Press Enter once Caddy is reloaded / Appuyez sur Entree une fois Caddy recharge" | Out-Null
     }
-    if (-not (Get-EnvValue "HA_TOKEN")) { Read-HaToken }
+    Add-Administrator
     Write-Bold "`nDone. Next: set up the tablet (docs\*\02-*) and the family (docs\*\03-*)."
 }
 
@@ -256,21 +225,17 @@ switch ($Command) {
         if (-not (Get-Python)) { Stop-WithError "This needs Python, which could not be downloaded. Check the internet connection and retry." }
         Invoke-Step password @Rest
     }
-    "ha-token"   { if (Get-Python) { Invoke-Step step homeassistant } else { Read-HaToken } }
     "caddy"      { if (Get-Python) { Invoke-Step step proxy } else { Write-Warn "Copy docker\caddy\generated\edge.Caddyfile to your proxy and reload it." } }
     "status"     { Invoke-Compose ps; if (Get-Python) { Invoke-Step status } else { Test-Health } }
     "update"     {
-        Test-Prereqs; Invoke-Wizard upgrade-env; Invoke-Wizard ha-bootstrap
+        Test-Prereqs; Invoke-Wizard upgrade-env
         if (Get-Python) {
             Invoke-Step step services
             Update-RepoChanges
-            Invoke-Step step homeassistant
         } else {
             Start-Stack; Update-RepoChanges; Test-Health
-            Set-HaProxy
-            Invoke-HaApi default-dashboard
-            Invoke-HaApi entity-names (Get-EnvValue 'NONNA_LANG')
         }
+        Add-Administrator
     }
     "links"      { Invoke-Wizard summary }
     "logs"       { Invoke-Compose logs -f --tail 100 @Rest }

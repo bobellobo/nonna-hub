@@ -2,22 +2,20 @@
 
 Stored in <DATA_DIR>/admin/settings.json. An empty value means "the setup's value" (.env). The
 tablet reads the result from GET /api/settings, on top of its static /config.json, so it still
-starts with the setup's values if this container is down. The ring duration lives in Home
-Assistant (input_number.nonnahub_ring_minutes), where the ring automation reads it."""
+starts with the setup's values if this container is down."""
 
 import json
 import threading
 
 import family
-import ha
 
 env = family.env
 FILE = family.DATA_DIR / "settings.json"
 LANGS = ("en", "fr")
 NOTE_SIZES = ("normal", "large", "larger")
-RING_ENTITY = "input_number.nonnahub_ring_minutes"
-RING_DEFAULT, RING_MAX = 3, 10  # 0 in Home Assistant = the default (a fresh input_number starts at its minimum)
-DEFAULTS = {"senior_name": "", "tablet_lang": "", "show_call": True, "show_photos": True, "note_size": "normal"}
+RING_DEFAULT, RING_MAX = 3, 10  # minutes the tablet rings before it gives up
+DEFAULTS = {"senior_name": "", "tablet_lang": "", "show_call": True, "show_photos": True, "note_size": "normal",
+            "ring_minutes": RING_DEFAULT}
 _lock = threading.Lock()
 
 
@@ -38,15 +36,15 @@ def load():
             out[key] = data[key]
     if data.get("note_size") in NOTE_SIZES:
         out["note_size"] = data["note_size"]
+    minutes = data.get("ring_minutes")
+    if type(minutes) is int and 1 <= minutes <= RING_MAX:
+        out["ring_minutes"] = minutes
     return out
 
 
 def save(values):
     with _lock:
-        family.DATA_DIR.mkdir(parents=True, exist_ok=True)
-        tmp = FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(values, indent=2, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(FILE)
+        family.write_json(FILE, values)
 
 
 def senior():
@@ -82,44 +80,21 @@ def validate(body):
             minutes = -1
         if not 1 <= minutes <= RING_MAX:
             errors["ring_minutes"] = "invalid"
+        else:
+            values["ring_minutes"] = minutes
     return values, errors
 
 
 def ring_minutes():
-    """The ring duration set in Home Assistant, or None if HA doesn't have the entity yet (its
-    package is read at start-up: `./INSTALL.sh update` restarts it)."""
-    code, st = ha.http("GET", f"/api/states/{RING_ENTITY}", token=env("HA_TOKEN"), timeout=5)
-    if code == 401:
-        raise ha.TokenRefused()
-    if code != 200 or not isinstance(st, dict):
-        return None
-    try:
-        minutes = int(float(st.get("state")))
-    except (TypeError, ValueError):
-        return None
-    return minutes if 1 <= minutes <= RING_MAX else RING_DEFAULT
-
-
-def set_ring_minutes(minutes):
-    code, _ = ha.http("POST", "/api/services/input_number/set_value",
-                      {"entity_id": RING_ENTITY, "value": minutes}, token=env("HA_TOKEN"), timeout=10)
-    if code == 401:
-        raise ha.TokenRefused()
-    if code != 200:
-        raise ha.HaError(f"input_number.set_value answered {code}")
+    return load()["ring_minutes"]
 
 
 def for_dashboard():
     """The Settings page: current values, the setup's values they replace, what is set up."""
-    out = {"values": load(), "setup": {"senior_name": env("SENIOR_NAME"), "lang": env("NONNA_LANG") or "en"},
-           "meet": env("ENABLE_MEET") == "1", "photos": env("ENABLE_PHOTOS") == "1", "ring_max": RING_MAX,
-           "ring_minutes": None, "senior": senior()}
-    if out["meet"] and env("HA_TOKEN"):
-        try:
-            out["ring_minutes"] = ring_minutes()
-        except (OSError, ha.HaError, ha.TokenRefused):
-            pass  # shown as "can't be changed right now"
-    return out
+    values = load()
+    return {"values": values, "setup": {"senior_name": env("SENIOR_NAME"), "lang": env("NONNA_LANG") or "en"},
+            "meet": env("ENABLE_MEET") == "1", "photos": env("ENABLE_PHOTOS") == "1", "ring_max": RING_MAX,
+            "ring_minutes": values["ring_minutes"], "senior": senior()}
 
 
 def for_tablet():

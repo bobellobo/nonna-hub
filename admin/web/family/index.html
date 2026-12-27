@@ -30,10 +30,6 @@
       <input type="text" id="lg-user" autocomplete="username" autocapitalize="none" spellcheck="false" required>
       <label class="flabel" for="lg-pass" data-t="password"></label>
       <input type="password" id="lg-pass" autocomplete="current-password" required>
-      <div id="lg-code-wrap" hidden>
-        <label class="flabel" for="lg-code" data-t="mfa_code"></label>
-        <input type="text" id="lg-code" inputmode="numeric" autocomplete="one-time-code">
-      </div>
       <p class="form-error" id="lg-error" role="alert"></p>
       <button type="submit" class="btn" id="lg-submit" data-t="login"></button>
       <label class="lang"><span data-t="language"></span> <select class="lang-select"></select></label>
@@ -73,6 +69,8 @@
         </div>
         <p class="form-error" id="ring-error" role="alert"></p>
         <p class="muted" id="ring-help"></p>
+        <h2 id="activity-title" data-t="activity" hidden></h2>
+        <ul class="rows" id="activity"></ul>
       </section>
 
       <section class="panel card" id="page-note" hidden>
@@ -116,7 +114,6 @@
         </ol>
         <button type="button" class="btn" id="turn-on" data-t="turn_on" hidden></button>
         <div id="notif-on" hidden>
-          <p class="muted" data-t="notif_help"></p>
           <details class="services" id="tests">
             <summary data-t="test_title"></summary>
             <div class="inside">
@@ -139,12 +136,6 @@
 
         <h2 data-t="account"></h2>
         <p id="who"></p>
-        <!-- Once, for someone logged in since before NonnaHub had its own accounts -->
-        <form class="callout" id="confirm-form" novalidate hidden>
-          <p data-t="confirm_help"></p>
-          <input type="password" id="confirm-pass" autocomplete="current-password" data-t-label="password">
-          <button type="submit" class="btn small" data-t="confirm"></button>
-        </form>
         <p class="state" id="password-state" role="status"></p>
         <details class="services" id="password-box">
           <summary data-t="password_change"></summary>

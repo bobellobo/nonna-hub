@@ -422,7 +422,7 @@ button.tile:active {
 .unpaired-screen h2 { margin: 0; font-size: var(--n-fs-3xl); }
 .unpaired-screen p { margin: 0; max-width: 34rem; font-size: var(--n-fs-xl); color: var(--n-muted); }
 .unpaired-screen .unpaired-family { margin-top: var(--n-s6); font-size: var(--n-fs-md); overflow-wrap: anywhere; }
-.unpaired-family strong { color: var(--n-text); font-weight: 700; }
+.unpaired-family a { color: var(--n-text); font-weight: 700; }
 
 /* ---- dialogs */
 .modal-backdrop {

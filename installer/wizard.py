@@ -6,18 +6,16 @@ Pure standard library so it runs either with the host's Python or inside a throw
 
 Commands:
   configure            Ask plain-language questions, then write docker/.env, the edge
-                       Caddyfile and the Home Assistant starter files. Safe to re-run:
-                       previous answers become defaults and secrets are kept.
+                       Caddyfile. Safe to re-run: previous answers become defaults
+                       and secrets are kept.
   set KEY [VALUE]      Set one value in docker/.env (prompts if VALUE is omitted).
   get KEY              Print one value from docker/.env.
-  url NAME             Print one access link (hub, care, meet).
+  url NAME             Print one access link (hub, meet).
   summary              Print the access links again.
   upgrade-env          Bring an install up to date after `git pull` (run by INSTALL update):
                        clear the floating image tags that earlier releases wrote to .env, so
                        the tested versions pinned in docker-compose.yml apply, and regenerate
                        the edge Caddyfile from .env.
-  ha-bootstrap         Recreate missing Home Assistant starter files from docker/.env
-                       (run by INSTALL update; never overwrites existing edits).
   step NAME            Do (or redo) one setup step; each is safe to re-run. Needs the host's
                        Python, since steps talk to Docker (see installer/steps.py).
   status [--json]      Checklist of the setup steps (done / to do, and why).
@@ -49,24 +47,23 @@ DOCKER_DIR = ROOT / "docker"
 ENV_FILE = DOCKER_DIR / ".env"
 ENV_EXAMPLE = DOCKER_DIR / ".env.example"
 EDGE_CADDYFILE = DOCKER_DIR / "caddy" / "generated" / "edge.Caddyfile"
-HA_TEMPLATE = ROOT / "homeassistant" / "configuration.yaml"
-HA_SCRIPT_SEED = ROOT / "homeassistant" / "seed" / "scripts.yaml"
 
 HOST_OS = os.environ.get("NONNA_HOST_OS") or platform.system().lower()
 IN_CONTAINER = os.environ.get("NONNA_IN_CONTAINER") == "1"
 # Where INSTALL.sh copies the edge Caddyfile for a Caddy already installed on the host.
 HOST_CADDY_COPY = "/etc/caddy/nonnahub.Caddyfile"
 
-# Ports used by the edge proxy in tailscale mode (one host name, one port per service).
-# Keys of the Immich photo service, removed on 2026-12-22 (NonnaHub keeps the photos itself now):
-# dropped from old .env files by derive().
-IMMICH_KEYS = ("ENABLE_PHOTOS_ML", "PHOTOS_PORT", "SLIDESHOW_PORT", "PHOTOS_URL", "TABLET_PHOTOS_URL", "DB_PASSWORD",
-               "IMMICH_API_KEY", "IMMICH_ALBUM_ID", "IMMICH_VERSION", "KIOSK_VERSION")
-EDGE_PORTS = {"meet": 9443, "care": 9444}  # 9441-9442 were Immich's (removed 2026-12-22)
+# Keys of services NonnaHub no longer uses, dropped from old .env files by derive(): Immich (removed on
+# 2026-12-22) and Home Assistant (2026-12-27).
+OLD_KEYS = ("ENABLE_PHOTOS_ML", "PHOTOS_PORT", "SLIDESHOW_PORT", "PHOTOS_URL", "TABLET_PHOTOS_URL", "DB_PASSWORD",
+            "IMMICH_API_KEY", "IMMICH_ALBUM_ID", "IMMICH_VERSION", "KIOSK_VERSION",
+            "HA_PORT", "HA_TOKEN", "HA_CALL_WEBHOOK_ID", "HA_EMERGENCY_WEBHOOK_ID", "HOMEASSISTANT_VERSION", "CARE_URL")
+# Tailscale mode has one host name: the video calls get a port of their own on the edge proxy.
+EDGE_PORTS = {"meet": 9443}
 
 SECRET_KEYS = [
     "TABLET_KEY", "JICOFO_AUTH_PASSWORD", "JVB_AUTH_PASSWORD",
-    "HA_CALL_WEBHOOK_ID", "JITSI_ROOM",
+    "JITSI_ROOM",
 ]
 
 # --------------------------------------------------------------------------- texts
@@ -83,7 +80,7 @@ TEXTS = {
         "mode_tailscale_linux": "(Linux servers only for now)",
         "choice": "Your choice",
         "domain": "Main domain for the tablet (e.g. nonna.example.com)",
-        "dns_needed": "Point these DNS names to this server's public IP (an A record each, or one wildcard *.{base}):",
+        "dns_needed": "Point these DNS names to this server's public IP (an A record each):",
         "dns_ok": "{d} points to {ip}.",
         "dns_none": "{d} does not point to any address: a typo, or its DNS record does not exist yet.",
         "dns_other": "{d} points to {ip}, but this server's address is {here}: a typo, or a DNS record pointing elsewhere.",
@@ -101,9 +98,8 @@ TEXTS = {
         "written": "Configuration written:",
         "links": "Your NonnaHub links",
         "tablet_link": "Tablet start URL (keep it private, it contains the tablet key)",
-        "care_link": "Family / caregivers (Home Assistant)",
-        "admin_link": "Admin dashboard (status, family, photos; log in with your Home Assistant admin account)",
-        "photos_link": "Family photos: where they send them (log in with their own account)",
+        "admin_link": "Admin dashboard (status, family, photos; log in with your administrator account)",
+        "family_link": "Family app: call the tablet, change its message, send photos (each with their own account)",
         "meet_link": "Video room",
         "host_caddy": "Add this line to your existing /etc/caddy/Caddyfile (once), and remove any older blocks for the same names:",
         "host_caddy_perm": "INSTALL.sh copies the generated file there (Caddy cannot read your home folder) and reloads Caddy.",
@@ -129,7 +125,7 @@ TEXTS = {
         "mode_tailscale_linux": "(serveurs Linux uniquement pour l'instant)",
         "choice": "Votre choix",
         "domain": "Domaine principal de la tablette (ex. nonna.exemple.fr)",
-        "dns_needed": "Faites pointer ces noms DNS vers l'IP publique du serveur (un enregistrement A chacun, ou un joker *.{base}) :",
+        "dns_needed": "Faites pointer ces noms DNS vers l'IP publique du serveur (un enregistrement A chacun) :",
         "dns_ok": "{d} pointe vers {ip}.",
         "dns_none": "{d} ne pointe vers aucune adresse : faute de frappe, ou enregistrement DNS pas encore créé.",
         "dns_other": "{d} pointe vers {ip}, mais l'adresse de ce serveur est {here} : faute de frappe, ou enregistrement DNS qui pointe ailleurs.",
@@ -147,9 +143,8 @@ TEXTS = {
         "written": "Configuration écrite :",
         "links": "Vos liens NonnaHub",
         "tablet_link": "Adresse de démarrage de la tablette (à garder privée, elle contient la clé)",
-        "care_link": "Famille / aidants (Home Assistant)",
-        "admin_link": "Tableau de bord d'administration (état, famille, photos ; connexion avec votre compte administrateur Home Assistant)",
-        "photos_link": "Photos de famille : où les envoyer (connexion avec son propre compte)",
+        "admin_link": "Tableau de bord d'administration (état, famille, photos ; connexion avec votre compte administrateur)",
+        "family_link": "Appli de la famille : appeler la tablette, changer son message, envoyer des photos (chacun avec son compte)",
         "meet_link": "Salle d'appel vidéo",
         "host_caddy": "Ajoutez cette ligne à votre /etc/caddy/Caddyfile (une seule fois), et supprimez les anciens blocs pour les mêmes noms :",
         "host_caddy_perm": "INSTALL.sh y copie le fichier généré (Caddy ne peut pas lire votre dossier personnel) et recharge Caddy.",
@@ -208,8 +203,7 @@ def write_env(values):
 # Image tags that earlier releases wrote into .env. Left there, they would override the versions
 # pinned in docker-compose.yml forever; any other value is a deliberate choice and is kept.
 OLD_FLOATING_TAGS = {
-    "CADDY_VERSION": "2-alpine", "HOMEASSISTANT_VERSION": "stable",
-    "KIOSK_VERSION": "latest", "JITSI_VERSION": "stable",
+    "CADDY_VERSION": "2-alpine", "JITSI_VERSION": "stable",
 }
 
 
@@ -397,7 +391,6 @@ def build_urls(v):
         base = v["BASE_DOMAIN"]
         urls = {
             "hub": f"https://{base}",
-            "care": f"https://care.{base}",
             "meet": f"https://meet.{base}",
         }
     else:
@@ -414,12 +407,10 @@ def upstreams(v):
     if v["PROXY_MODE"] == "host":
         return {
             "hub": f"127.0.0.1:{v['HUB_PORT']}",
-            "care": f"127.0.0.1:{v['HA_PORT']}",
             "meet": f"127.0.0.1:{v['MEET_PORT']}",
         }
     return {
         "hub": "hub:80",
-        "care": "homeassistant:8123",
         "meet": "jitsi-web:80",
     }
 
@@ -434,7 +425,7 @@ def render_caddyfile(v, urls):
     addr = {k: u.replace("https://", "") for k, u in urls.items()}
     if v["NONNA_MODE"] == "tailscale":
         addr = {k: "https://" + a for k, a in addr.items()}
-    for name in ("hub", "care", "meet"):
+    for name in ("hub", "meet"):
         if name not in urls:
             continue
         out.append(f"{addr[name]} {{")
@@ -444,122 +435,10 @@ def render_caddyfile(v, urls):
     EDGE_CADDYFILE.write_text("\n".join(out), encoding="utf-8")
 
 
-# Home Assistant dashboard for the family (declared in packages/nonnahub.yaml as "nonna-hub").
-# Rewritten on every run in the setup language, so it follows the settings (e.g. no video).
-DASHBOARD_FILE = "nonnahub_dashboard.yaml"
-DASHBOARD_TEXTS = {
-    "en": {
-        "heading": "{name}'s tablet", "plain_heading": "The tablet",
-        "intro": "Everything the family can do with the tablet, in one place.",
-        "call": "Video call", "ring": "Ring the tablet", "join": "Join the video room",
-        "call_help": "To call: open the video room, then turn on **Ring the tablet**. "
-                     "It rings with a big Answer button and stops by itself after a few minutes.",
-        "note": "Family note (shown on the tablet)", "note_name": "Note (type, then press Enter)",
-        "history": "Recent activity (calls, rings)",
-    },
-    "fr": {
-        "heading": "La tablette de {name}", "plain_heading": "La tablette",
-        "intro": "Tout ce que la famille peut faire avec la tablette, au même endroit.",
-        "call": "Appel vidéo", "ring": "Faire sonner la tablette", "join": "Rejoindre la salle vidéo",
-        "call_help": "Pour appeler : ouvrez la salle vidéo, puis activez **Faire sonner la tablette**. "
-                     "Elle sonne avec un grand bouton Répondre et s'arrête seule au bout de quelques minutes.",
-        "note": "Le mot de la famille (affiché sur la tablette)", "note_name": "Mot (tapez, puis Entrée)",
-        "history": "Activité récente (appels, sonneries)",
-    },
-}
-
-
-def render_dashboard(v):
-    t = DASHBOARD_TEXTS.get(v.get("NONNA_LANG"), DASHBOARD_TEXTS["en"])
-    name = v.get("SENIOR_NAME", "")
-    heading = t["heading"].format(name=name) if name else t["plain_heading"]
-    meet = v.get("ENABLE_MEET") == "1"
-    lines = [
-        "# Generated by the NonnaHub installer on every run: edits here are overwritten.",
-        "# To customise, create your own dashboard in Home Assistant and copy the cards you need.",
-        "title: NonnaHub",
-        "views:",
-        "  - title: NonnaHub",
-        "    path: home",
-        "    icon: mdi:tablet-dashboard",
-        "    cards:",
-        "      - type: markdown",
-        "        content: |",
-        f"          ## {heading}",
-        f"          {t['intro']}",
-    ]
-    if meet:
-        lines += [
-            "      - type: entities",
-            f'        title: "{t["call"]}"',
-            "        show_header_toggle: false",
-            "        entities:",
-            "          - entity: input_boolean.nonnahub_incoming_call",
-            f'            name: "{t["ring"]}"',
-            "      - type: markdown",
-            "        content: |",
-            f"          ### [{t['join']}]({{{{ states('input_text.nonnahub_meet_url') }}}})",
-            f"          {t['call_help']}",
-        ]
-    lines += [
-        "      - type: entities",
-        f'        title: "{t["note"]}"',
-        "        entities:",
-        "          - entity: input_text.nonna_latest_note",
-        f'            name: "{t["note_name"]}"',
-        "      - type: logbook",
-        f'        title: "{t["history"]}"',
-        "        hours_to_show: 168",
-        "        target:",
-        "          entity_id:",
-        "            - automation.nonnahub_video_call_started",
-        "            - automation.nonnahub_ring_not_answered",
-        "            - input_boolean.nonnahub_incoming_call",
-    ]
-    return "\n".join(lines) + "\n"
-
-
-def bootstrap_homeassistant(v, urls):
-    data_dir = (DOCKER_DIR / v["DATA_DIR"]).resolve()
-    ha = data_dir / "homeassistant"
-    ha.mkdir(parents=True, exist_ok=True)
-    # The admin dashboard's few files (contacts.json: people hidden from the tablet). Made
-    # here so it belongs to the user, not to root (Docker creates missing bind mounts as root).
-    (data_dir / "admin").mkdir(parents=True, exist_ok=True)
-    (data_dir / "photos").mkdir(parents=True, exist_ok=True)  # the family's photos (<hub>/family/)
-    cfg = ha / "configuration.yaml"
-    if not cfg.exists():
-        cfg.write_text(HA_TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
-    for name, content in (("automations.yaml", "[]\n"), ("scripts.yaml", ""), ("scenes.yaml", "[]\n")):
-        f = ha / name
-        if not f.exists():
-            f.write_text(content, encoding="utf-8")
-    # The alert script must live in scripts.yaml (package scripts are read-only in the UI).
-    # Add it once; never overwrite the family's edits.
-    scripts = ha / "scripts.yaml"
-    current = scripts.read_text(encoding="utf-8")
-    if not re.search(r"^nonnahub_alert_family:", current, re.M):
-        seed = HA_SCRIPT_SEED.read_text(encoding="utf-8")
-        if current.strip() in ("", "{}"):
-            scripts.write_text(seed, encoding="utf-8")
-        else:
-            scripts.write_text(current.rstrip("\n") + "\n\n" + seed, encoding="utf-8")
-    (ha / DASHBOARD_FILE).write_text(render_dashboard(v), encoding="utf-8")
-    # Keep any user secrets, refresh ours.
-    secrets_file = ha / "secrets.yaml"
-    existing = []
-    if secrets_file.exists():
-        existing = [
-            line for line in secrets_file.read_text(encoding="utf-8").splitlines()
-            if not line.startswith("nonnahub_")
-        ]
-    meet_link = urls.get("meet", "") + ("/" + v["JITSI_ROOM"] if "meet" in urls else "")
-    ours = [
-        f"nonnahub_call_webhook_id: {v['HA_CALL_WEBHOOK_ID']}",
-        f'nonnahub_meet_url: "{meet_link or "-"}"',
-    ]
-    secrets_file.write_text("\n".join(existing + ours) + "\n", encoding="utf-8")
-    return ha
+def make_data_folders(v):
+    """Made here so they belong to the user, not to root (as Docker does for missing bind mounts)."""
+    for name in ("admin", "photos"):
+        (DOCKER_DIR / v["DATA_DIR"] / name).mkdir(parents=True, exist_ok=True)
 
 
 # --------------------------------------------------------------------------- commands
@@ -675,13 +554,12 @@ def derive(v):
     else:
         v.pop("COMPOSE_FILE", None)  # an empty COMPOSE_FILE confuses docker compose
     for key in ("HUB_DOMAIN", "PHOTOS_DOMAIN", "MEET_DOMAIN", "HUB_SECRET_KEY", "SETUP_PORT", "LAN_IP",
-                "HA_EMERGENCY_WEBHOOK_ID",  # the tablet's Emergency button, removed on 2026-12-26
-                *IMMICH_KEYS):
-        v.pop(key, None)  # obsolete keys (pre-wizard; SETUP_PORT: the setup page; LAN_IP: lan mode; Immich)
+                *OLD_KEYS):
+        v.pop(key, None)  # obsolete keys (pre-wizard; SETUP_PORT: the setup page; LAN_IP: lan mode)
     if not access_complete(v):
         return
     urls = build_urls(v)
-    v["HUB_URL"], v["CARE_URL"] = urls["hub"], urls["care"]
+    v["HUB_URL"] = urls["hub"]
     v["COOKIE_DOMAIN"] = v["BASE_DOMAIN"] if v["NONNA_MODE"] == "public" else ""
     v["TABLET_MEET_URL"] = urls["meet"] + "/" + v["JITSI_ROOM"] if "meet" in urls else ""
     v["JITSI_PUBLIC_URL"] = urls.get("meet", "")
@@ -689,14 +567,14 @@ def derive(v):
 
 def save(v):
     """derive(), then write docker/.env and, once the access answers exist, the edge Caddyfile and
-    the Home Assistant files. Returns the paths written."""
+    the data folders. Returns the paths written."""
     derive(v)
     write_env(v)
     written = [ENV_FILE]
     if access_complete(v):
-        urls = build_urls(v)
-        render_caddyfile(v, urls)
-        written += [EDGE_CADDYFILE, bootstrap_homeassistant(v, urls)]
+        render_caddyfile(v, build_urls(v))
+        make_data_folders(v)
+        written.append(EDGE_CADDYFILE)
     return written
 
 
@@ -706,7 +584,7 @@ def port_checks(v):
         say("  " + T["port_skip"])
         return
     profiles = v.get("COMPOSE_PROFILES", "").split(",")
-    checks = [("HUB_PORT", "hub"), ("HA_PORT", "Home Assistant")]
+    checks = [("HUB_PORT", "hub")]
     if "meet" in profiles:
         checks += [("MEET_PORT", "Jitsi")]
     if "edge" in profiles:
@@ -744,9 +622,7 @@ def links(v):
     say(f"\n=== {T['links']} ===")
     say(f"  {T['tablet_link']}:\n    {urls['hub']}/?key={v['TABLET_KEY']}")
     say(f"  {T['admin_link']}:\n    {urls['hub']}/admin/")
-    say(f"  {T['care_link']}:\n    {urls['care']}")
-    if v.get("ENABLE_PHOTOS") == "1":
-        say(f"  {T['photos_link']}:\n    {urls['hub']}/family/#photos")
+    say(f"  {T['family_link']}:\n    {urls['hub']}/family/")
     if "meet" in urls:
         say(f"  {T['meet_link']}:\n    {urls['meet']}/{v['JITSI_ROOM']}")
 
@@ -760,7 +636,7 @@ def summary(v=None):
 
     if v["NONNA_MODE"] == "public":
         names = [u.replace("https://", "") for u in urls.values()]
-        say("\n" + T["dns_needed"].format(base=v["BASE_DOMAIN"]))
+        say("\n" + T["dns_needed"])
         for n in names:
             ip, want = resolve(n), v.get("JVB_ADVERTISE_IPS", "")
             mark = "✘ " + T["dns_missing"] if not ip else ("✔ " if ip == want or not want else "! ") + ip
@@ -796,9 +672,6 @@ def main(argv):
         configure()
     elif cmd == "summary":
         summary()
-    elif cmd == "ha-bootstrap":
-        v = read_env(ENV_FILE)
-        bootstrap_homeassistant(v, build_urls(v))
     elif cmd == "upgrade-env":
         v = read_env(ENV_FILE)
         before = dict(v)
@@ -808,6 +681,7 @@ def main(argv):
         if v != before:
             write_env(v)
         render_caddyfile(v, build_urls(v))
+        make_data_folders(v)
     elif cmd == "step" and len(argv) == 3:
         import steps
         return steps.cmd_step(argv[2])

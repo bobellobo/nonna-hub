@@ -2,49 +2,41 @@
 
 *[Version française](../fr/03-guide-aidants.md)*
 
-Everything the family does day to day goes through one free phone app and one web page:
-- **Home Assistant** (link "Family / caregivers"): write notes, receive alerts.
-- **The family page** (`<tablet link>/family/`, link "Family photos"): call the tablet, change the message it shows, send photos and get its calls.
+Everything the family does goes through one web page, the **family app** (`<tablet link>/family/`): call the tablet, change the message it shows, send photos and get its calls. There is nothing to install from an app store. Video calls open in the browser (or the Jitsi Meet app).
 
-Video calls just use a browser link (or the Jitsi Meet app).
+Its menu leads to **Call**, **Message**, **Photos** and **Settings**.
 
-On the family page, a menu leads to **Call**, **Message**, **Photos** and **Settings**. In **Settings**, turn on notifications: the tablet's calls then arrive on that phone too (on an iPhone, only once the page is on the home screen; Settings explains how). Keep the Home Assistant app for now: calls arrive in both.
+## Your account
+The administrator creates an account for each family member (in the admin dashboard, or with `./INSTALL.sh step family`) and sends you a short message with the link, your username and your password. To change your password: **Settings > Change my password**. Forgotten? Ask the administrator for a new one.
 
-## Your accounts
-The administrator adds each family member with `./INSTALL.sh step family` (it can be redone any time to add someone). It creates your account and prints a short message to send you: the links, your username and your password. The same username and password work in the family app and in the Home Assistant app. To change your password, use the family app: **Settings > Change my password** (it changes in Home Assistant too, but not the other way round). Forgotten? Ask the administrator for a new one.
+## Receive the calls on your phone (do this first)
+1. Open the link from the administrator's message on your phone and log in. The phone stays logged in for 90 days after your last visit; a new password logs it out.
+2. Add the page to your home screen (browser menu, **Add to Home screen**) and open it from there. **On an iPhone this is required** for notifications (iOS 16.4 or later), and you log in once more there.
+3. In **Settings**, press **Turn on notifications** and allow them. Then **Send a test**.
 
-Home Assistant opens on the **NonnaHub** dashboard (also in its side menu), for every account. It has everything in one place: ring the tablet, the video room link, the note shown on the tablet, and recent activity (calls, rings).
-
-## Receive alerts on your phone (do this first)
-1. Install the **Home Assistant** app ([Android](https://play.google.com/store/apps/details?id=io.homeassistant.companion.android) / [iPhone](https://apps.apple.com/app/home-assistant/id1099568401)) and log in with the caregiver link, the username and the password from the administrator's message.
-2. Allow notifications when the app asks. That's all: every phone logged in to the app gets the alerts automatically, delivered at once even when the phone is asleep. They also show up in Home Assistant's **Notifications** panel.
-   To leave a phone out, or add other ways to be alerted, the administrator edits **Settings > Automations & scenes > Scripts > "NonnaHub – Alert family"**.
-3. Ask the administrator to press **Send a test** next to your phone (admin dashboard, **Family** page): only your phone gets it. For a full test, press **Video call** on the tablet.
+Do this on every phone that should ring. For a full test, press **Video call** on the tablet.
 
 You are notified when:
-- 📞 the **Video call** button is pressed: the notification contains the room link, so join it;
-- ✅ the tablet answered your ring, or 📵 it rang without an answer (3 minutes by default) (with a **Ring again** button).
+- 📞 the tablet calls: tap the notification, then **Join the video call**;
+- ✅ the tablet answered your ring;
+- 📵 it rang without an answer (3 minutes by default): tap the notification to ring again.
 
-To avoid a burst of alerts, a second video-call notification within 30 seconds is skipped.
+To avoid a burst of alerts, the same call pressed again within 30 seconds isn't notified twice.
 
-Alerts also appear in Home Assistant's **Notifications** panel.
-
-## Write the note shown on the tablet
-On the family page, open **Message**, write the text (255 characters max) and press **Show on the tablet**. The tablet shows it within one minute. The **NonnaHub** dashboard in Home Assistant can change it too.
+## Write the message shown on the tablet
+Open **Message**, write the text (255 characters max) and press **Show on the tablet**. The tablet shows it within one minute.
 
 ## Send photos
-1. Open the photo link from the administrator's message (`<tablet link>/family/#photos`; the old `/send/` link leads there too) on your phone, and log in with your username and password. The phone stays logged in for 90 days after your last visit; a new password logs it out.
-2. Press **Send photos** and pick one or more. Each photo is made smaller on your phone before it is sent (so it is quick even on mobile data) and its location is removed. The tablet shows it within a few minutes, newest first, with "From" and your name.
-3. The page lists the latest photos; yours have a **Delete** button. The administrator can delete any photo from the admin dashboard (**Photos**).
-
-Tip: add the page to your phone's home screen (browser menu, **Add to Home screen**) to find it again in one tap.
+1. Open **Photos**, press **Send photos** and pick one or more. Each photo is made smaller on your phone before it is sent (so it is quick even on mobile data) and its location is removed. The tablet shows it within a few minutes, newest first, with "From" and your name.
+2. The page lists the latest photos; yours have a **Delete** button. The administrator can delete any photo from the admin dashboard (**Photos**).
 
 ## Video calls
-- **When the tablet calls you:** you get the 📞 notification: tap it (or open the link) to join. When you press **Video call**, the tablet shows the family members with their photo, plus **Everyone**. If your relative picks you, only your phones get the notification; **Everyone** alerts the whole family. Someone whose phone isn't set up yet can't be reached alone, so a call to them alerts everyone.
+- **When the tablet calls you:** you get the 📞 notification: tap it to join. When your relative presses **Video call**, the tablet shows the family members with their photo, plus **Everyone**. If they pick you, only your phones get the notification; **Everyone** alerts the whole family. Someone whose phone has no notifications yet can't be reached alone, so a call to them alerts everyone.
 - **To call the tablet (ring it):**
-  1. On the family page, open **Call** and press **Ring the tablet**. (The **NonnaHub** dashboard in Home Assistant can ring it too.)
+  1. Open **Call** and press **Ring the tablet**.
   2. Press **Join the video call**.
   3. The tablet rings and shows a big **Answer** button. When your relative answers, you get a ✅ notification and they join you. After a few minutes without an answer (3 by default) it stops and you get a 📵 notification.
+- **Recent activity**, on the same page, lists the latest calls, rings and messages, so everyone knows who has been in touch.
 - On a computer, any recent browser works. On a phone, use the browser or the Jitsi Meet app with the server address.
 
 > NonnaHub is a convenience tool, **not a medical alarm**: the tablet has no emergency button. In an emergency your relative should use the telephone (**112** in Europe). Notifications depend on the internet connection, the server and your phone's notifications.

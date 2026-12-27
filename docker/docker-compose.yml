@@ -1,7 +1,7 @@
 # NonnaHub stack.
 #
-# Always on : hub (Caddy serving the tablet page + small API gateway), admin (dashboard at
-#             <hub>/admin/), homeassistant
+# Always on : hub (Caddy serving the tablet page), admin (the tablet's API, the dashboard at
+#             <hub>/admin/, the family's app at <hub>/family/)
 # Profiles  : meet (Jitsi), edge (bundled reverse proxy). The family's photos need no service of
 #             their own: the admin container stores them, the tablet shows them (ENABLE_PHOTOS).
 # Profiles are selected with COMPOSE_PROFILES in .env (the installer writes it).
@@ -32,17 +32,14 @@ services:
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
       TABLET_MEET_URL: ${TABLET_MEET_URL:-}
       ENABLE_PHOTOS: ${ENABLE_PHOTOS:-0}  # the family's own photos (/family/), shown by the tablet
-      CARE_URL: ${CARE_URL:-}  # shown to a family member who opens this page by mistake
-      HA_TOKEN: ${HA_TOKEN:-}
-      HA_CALL_WEBHOOK_ID: ${HA_CALL_WEBHOOK_ID:?run INSTALL to generate .env}
     volumes:
       - ../client:/srv:ro
       - ./hub/Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
       - "127.0.0.1:${HUB_PORT:-8100}:80"
 
-  # Admin dashboard (admin/server.py, stdlib Python): status, family, the family's photos and
-  # app (/family/). Reached through the hub; no published port, no Docker socket.
+  # admin/server.py (stdlib Python): the tablet's API, the admin dashboard, the family's app
+  # (/family/) with its alerts and photos. Reached through the hub; no published port, no Docker socket.
   admin:
     <<: *common
     image: python:${ADMIN_PYTHON_VERSION:-3.12.16-alpine3.24}
@@ -58,26 +55,12 @@ services:
       ENABLE_PHOTOS: ${ENABLE_PHOTOS:-0}
       ENABLE_MEET: ${ENABLE_MEET:-0}
       TABLET_KEY: ${TABLET_KEY:?run INSTALL to generate .env}
-      HA_TOKEN: ${HA_TOKEN:-}
       HUB_URL: ${HUB_URL:-}
-      CARE_URL: ${CARE_URL:-}
       TABLET_MEET_URL: ${TABLET_MEET_URL:-}  # "Join the video call" on the family's page
     volumes:
       - ../admin:/app:ro
       - ${DATA_DIR:-../data}/admin:/data
       - ${DATA_DIR:-../data}/photos:/photos  # what the family sends from <hub>/family/
-
-  homeassistant:
-    <<: *common
-    image: ghcr.io/home-assistant/home-assistant:${HOMEASSISTANT_VERSION:-2026.11.3}
-    container_name: nonna-homeassistant
-    environment:
-      TZ: ${TZ:-UTC}
-    volumes:
-      - ${DATA_DIR:-../data}/homeassistant:/config
-      - ../homeassistant/packages:/config/packages:ro
-    ports:
-      - "127.0.0.1:${HA_PORT:-8123}:8123"
 
   # ---------------------------------------------------------------- meet (Jitsi)
   jitsi-web:
@@ -133,7 +116,7 @@ services:
     environment:
       <<: *jitsi-env
       # Java heap ceiling: Jitsi's default (3 GB) is sized for big servers; a family's few calls
-      # need a fraction of it, and the cap keeps a busy call from pushing Home Assistant into swap.
+      # need a fraction of it, and the cap keeps a busy call from pushing the server into swap.
       JICOFO_MAX_MEMORY: ${JICOFO_MAX_MEMORY:-256m}
     volumes:
       - jitsi-jicofo:/config
@@ -169,8 +152,8 @@ services:
       - "80:80"
       - "443:443"
       - "443:443/udp"
-      # Tailscale mode (one host name) serves each service on its own port.
-      - "9443-9444:9443-9444"
+      # Tailscale mode (one host name) serves the video calls on their own port.
+      - "9443:9443"
 
 networks:
   nonna:

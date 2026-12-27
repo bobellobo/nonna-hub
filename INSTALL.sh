@@ -4,9 +4,8 @@
 #   ./INSTALL.sh             first install, or re-configure + restart
 #   ./INSTALL.sh caddy       (existing Caddy) copy NonnaHub's config to /etc/caddy and reload (= step proxy)
 #   ./INSTALL.sh step NAME   do or redo one setup step: basics, access, features, services, proxy,
-#                            homeassistant, family
+#                            account, family
 #   ./INSTALL.sh password [NAME]  a new password for someone who is locked out (no NAME: list the accounts)
-#   ./INSTALL.sh ha-token    same as: step homeassistant
 #   ./INSTALL.sh status      show containers, health and the setup checklist
 #   ./INSTALL.sh update      pull new images and restart
 #   ./INSTALL.sh links       print the access links again
@@ -91,7 +90,7 @@ health() {
   bold "Checking services / Vérification des services"
   local profiles; profiles=$(env_get COMPOSE_PROFILES)
   wait_for "Tablet hub" "http://127.0.0.1:$(env_get HUB_PORT)/config.json" 60 || true
-  wait_for "Home Assistant" "http://127.0.0.1:$(env_get HA_PORT)/" 180 || true
+  wait_for "Admin dashboard" "http://127.0.0.1:$(env_get HUB_PORT)/admin/" 60 || true
   if [[ ",$profiles," == *",meet,"* ]]; then
     wait_for "Jitsi (video)" "http://127.0.0.1:$(env_get MEET_PORT)/" 120 || true
   fi
@@ -123,12 +122,11 @@ start_stack() {
 }
 
 # After a git pull: the hub mounts its Caddyfile as a single file, which keeps pointing at the
-# old copy, and `up -d` doesn't recreate an unchanged container. Home Assistant only reads its
-# packages at start-up. So recreate the (stateless) hub and restart Home Assistant.
+# old copy, and `up -d` doesn't recreate an unchanged container; admin
+# reads its code at start-up. So recreate both.
 apply_repo_changes() {
-  bold "Applying the new NonnaHub files (hub page/API, Caddy config, Home Assistant package)"
+  bold "Applying the new NonnaHub files (tablet page, dashboard, Caddy config)"
   compose up -d --force-recreate --no-deps hub admin >/dev/null
-  compose restart homeassistant >/dev/null
   # The edge Caddyfile was regenerated (wizard upgrade-env): give it to whichever Caddy serves it.
   if [[ ",$(env_get COMPOSE_PROFILES)," == *",edge,"* ]]; then
     compose up -d --force-recreate --no-deps edge >/dev/null
@@ -137,51 +135,17 @@ apply_repo_changes() {
   fi
 }
 
-# Admin calls to Home Assistant (installer/ha_api.py runs inside its container, with HA's own
-# aiohttp). The token is passed by name (-e HA_TOKEN), so it never shows on a command line.
-ha_api() {
-  [[ -n "$(env_get HA_TOKEN)" ]] || return 0
-  HA_TOKEN="$(env_get HA_TOKEN)" docker exec -i -e HA_TOKEN nonna-homeassistant \
-    python3 - "$@" < "$ROOT/installer/ha_api.py" || true
-}
-
-# Home Assistant's reverse-proxy setting (UI-only since HA 2026.8), done over its API: stored,
-# checked through the care link, then confirmed. A no-op when it is already in place.
-ha_proxy() { ha_api reverse-proxy "$(wizard url care | tr -d '\r')"; }
-
-paste_ha_token() {
-  echo
-  bold "Home Assistant token"
-  echo "  The caregiver link answers '400: Bad Request' until this is done: the installer then allows it."
-  echo "  1. Open Home Assistant DIRECTLY, not through the link:"
-  echo "       from your computer: ssh -L 8123:127.0.0.1:$(env_get HA_PORT) $(id -un)@<this-server>"
-  echo "       then browse to http://localhost:8123 (or open that address on this machine if it has a screen)."
-  echo "  2. Create the owner account."
-  echo "  3. Click your name (bottom-left) > Security > Long-lived access tokens > Create token."
-  echo "  4. Paste it here (or press Enter to do it later with ./INSTALL.sh ha-token)."
-  read -r -p "  Token: " token || true
-  if [[ -n "${token:-}" ]]; then
-    wizard set HA_TOKEN "$token"
-    compose up -d hub admin >/dev/null
-    ok "Token saved, the tablet will now show the family note."
-  fi
-}
-
-# The Home Assistant step (installer/steps.py): creates the owner account through HA's
-# onboarding API, or logs in to an existing one, to get the token; then the reverse-proxy
-# setting and the dashboard. Steps talk to Docker, so they need the host's Python; without it,
-# fall back to pasting a token by hand.
-ha_step() {
+# The accounts (installer/steps.py): the first administrator, asked only when there is none, then
+# the family. Steps talk to Docker, so they need the host's Python; without it, the admin container
+# asks for the administrator itself.
+account_step() {
   if host_python; then
-    wizard step homeassistant || true
+    wizard step account || true
   else
-    [[ -z "$(env_get HA_TOKEN)" ]] && paste_ha_token
-    ha_proxy; ha_api default-dashboard; ha_api entity-names "$(env_get NONNA_LANG)"
+    docker exec -it nonna-admin python /app/people.py setup || true
   fi
 }
 
-# The family step (installer/steps.py): a Home Assistant account per person and a message to
-# send them (the app, the photo link). Redo it to add people later.
 family_step() {
   if host_python; then
     wizard step family || true
@@ -248,7 +212,7 @@ install() {
   wizard summary
   # The links above only work once the host's Caddy serves the generated file.
   [[ "$(env_get PROXY_MODE)" == "host" ]] && host_caddy
-  ha_step
+  account_step
   family_step
   echo
   bold "Done. Next: set up the tablet (docs/*/02-*). Add family members later with: ./INSTALL.sh step family"
@@ -261,14 +225,13 @@ case "${1:-install}" in
   caddy)      if host_python; then wizard step proxy; else host_caddy; fi ;;
   step)       need_host_python; shift; wizard step "$@" ;;
   password)   need_host_python; shift; wizard password "$@" ;;
-  ha-token)   ha_step ;;
   status)     compose ps; if host_python; then wizard status || true; else health; fi ;;
-  update)     check_prereqs; wizard upgrade-env; wizard ha-bootstrap
+  update)     check_prereqs; wizard upgrade-env
               if host_python; then wizard step services || true; else start_stack; fi
               apply_repo_changes; host_python || health
-              ha_step ;;
+              account_step ;;
   links)      wizard summary ;;
   logs)       shift; compose logs -f --tail 100 "$@" ;;
   stop)       compose down ;;
-  *)          sed -n '2,14p' "$0"; exit 2 ;;
+  *)          sed -n '2,13p' "$0"; exit 2 ;;
 esac

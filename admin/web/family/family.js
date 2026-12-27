@@ -8,17 +8,18 @@
     en: {
       brand_sub: "Family", menu: "Menu", nav_ring: "Call", nav_note: "Message", nav_photos: "Photos", nav_settings: "Settings",
       login_intro: "Log in with your username and password.",
-      username: "Username", password: "Password", mfa_code: "Two-factor code", login: "Log in", logout: "Log out",
-      invalid_auth: "Wrong username or password.", invalid_code: "Wrong two-factor code.",
-      mfa_required: "This account uses two-factor authentication: enter the code from your app.",
-      throttled: "Too many attempts. Try again in {s} seconds.", login_failed: "Home Assistant could not log you in right now.",
+      username: "Username", password: "Password", login: "Log in", logout: "Log out",
+      invalid_auth: "Wrong username or password.",
+      throttled: "Too many attempts. Try again in {s} seconds.",
       offline: "No answer from the server: check your connection and try again.", error: "Something went wrong ({e}).",
-      ha_down: "Home Assistant doesn't answer right now. Try again in a moment.",
 
       ring_title: "Call {senior}", ring_on: "Ring the tablet", ring_off: "Stop ringing", join: "Join the video call",
       ring_help: "The tablet rings for up to {min} min. Join the video call to talk as soon as {senior} answers.",
       ringing: "The tablet is ringing…", ring_ended: "The tablet stopped ringing. If {senior} answered, join the call.",
       call_now: "{senior} is in the video call.", meet_off: "Video calls are turned off.",
+      activity: "Recent activity", act_call: "{senior} called the family", act_call_to: "{senior} called {to}",
+      act_ring: "{by} rang the tablet", act_ring_stopped: "{by} stopped the ringing", act_answered: "{senior} answered",
+      act_no_answer: "No answer", act_note: "{by} changed the message",
       callout: "This phone doesn't ring yet when {senior} calls.",
 
       note_title: "Message on the tablet", note_help: "{senior} sees it on the home screen, within a minute.",
@@ -34,7 +35,7 @@
       from_you: "From you", from: "From {name}", remove: "Delete", remove_confirm: "Delete this photo from {senior}'s tablet?",
       ago_now: "just now", ago_m: "{n} min ago", ago_h: "{n} h ago", ago_d: "{n} d ago",
 
-      notif_title: "Notifications", notif_help: "For now, calls also come through the Home Assistant app: keep it.",
+      notif_title: "Notifications",
       turn_on: "Turn on notifications", turn_off: "Turn off on this phone", working: "One moment…",
       on: "✓ This phone gets {senior}'s calls.", off: "This phone doesn't get {senior}'s calls yet.",
       ios: "On an iPhone or iPad, notifications only work from the home screen:",
@@ -50,27 +51,26 @@
       waiting: "Planned", took: "Arrived in {n} s", sent_wait: "Sent, not arrived yet", gone: "This phone no longer accepts notifications",
       refused: "Refused by the notification service", unreachable: "Notification service unreachable",
       install_title: "App", install: "Install on this device", language: "Language", account: "Account", logged_as: "Logged in as {name}.",
-      confirm_help: "NonnaHub now has its own accounts. Type your password once so you can keep using it.", confirm: "Confirm", confirmed: "✓ Thank you, that's all.",
       password_change: "Change my password", password_old: "Current password", password_new: "New password",
-      password_help: "At least 8 characters, no spaces. It also becomes your Home Assistant password.",
+      password_help: "At least 8 characters, no spaces.",
       password_save: "Change", password_saved: "✓ Password changed. Your other devices must log in again.",
-      password_wrong: "Wrong current password.", password_invalid: "The new password needs at least 8 characters and no spaces.",
-      password_mfa: "This account uses two-factor codes: change its password in Home Assistant."
+      password_wrong: "Wrong current password.", password_invalid: "The new password needs at least 8 characters and no spaces."
     },
     fr: {
       brand_sub: "Famille", menu: "Menu", nav_ring: "Appel", nav_note: "Message", nav_photos: "Photos", nav_settings: "Réglages",
       login_intro: "Connectez-vous avec votre nom d'utilisateur et votre mot de passe.",
-      username: "Nom d'utilisateur", password: "Mot de passe", mfa_code: "Code à deux facteurs", login: "Se connecter", logout: "Se déconnecter",
-      invalid_auth: "Nom d'utilisateur ou mot de passe incorrect.", invalid_code: "Code à deux facteurs incorrect.",
-      mfa_required: "Ce compte utilise l'authentification à deux facteurs : saisissez le code de votre application.",
-      throttled: "Trop de tentatives. Réessayez dans {s} secondes.", login_failed: "Home Assistant ne peut pas vous connecter pour le moment.",
+      username: "Nom d'utilisateur", password: "Mot de passe", login: "Se connecter", logout: "Se déconnecter",
+      invalid_auth: "Nom d'utilisateur ou mot de passe incorrect.",
+      throttled: "Trop de tentatives. Réessayez dans {s} secondes.",
       offline: "Le serveur ne répond pas : vérifiez votre connexion et réessayez.", error: "Une erreur s'est produite ({e}).",
-      ha_down: "Home Assistant ne répond pas pour le moment. Réessayez dans un instant.",
 
       ring_title: "Appeler {senior}", ring_on: "Faire sonner la tablette", ring_off: "Arrêter la sonnerie", join: "Rejoindre l'appel vidéo",
       ring_help: "La tablette sonne pendant {min} min au plus. Rejoignez l'appel vidéo pour parler dès que {senior} répond.",
       ringing: "La tablette sonne…", ring_ended: "La tablette ne sonne plus. Si {senior} a répondu, rejoignez l'appel.",
       call_now: "{senior} est dans l'appel vidéo.", meet_off: "Les appels vidéo sont désactivés.",
+      activity: "Activité récente", act_call: "{senior} a appelé la famille", act_call_to: "{senior} a appelé {to}",
+      act_ring: "{by} a fait sonner la tablette", act_ring_stopped: "{by} a arrêté la sonnerie", act_answered: "{senior} a répondu",
+      act_no_answer: "Pas de réponse", act_note: "{by} a changé le message",
       callout: "Ce téléphone ne sonne pas encore quand {senior} appelle.",
 
       note_title: "Message sur la tablette", note_help: "{senior} le voit sur l'écran d'accueil, d'ici une minute.",
@@ -86,7 +86,7 @@
       from_you: "De vous", from: "De {name}", remove: "Supprimer", remove_confirm: "Supprimer cette photo de la tablette de {senior} ?",
       ago_now: "à l'instant", ago_m: "il y a {n} min", ago_h: "il y a {n} h", ago_d: "il y a {n} j",
 
-      notif_title: "Notifications", notif_help: "Pour l'instant, les appels passent aussi par l'application Home Assistant : gardez-la.",
+      notif_title: "Notifications",
       turn_on: "Activer les notifications", turn_off: "Désactiver sur ce téléphone", working: "Un instant…",
       on: "✓ Ce téléphone reçoit les appels de {senior}.", off: "Ce téléphone ne reçoit pas encore les appels de {senior}.",
       ios: "Sur iPhone et iPad, les notifications ne marchent que depuis l'écran d'accueil :",
@@ -102,12 +102,10 @@
       waiting: "Prévu", took: "Arrivé en {n} s", sent_wait: "Envoyé, pas encore arrivé", gone: "Ce téléphone n'accepte plus les notifications",
       refused: "Refusé par le service de notifications", unreachable: "Service de notifications injoignable",
       install_title: "Application", install: "Installer sur cet appareil", language: "Langue", account: "Compte", logged_as: "Connecté : {name}.",
-      confirm_help: "NonnaHub a maintenant ses propres comptes. Tapez votre mot de passe une fois pour continuer à l'utiliser.", confirm: "Confirmer", confirmed: "✓ Merci, c'est tout.",
       password_change: "Changer mon mot de passe", password_old: "Mot de passe actuel", password_new: "Nouveau mot de passe",
-      password_help: "Au moins 8 caractères, sans espace. Il devient aussi votre mot de passe Home Assistant.",
+      password_help: "Au moins 8 caractères, sans espace.",
       password_save: "Changer", password_saved: "✓ Mot de passe changé. Vos autres appareils devront se reconnecter.",
-      password_wrong: "Mot de passe actuel incorrect.", password_invalid: "Le nouveau mot de passe doit avoir au moins 8 caractères, sans espace.",
-      password_mfa: "Ce compte utilise des codes à deux facteurs : changez son mot de passe dans Home Assistant."
+      password_wrong: "Mot de passe actuel incorrect.", password_invalid: "Le nouveau mot de passe doit avoir au moins 8 caractères, sans espace."
     }
   };
   const LANG_NAMES = { en: "English", fr: "Français" };
@@ -170,6 +168,7 @@
   }
 
   function errorText(data, status) {
+    if (status >= 502) return t.offline; // the server is restarting
     const code = (data && data.error) || "HTTP " + status;
     return t[code] ? fmt(t[code]) : fmt(t.error, { e: code });
   }
@@ -226,20 +225,14 @@
     $("lg-error").textContent = "";
     try {
       const r = await api("POST", "login", {
-        username: $("lg-user").value, password: $("lg-pass").value, code: $("lg-code").value
+        username: $("lg-user").value, password: $("lg-pass").value
       });
       if (r.ok) {
         info.user = r.data.user;
-        info.confirm = false; // just typed
         $("lg-pass").value = "";
-        $("lg-code").value = "";
         $("login-wrap").hidden = true;
         startApp();
         return;
-      }
-      if (r.data.error === "mfa_required") {
-        $("lg-code-wrap").hidden = false;
-        $("lg-code").focus();
       }
       $("lg-error").textContent = r.data.error === "throttled"
         ? fmt(t.throttled, { s: r.data.wait }) : errorText(r.data, r.status);
@@ -282,15 +275,11 @@
   }
 
   // ------------------------------------------------------------------ the tablet: ringing and message
-  function tabletError(data, status) {
-    return status === 503 ? t.ha_down : errorText(data, status);
-  }
-
   const oneLine = (s) => s.split(/\s+/).filter(Boolean).join(" "); // as the server keeps it
 
   function drawNote() {
     const box = $("note-input");
-    const known = !!tablet && tablet.note !== null;
+    const known = !!tablet;
     box.disabled = !known;
     if (known) {
       box.maxLength = tablet.note_max;
@@ -304,12 +293,12 @@
 
   function drawTablet() {
     drawNote();
-    const ringing = !!tablet && tablet.ringing === "on";
+    const ringing = !!tablet && tablet.ringing;
     const inCall = ringState !== ""; // joining is then the thing to do
     $("ring-state").textContent = ringState ? fmt(t[ringState]) : "";
     $("ring-help").textContent = tablet ? fmt(t.ring_help, { min: tablet.ring_minutes }) : "";
     $("ring-on").hidden = ringing;
-    $("ring-on").disabled = !tablet || tablet.ringing === null;
+    $("ring-on").disabled = !tablet;
     $("ring-on").classList.toggle("ghost", inCall);
     $("ring-off").hidden = !ringing;
     $("ring-off").disabled = false;
@@ -319,12 +308,25 @@
     join.classList.toggle("go", inCall);
     join.classList.toggle("ghost", !inCall);
     join.style.order = inCall ? "-1" : "";
+    drawActivity();
+  }
+
+  // Calls, rings and messages, newest first.
+  function drawActivity() {
+    const items = (tablet && tablet.activity) || [];
+    $("activity-title").hidden = !items.length;
+    $("activity").replaceChildren(...items.map((x) => {
+      const text = t["act_" + x.kind + (x.kind === "call" && x.to ? "_to" : "")];
+      const li = el("li");
+      li.append(el("span", "", text ? fmt(text, { by: x.by, to: x.to }) : x.kind), el("span", "muted", ago(x.at)));
+      return li;
+    }));
   }
 
   function setRinging(value, byMe) {
-    if (value === "on") ringState = "ringing";
+    if (value) ringState = "ringing";
     else if (byMe) ringState = "";
-    else if (value === "off" && ringState === "ringing") ringState = "ring_ended"; // answered, or nobody came
+    else if (ringState === "ringing") ringState = "ring_ended"; // answered, or nobody came
     tablet.ringing = value;
   }
 
@@ -339,8 +341,7 @@
       if (r.ok) {
         tablet = r.data;
         setRinging(tablet.ringing, false);
-        if (tablet.note === null) error = t.ha_down;
-      } else error = tabletError(r.data, r.status);
+      } else error = errorText(r.data, r.status);
     } catch (e) {
       if (e.message === "login" || turn !== tabletTurn) return;
       error = t.offline;
@@ -349,7 +350,7 @@
     $("ring-error").textContent = error;
     if (error) showNoteState(error, false);
     else if ($("note-state").classList.contains("badline")) showNoteState("", true);
-    if (!document.hidden) tabletPoll = setTimeout(loadTablet, tablet && tablet.ringing === "on" ? 3000 : 20000);
+    if (!document.hidden) tabletPoll = setTimeout(loadTablet, tablet && tablet.ringing ? 3000 : 20000);
   }
 
   function showNoteState(text, ok) {
@@ -364,7 +365,7 @@
     try {
       const r = await api("POST", path, body);
       if (r.ok) done(r.data);
-      else error = tabletError(r.data, r.status);
+      else error = errorText(r.data, r.status);
     } catch (e) {
       if (e.message === "login") return null;
       error = t.offline;
@@ -491,8 +492,7 @@
     const todo = !["", "on", "working", "unsupported"].includes(key);
     $("turn-on").hidden = !todo || key === "ios" || key === "denied";
     $("callout").hidden = !todo;
-    $("confirm-form").hidden = !info.confirm;
-    document.querySelector('.navitem[href="#settings"]').classList.toggle("todo", todo || !!info.confirm);
+    document.querySelector('.navitem[href="#settings"]').classList.toggle("todo", todo);
   }
 
   // The server's key as the browser wants it.
@@ -576,13 +576,13 @@
   }
 
   // ------------------------------------------------------------------ own password
-  async function sendPassword(path, body, done) {
+  async function sendPassword(body, done) {
     const line = $("password-state");
     line.textContent = "";
     let error = "";
     try {
-      const r = await api("POST", path, body);
-      if (!r.ok) error = r.data.error === "throttled" ? fmt(t.throttled, { s: r.data.wait }) : tabletError(r.data, r.status);
+      const r = await api("POST", "password", body);
+      if (!r.ok) error = r.data.error === "throttled" ? fmt(t.throttled, { s: r.data.wait }) : errorText(r.data, r.status);
     } catch (e) {
       if (e.message === "login") return false;
       error = t.offline;
@@ -592,23 +592,12 @@
     return !error;
   }
 
-  async function confirmPassword(ev) {
-    ev.preventDefault();
-    if (await sendPassword("password/confirm", { password: $("confirm-pass").value }, t.confirmed)) {
-      info.confirm = false;
-      drawNotif();
-    }
-    $("confirm-pass").value = "";
-  }
-
   async function changePassword(ev) {
     ev.preventDefault();
     $("pw-save").disabled = true;
-    if (await sendPassword("password", { password: $("pw-old").value, new: $("pw-new").value }, t.password_saved)) {
+    if (await sendPassword({ password: $("pw-old").value, new: $("pw-new").value }, t.password_saved)) {
       $("pw-old").value = $("pw-new").value = "";
       $("password-box").open = false;
-      info.confirm = false;
-      drawNotif();
       if (sub) register(); // the server forgot this account's phones: only this one comes back
     }
     $("pw-save").disabled = false;
@@ -695,7 +684,6 @@
     $("files").onchange = (ev) => { if (ev.target.files.length) sendPhotos(ev.target.files); };
     $("callout-on").onclick = turnOn;
     $("turn-on").onclick = turnOn;
-    $("confirm-form").addEventListener("submit", confirmPassword);
     $("password-form").addEventListener("submit", changePassword);
     $("turn-off").onclick = async () => {
       await turnOff().catch(() => null);

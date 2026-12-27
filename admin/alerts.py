@@ -1,20 +1,17 @@
-"""The real alerts on the family's phones, through Web Push (push.py): the tablet is calling, it
-answered, or nobody answered a ring.
+"""Ringing the tablet, and the alerts on the family's phones, through Web Push (push.py): the tablet
+is calling, it answered, or nobody answered a ring.
 
-They are sent as well as Home Assistant's (its automations, homeassistant/packages/nonnahub.yaml),
-not instead: the tablet tells both, each on its own, so a problem with one never stops the other.
-Home Assistant being down doesn't stop these either: everyone is then alerted."""
+The ring is in memory: a restart stops it. It stops when the tablet opens the call, when someone
+stops it, or after the ring duration (settings.py)."""
 
-import re
 import secrets
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
 import accounts
-import family
-import ha
 import push
+import tablet
 
 TEXTS = {  # {time}: filled in by the phone (sw.js), so a late notification says when it was
     "en": {
@@ -30,38 +27,61 @@ TEXTS = {  # {time}: filled in by the phone (sw.js), so a late notification says
         "no_answer": ("📵 {senior} n'a pas répondu", "La tablette a sonné {min} min. Touchez pour refaire sonner."),
     },
 }
-PERSON_RE = re.compile(r"person\.[a-z0-9_]{1,100}")
 KEEP = 200  # sent alerts whose arrival is awaited (for the log only)
+AGAIN = 30   # seconds: the same call pressed again so soon doesn't alert the phones twice
 
 
 class Alerts:
-    def __init__(self, log, senior, ring_minutes, contact, every=5):
-        """senior, ring_minutes, contact: functions giving the current value. every: seconds
-        between two looks at a ring."""
-        self.log, self.senior, self.ring_minutes, self.contact, self.every = log, senior, ring_minutes, contact, every
+    def __init__(self, log, senior, ring_minutes, contact, late=7):
+        """senior, ring_minutes, contact: functions giving the current value. late: seconds after a
+        ring during which the tablet may still answer it (it looks every 5 seconds)."""
+        self.log, self.senior, self.ring_minutes, self.contact, self.late = log, senior, ring_minutes, contact, late
         self.lock = threading.Lock()
         self.sent = {}       # id -> (kind, device, user, time)
         self.ring_no = 0     # the current ring; an older one is no longer watched
-        self.answered = 0.0  # when the tablet last answered
+        self.ring_id = 0     # the same, for the tablet: still different after a restart
+        self.until = 0.0     # ringing until then (monotonic)
+        self.calls = {}      # who was called -> when (monotonic)
 
     # -- what happens
-    def call(self, person, answered):
-        """The tablet opened the video call: to answer a ring, or to call someone (everyone: None)."""
-        if answered:
-            with self.lock:
-                self.answered = time.time()
-                self.ring_no += 1
-        kind = "answered" if answered else "call"
-        person = person if not answered and isinstance(person, str) and PERSON_RE.fullmatch(person) else None
-        self._background(self._alert, kind, person)
+    def ringing(self):
+        return time.monotonic() < self.until
 
-    def ring(self, on):
-        """The tablet was made to ring, or stopped, from one of NonnaHub's pages."""
+    def call(self, person, answered):
+        """The tablet opened the video call: to answer a ring, or to call someone (an account ID;
+        everyone: None)."""
+        now = time.monotonic()
         with self.lock:
+            if answered or self.ringing():
+                answered, self.until = True, 0.0
+                self.ring_no += 1
+        account = accounts.get(person) if not answered and isinstance(person, str) else None
+        if answered:
+            self._record("answered")
+            return self._background(self._alert, "answered", None)
+        who = account["id"] if account else None
+        with self.lock:
+            again = now - self.calls.get(who, -AGAIN) < AGAIN
+            if not again:
+                self.calls[who] = now
+        if again:
+            return self.log("alert 'call' skipped: the same call less than 30 seconds ago")
+        self._record("call", to=account["name"] if account else "")
+        self._background(self._alert, "call", who)
+
+    def ring(self, on, by=""):
+        """Make the tablet ring, or stop it. by: the name of who does it."""
+        minutes = self.ring_minutes()
+        with self.lock:
+            before = self.ringing()
             self.ring_no += 1
             number = self.ring_no
+            self.ring_id = int(time.time() * 1000)
+            self.until = time.monotonic() + minutes * 60 if on else 0.0
+        if on != before:
+            self._record("ring" if on else "ring_stopped", by=by)
         if on:
-            self._background(self._watch, number)
+            self._background(self._watch, number, minutes)
 
     def received(self, user_id, alert_id):
         """The phone says an alert arrived. False: not an alert of ours."""
@@ -82,43 +102,28 @@ class Alerts:
                 self.log(f"alert failed: {type(e).__name__}: {e}"[:300])
         threading.Thread(target=run, daemon=True).start()
 
-    def _watch(self, number):
-        """Home Assistant stops the ring after the ring duration: then nobody answered. Stopped
-        earlier, someone answered or stopped it."""
-        start, minutes = time.time(), self.ring_minutes()
-        while time.time() - start < minutes * 60 + 60:
-            time.sleep(self.every)
-            with self.lock:
-                if number != self.ring_no:
-                    return  # answered, stopped or rung again meanwhile
-            try:
-                ringing = family.ringing()
-            except (OSError, ha.HaError, ha.TokenRefused):
-                continue
-            if ringing is False:
-                time.sleep(min(self.every, 2))  # an answer at the last second is told by the tablet
-                with self.lock:
-                    current = number == self.ring_no
-                if current and time.time() - start >= minutes * 60 - 10:
-                    self._alert("no_answer", None, minutes)
-                return
+    def _record(self, kind, **who):
+        try:
+            tablet.record(kind, **who)
+        except OSError as e:  # a full disk must not stop an alert
+            self.log(f"activity not saved: {type(e).__name__}")
+
+    def _watch(self, number, minutes):
+        """The ring duration is over and this ring is still the current one: nobody answered."""
+        time.sleep(minutes * 60 + self.late)
+        with self.lock:
+            if number != self.ring_no:
+                return  # answered, stopped or rung again meanwhile
+        self._record("no_answer")
+        self._alert("no_answer", None, minutes)
 
     def _phones(self, person):
         """Which phones to alert, and whether that is everyone. Phones of people who left are
-        skipped. A person without any phone: everyone, as Home Assistant does."""
-        phones = push.phones()
-        if not phones:
-            return [], True
-        known = accounts.listing()
-        if not known:  # not copied from Home Assistant yet
-            return phones, True
-        phones = [p for p in phones if p["user"] in {a["id"] for a in known}]
-        user = next((a["id"] for a in known if person and a.get("entity") == person), None)
-        if user:
-            mine = [p for p in phones if p["user"] == user]
-            if mine or family.has_ha_phone(user):  # none here, but Home Assistant reaches them
-                return mine, False
-        return phones, True
+        skipped. A person without any phone: everyone, so the call isn't lost."""
+        known = {a["id"] for a in accounts.listing()}
+        phones = [p for p in push.phones() if p["user"] in known]
+        mine = [p for p in phones if person and p["user"] == person]
+        return (mine, False) if mine else (phones, True)
 
     def _alert(self, kind, person, minutes=0):
         at = int(time.time())

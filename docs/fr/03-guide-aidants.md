@@ -11,7 +11,7 @@ Les appels vidéo se font simplement avec un lien dans le navigateur (ou l'appli
 Sur la page de la famille, un menu mène à **Appel**, **Message**, **Photos** et **Réglages**. Dans **Réglages**, activez les notifications : les appels de la tablette arrivent alors aussi sur ce téléphone (sur iPhone, seulement une fois la page sur l'écran d'accueil ; les Réglages expliquent comment). Gardez l'appli Home Assistant pour l'instant : les appels arrivent dans les deux.
 
 ## Vos comptes
-L'administrateur ajoute chaque membre de la famille avec `./INSTALL.sh step family` (à refaire quand on veut pour ajouter quelqu'un). Cela crée votre compte Home Assistant et affiche un court message à vous envoyer : les liens, votre nom d'utilisateur et votre mot de passe. Les mêmes identifiants servent sur la page des photos. Vous pouvez changer votre mot de passe dans l'appli Home Assistant (votre profil).
+L'administrateur ajoute chaque membre de la famille avec `./INSTALL.sh step family` (à refaire quand on veut pour ajouter quelqu'un). Cela crée votre compte Home Assistant et affiche un court message à vous envoyer : les liens, votre nom d'utilisateur et votre mot de passe. Les mêmes identifiants servent sur la page des photos. Vous pouvez changer votre mot de passe dans l'appli Home Assistant (votre profil). Vous pouvez changer votre mot de passe sur la page de la famille : **Réglages > Changer mon mot de passe** (il change aussi dans Home Assistant). Oublié ? Demandez-en un nouveau à l'administrateur.
 
 Home Assistant s'ouvre sur le tableau de bord **NonnaHub** (aussi dans son menu latéral), pour tous les comptes. Tout y est : faire sonner la tablette, le lien de la salle vidéo, le message affiché sur la tablette et l'activité récente (appels, sonneries).
 

@@ -4,6 +4,7 @@
 #   INSTALL.bat             first install, or re-configure + restart
 #   INSTALL.bat step NAME   do or redo one setup step (basics, access, features, services, proxy,
 #                           homeassistant, family)
+#   INSTALL.bat password [NAME]  a new password for someone who is locked out (no NAME: list the accounts)
 #   INSTALL.bat status | update | links | logs [svc] | stop | ha-token
 #
 # The setup itself is Python (installer\wizard.py and steps.py, as on Linux). On first use this
@@ -251,6 +252,10 @@ switch ($Command) {
         if (-not (Get-Python)) { Stop-WithError "Steps need Python, which could not be downloaded. Check the internet connection and retry." }
         Invoke-Step step @Rest
     }
+    "password"   {
+        if (-not (Get-Python)) { Stop-WithError "This needs Python, which could not be downloaded. Check the internet connection and retry." }
+        Invoke-Step password @Rest
+    }
     "ha-token"   { if (Get-Python) { Invoke-Step step homeassistant } else { Read-HaToken } }
     "caddy"      { if (Get-Python) { Invoke-Step step proxy } else { Write-Warn "Copy docker\caddy\generated\edge.Caddyfile to your proxy and reload it." } }
     "status"     { Invoke-Compose ps; if (Get-Python) { Invoke-Step status } else { Test-Health } }
@@ -270,5 +275,5 @@ switch ($Command) {
     "links"      { Invoke-Wizard summary }
     "logs"       { Invoke-Compose logs -f --tail 100 @Rest }
     "stop"       { Invoke-Compose down }
-    default      { Get-Content $PSCommandPath | Select-Object -Skip 1 -First 8; exit 2 }
+    default      { Get-Content $PSCommandPath | Select-Object -Skip 1 -First 9; exit 2 }
 }

@@ -59,6 +59,9 @@
 .family .services { margin: 1rem 0; border-width: 1px; }
 .services .inside { padding: .2rem 1rem 1rem; }
 .services .buttons { margin-top: .6rem; }
+#confirm-form input { flex: 1 1 10rem; min-width: 0; }
+#password-form { display: grid; gap: .4rem; padding-top: 1rem; }
+#password-form .btn { margin-top: .8rem; }
 #lang { min-width: 12rem; }
 
 /* ---------------------------------------------------------------- phones: an app, not a sheet of

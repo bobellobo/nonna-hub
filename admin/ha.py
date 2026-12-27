@@ -86,14 +86,15 @@ class LoginError(RuntimeError):
 
 
 def login(username, password, mfa_code=None):
-    """HA's normal login flow (what its login page does) -> (access token, refresh token).
+    """HA's normal login flow (what its login page does) -> (access token, refresh token,
+    whether a two-factor code was needed).
     Raises LoginError: invalid_auth, invalid_code, mfa_required, login_failed."""
     code, flow = http("POST", "/auth/login_flow", {
         "client_id": CLIENT_ID, "handler": ["homeassistant", None], "redirect_uri": CLIENT_ID})
     if code != 200 or not isinstance(flow, dict) or "flow_id" not in flow:
         raise LoginError("login_failed", f"HTTP {code}")
     path = f"/auth/login_flow/{flow['flow_id']}"
-    step = {"username": username, "password": password}
+    step, mfa = {"username": username, "password": password}, False
     try:
         for _ in range(3):
             code, flow = http("POST", path, {"client_id": CLIENT_ID, **step})
@@ -107,7 +108,7 @@ def login(username, password, mfa_code=None):
             if flow.get("step_id") == "mfa":
                 if not mfa_code:
                     raise LoginError("mfa_required")
-                step = {"code": mfa_code}
+                step, mfa = {"code": mfa_code}, True
                 continue
             raise LoginError("login_failed", f"unexpected step {flow.get('step_id') or flow.get('type')}")
         else:
@@ -119,7 +120,7 @@ def login(username, password, mfa_code=None):
         "grant_type": "authorization_code", "code": auth_code, "client_id": CLIENT_ID})
     if code != 200 or not isinstance(tokens, dict):
         raise LoginError("login_failed", f"token HTTP {code}")
-    return tokens["access_token"], tokens.get("refresh_token")
+    return tokens["access_token"], tokens.get("refresh_token"), mfa
 
 
 def revoke(refresh_token):

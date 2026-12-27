@@ -31,7 +31,7 @@ MAX_SIDE, MAX_THUMB_SIDE = 4096, 640
 MAX_PHOTOS = 5000
 MIN_FREE = 500 * 1024 * 1024  # keep room for Home Assistant and the rest
 SESSION_DAYS = 90
-RECHECK = 600  # seconds between checks that the session's HA user still exists
+RECHECK = 600  # seconds between checks that the session's account still exists
 _lock = threading.Lock()
 
 
@@ -169,7 +169,8 @@ def file(photo_id, thumb=False):
 # ---------------------------------------------------------------- family sessions
 class Sessions:
     """Long sessions for family phones, kept on disk by hash. A session ends after SESSION_DAYS
-    without use, on logout, or once its Home Assistant user is gone (checked every RECHECK s)."""
+    without use, on logout, or once its account is gone (checked every RECHECK s) or
+    has a new password (opened before accounts.py's "since")."""
 
     def __init__(self, path=SESSIONS_FILE):
         self.path = path
@@ -200,7 +201,7 @@ class Sessions:
         with self.lock:
             self.items[self._key(token)] = {"user": user_id, "name": name, "admin": bool(admin),
                                             "expires": time.time() + SESSION_DAYS * 86400,
-                                            "checked": time.time()}
+                                            "checked": time.time(), "since": time.time()}
             self._save()
         return token
 

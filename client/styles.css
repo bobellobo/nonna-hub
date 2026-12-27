@@ -269,6 +269,8 @@ button.tile:active {
 
 .ring-screen h2 {
   margin: 0;
+  max-width: 100%;
+  overflow-wrap: break-word; /* the caller's name can be long */
   font-size: var(--n-fs-3xl);
   font-weight: 800;
 }

@@ -35,7 +35,7 @@ Ouvrez **Message**, écrivez le texte (255 caractères max) et touchez **Affiche
 - **Pour appeler la tablette (la faire sonner) :**
   1. Ouvrez **Appel** et touchez **Faire sonner la tablette**.
   2. Touchez **Rejoindre l'appel vidéo**.
-  3. La tablette sonne et affiche un grand bouton **Répondre**. Quand votre proche répond, vous recevez une notification ✅ et il vous rejoint. Sans réponse au bout de quelques minutes (3 par défaut), la sonnerie s'arrête et vous recevez une notification 📵.
+  3. La tablette sonne et affiche votre nom (« Luca vous appelle ! ») avec un grand bouton **Répondre**. Quand votre proche répond, vous recevez une notification ✅ et il vous rejoint. Sans réponse au bout de quelques minutes (3 par défaut), la sonnerie s'arrête et vous recevez une notification 📵 (vous seulement, pas toute la famille).
 - **Activité récente**, sur la même page, liste les derniers appels, sonneries et messages : chacun sait qui a donné des nouvelles.
 - Sur ordinateur, tout navigateur récent fonctionne. Sur téléphone, utilisez le navigateur ou l'appli Jitsi Meet avec l'adresse du serveur.
 

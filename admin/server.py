@@ -468,7 +468,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/note" and method == "GET":
             return self.send(200, {"note": tablet.note()})
         if path == "/api/incoming" and method == "GET":  # polled: is the family ringing?
-            return self.send(200, {"ringing": ALERTS.ringing(), "id": ALERTS.ring_id})
+            return self.send(200, ALERTS.incoming())
         if path == "/api/call-started" and method == "POST":  # the video call was opened on the tablet
             if env("ENABLE_MEET") == "1":
                 body = self.json_body()
@@ -588,7 +588,7 @@ class Handler(BaseHTTPRequestHandler):
             on = body.get("on")
             if not isinstance(on, bool):
                 return self.send(422, {"error": "invalid"})
-            ALERTS.ring(on, self.who(s))
+            ALERTS.ring(on, s["user"], self.who(s))
             log("tablet ringing from the family's page" if on else "tablet ringing stopped from the family's page")
             return self.send(200, {"ringing": on})
         if rest == "push/subscribe" and method == "POST":
@@ -740,7 +740,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(code, res)
         if rest == "tablet/ring" and method == "POST":
             on = bool(self.json_body().get("on"))
-            ALERTS.ring(on, self.who(session))
+            ALERTS.ring(on, session["user"], self.who(session))
             log("tablet ringing from the dashboard" if on else "tablet ringing stopped from the dashboard")
             return self.send(200, {"ringing": on})
         parts = rest.split("/")  # family / <account id> / photo|tablet|remove|password|rename

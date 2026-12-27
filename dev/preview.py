@@ -139,8 +139,9 @@ ACTIVITY = [("answered", "", "", 1500), ("ring", "Marie Rossi", "", 1530), ("cal
             ("call", "", "", 180000)]
 
 DEFAULT_FAMILY = {"session": True, "ringing": False, "meet": True, "up": True, "photos": True, "list": "family", "upload": "ok",
-                  "activity": True}
-FAMILY = {"default": {}, "login": {"session": False}, "ringing": {"ringing": True}, "nomeet": {"meet": False},
+                  "activity": True, "ring_end": "no_answer"}
+FAMILY = {"default": {}, "login": {"session": False}, "ringing": {"ringing": True}, "answers": {"ring_end": "answered"},
+          "nomeet": {"meet": False},
           "down": {"up": False}, "quiet": {"activity": False}, "nophotos": {"photos": False}, "empty": {"list": "none"},
           "full": {"upload": "disk_full"}, "offline": {"upload": "offline"}}
 
@@ -149,6 +150,7 @@ SCENARIO_HELP = {
         "default": "Logged in as Marie Rossi, five photos (two hers). No push key: notifications can't be used",
         "login": "Not logged in. Same test users as the dashboard",
         "ringing": "The tablet is ringing",
+        "answers": "Press Call: the tablet answers after 6 seconds (in the others nobody answers)",
         "nomeet": "Video calls turned off: no ringing, no call link",
         "down": "The server stops answering once the page is open: no message, no ringing",
         "quiet": "Just installed: no recent activity",
@@ -578,18 +580,28 @@ def family_api(h, method, rest, sc, lang, senior):
     if rest.startswith("tablet") and not sc["up"]:
         return h.send(502, b"", "text/plain")
     if rest == "tablet" and method == "GET":
-        return h.json(200, {"note": NOTES[lang], "ringing": sc["ringing"], "note_max": tablet.NOTE_MAX,
+        now, rang = time.time(), h.cookies().get("pv_ring", "")  # when Call was pressed (below)
+        rang = int(rang) if rang.isdigit() and now - int(rang) < 120 else 0
+        ringing = sc["ringing"] or bool(rang) and now - rang < 6
+        activity = [(k, by, to, a) for k, by, to, a in ACTIVITY if sc["activity"]]
+        if rang:
+            activity.insert(0, ("ring", "Marie Rossi", "", int(now) - rang))
+            if not ringing:
+                activity.insert(0, (sc["ring_end"], "", "", int(now) - rang - 6))
+        elif ringing:
+            activity.insert(0, ("ring", "Luca Rossi", "", 42))
+        return h.json(200, {"note": NOTES[lang], "ringing": ringing, "note_max": tablet.NOTE_MAX,
                             "ring_minutes": 3, "meet": sc["meet"],
                             "meet_url": "https://meet.example.com/preview" if sc["meet"] else "",
-                            "activity": [{"at": int(time.time()) - a, "kind": k, "by": by, "to": to}
-                                         for k, by, to, a in ACTIVITY if sc["activity"]]})
+                            "activity": [{"at": int(now) - a, "kind": k, "by": by, "to": to} for k, by, to, a in activity]})
     if rest == "tablet/note" and method == "POST":
         note = " ".join(str(h.body_json().get("note", "")).split())
         if len(note) > tablet.NOTE_MAX:
             return h.json(422, {"error": "note_long"})
         return h.json(200, {"note": note})
     if rest == "tablet/ring" and method == "POST":
-        return h.json(200, {"ringing": bool(h.body_json().get("on"))})
+        on = bool(h.body_json().get("on"))
+        return h.json(200, {"ringing": on}, {"Set-Cookie": f"pv_ring={int(time.time()) if on else 0}; Path=/family"})
     if not sc["photos"]:
         return h.json(403, {"error": "photos_off"})
     if rest == "photos" and method == "GET":

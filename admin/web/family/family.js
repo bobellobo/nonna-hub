@@ -13,9 +13,9 @@
       throttled: "Too many attempts. Try again in {s} seconds.",
       offline: "No answer from the server: check your connection and try again.", error: "Something went wrong ({e}).",
 
-      ring_title: "Call {senior}", ring_on: "Ring the tablet", ring_off: "Stop ringing", join: "Join the video call",
+      ring_on: "Call", ring_again: "Call again", ring_off: "Stop", join_key: "Join", join: "Join the video call",
       ring_help: "The tablet rings for up to {min} min. Join the video call to talk as soon as {senior} answers.",
-      ringing: "The tablet is ringing…", ring_ended: "The tablet stopped ringing. If {senior} answered, join the call.",
+      ringing: "The tablet is ringing…", answered: "{senior} answered: join the call.", no_answer: "No answer",
       call_now: "{senior} is in the video call.", meet_off: "Video calls are turned off.",
       activity: "Recent activity", act_call: "{senior} called the family", act_call_to: "{senior} called {to}",
       act_ring: "{by} rang the tablet", act_ring_stopped: "{by} stopped the ringing", act_answered: "{senior} answered",
@@ -64,9 +64,9 @@
       throttled: "Trop de tentatives. Réessayez dans {s} secondes.",
       offline: "Le serveur ne répond pas : vérifiez votre connexion et réessayez.", error: "Une erreur s'est produite ({e}).",
 
-      ring_title: "Appeler {senior}", ring_on: "Faire sonner la tablette", ring_off: "Arrêter la sonnerie", join: "Rejoindre l'appel vidéo",
+      ring_on: "Appeler", ring_again: "Rappeler", ring_off: "Arrêter", join_key: "Rejoindre", join: "Rejoindre l'appel vidéo",
       ring_help: "La tablette sonne pendant {min} min au plus. Rejoignez l'appel vidéo pour parler dès que {senior} répond.",
-      ringing: "La tablette sonne…", ring_ended: "La tablette ne sonne plus. Si {senior} a répondu, rejoignez l'appel.",
+      ringing: "La tablette sonne…", answered: "{senior} a répondu : rejoignez l'appel.", no_answer: "Pas de réponse",
       call_now: "{senior} est dans l'appel vidéo.", meet_off: "Les appels vidéo sont désactivés.",
       activity: "Activité récente", act_call: "{senior} a appelé la famille", act_call_to: "{senior} a appelé {to}",
       act_ring: "{by} a fait sonner la tablette", act_ring_stopped: "{by} a arrêté la sonnerie", act_answered: "{senior} a répondu",
@@ -125,7 +125,10 @@
   let tablet = null;       // the last answer of api/tablet
   let tabletPoll = null;
   let tabletTurn = 0;      // an answer asked for before the last ring or note change is ignored
-  let ringState = "";      // "", "ringing", "ring_ended" or "call_now" (opened from a call's notification)
+  let ringState = "";      // "", "ringing", "answered", "no_answer" or "call_now" (opened from a call's notification)
+  let ringSince = 0;       // when it started ringing (ms)
+  let ringTimer = null;    // shows for how long
+  let settleUntil = 0;     // a ring just ended: the tablet may still have answered it (ms)
   let noteTouched = false; // being written: a refresh must not replace it
 
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -208,6 +211,7 @@
   function showLogin() {
     clearTimeout(poll);
     clearTimeout(tabletPoll);
+    clearInterval(ringTimer);
     tabletTurn++;
     tablet = null;
     ringState = "";
@@ -294,21 +298,33 @@
   function drawTablet() {
     drawNote();
     const ringing = !!tablet && tablet.ringing;
-    const inCall = ringState !== ""; // joining is then the thing to do
+    const joining = ["ringing", "answered", "call_now"].includes(ringState); // joining is then the thing to do
+    const link = (tablet && tablet.meet_url) || "";
+    const name = fmt("{senior}");
+    $("call").dataset.state = ringState;
+    $("call-face").textContent = Array.from(name)[0].toUpperCase();
+    $("call-name").textContent = name;
     $("ring-state").textContent = ringState ? fmt(t[ringState]) : "";
-    $("ring-help").textContent = tablet ? fmt(t.ring_help, { min: tablet.ring_minutes }) : "";
+    $("ring-help").textContent = tablet && !["answered", "call_now"].includes(ringState) ? fmt(t.ring_help, { min: tablet.ring_minutes }) : "";
     $("ring-on").hidden = ringing;
     $("ring-on").disabled = !tablet;
-    $("ring-on").classList.toggle("ghost", inCall);
+    $("ring-on").className = "key " + (joining ? "again" : "go");
+    $("ring-on-text").textContent = ringState ? t.ring_again : t.ring_on;
     $("ring-off").hidden = !ringing;
     $("ring-off").disabled = false;
-    const join = $("join");
-    join.hidden = !(tablet && tablet.meet_url);
-    if (!join.hidden) join.href = tablet.meet_url;
-    join.classList.toggle("go", inCall);
-    join.classList.toggle("ghost", !inCall);
-    join.style.order = inCall ? "-1" : "";
+    [["join", joining], ["join-quiet", !joining]].forEach(([id, shown]) => {
+      $(id).hidden = !(link && shown);
+      if (link) $(id).href = link;
+    });
+    clearInterval(ringTimer);
+    ringTimer = ringing ? setInterval(drawRingTime, 1000) : null;
+    drawRingTime();
     drawActivity();
+  }
+
+  function drawRingTime() {
+    const s = Math.max(0, Math.floor((Date.now() - ringSince) / 1000));
+    $("ring-time").textContent = ringTimer ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : "";
   }
 
   // Calls, rings and messages, newest first.
@@ -323,14 +339,29 @@
     }));
   }
 
+  // How the last ring ended, from the recent activity. "No answer" is only recorded there a few
+  // seconds after the ring: until then, a ring that is over counts as not answered.
+  function ringOutcome() {
+    const last = (tablet.activity || []).find((x) => ["ring", "ring_stopped", "answered", "no_answer"].includes(x.kind));
+    return last && last.kind === "answered" ? "answered" : last && last.kind === "ring_stopped" ? "" : "no_answer";
+  }
+
   function setRinging(value, byMe) {
-    if (value) ringState = "ringing";
-    else if (byMe) ringState = "";
-    else if (ringState === "ringing") ringState = "ring_ended"; // answered, or nobody came
+    if (value) {
+      if (ringState !== "ringing") {
+        const last = byMe ? null : (tablet.activity || []).find((x) => x.kind === "ring");
+        ringSince = last ? last.at * 1000 : Date.now();
+      }
+      ringState = "ringing";
+    } else if (byMe) ringState = "";
+    else if (ringState === "ringing") {
+      ringState = ringOutcome();
+      settleUntil = Date.now() + 15000;
+    } else if (ringState === "no_answer" && ringOutcome() === "answered") ringState = "answered"; // just in time
     tablet.ringing = value;
   }
 
-  // Again every 3 seconds while it rings, 20 otherwise (someone else may ring it), never in the background.
+  // Again every 3 seconds while it rings and just after, 20 otherwise (someone else may ring it), never in the background.
   async function loadTablet() {
     clearTimeout(tabletPoll);
     const turn = ++tabletTurn;
@@ -350,7 +381,7 @@
     $("ring-error").textContent = error;
     if (error) showNoteState(error, false);
     else if ($("note-state").classList.contains("badline")) showNoteState("", true);
-    if (!document.hidden) tabletPoll = setTimeout(loadTablet, tablet && tablet.ringing ? 3000 : 20000);
+    if (!document.hidden) tabletPoll = setTimeout(loadTablet, (tablet && tablet.ringing) || Date.now() < settleUntil ? 3000 : 20000);
   }
 
   function showNoteState(text, ok) {
@@ -669,11 +700,11 @@
     }
     $("ring-on").onclick = () => ring(true);
     $("ring-off").onclick = () => ring(false);
-    $("join").addEventListener("click", () => {
+    ["join", "join-quiet"].forEach((id) => $(id).addEventListener("click", () => {
       if (ringState === "ringing") return; // still ringing: keep following it
       ringState = "";
       setTimeout(drawTablet, 0); // once the link has opened
-    });
+    }));
     $("note-form").addEventListener("submit", (ev) => { ev.preventDefault(); saveNote($("note-input").value); });
     $("note-clear").onclick = () => saveNote("");
     $("note-input").addEventListener("input", () => {

@@ -92,7 +92,7 @@ MANY = ["Marie", "Luca", "Sophie", "Paul", "Emma", "Hugo", "Chiara", "Léonard D
 # Tablet scenarios: what /config.json and /api/* answer. Unset keys take DEFAULT_TABLET's.
 DEFAULT_TABLET = {"note": "default", "contacts": "family", "ringing": False, "ring_by": "Luca Rossi", "api": "ok",
                   "slides": "family", "meet": True, "photos": True, "jitsi": "ok", "cache": None,
-                  "show_call": True, "note_size": "normal", "tablet_lang": "", "seen": False}
+                  "show_call": True, "note_size": "normal", "tablet_lang": "", "seen": False, "call": "answered"}
 TABLET = {
     "default": {},
     "nonote": {"note": ""},
@@ -105,6 +105,10 @@ TABLET = {
     "ringing": {"ringing": True},
     "ringinglong": {"ringing": True, "ring_by": "Léonard Delacroix-Fontaine"},
     "ringingnoname": {"ringing": True, "ring_by": ""},
+    "noanswer": {"call": "no_answer"},
+    "declined": {"call": "declined"},
+    "nophone": {"call": "no_phone"},
+    "ringingout": {"call": "calling"},
     "offline": {"api": "down", "cache": "note"},
     "unpaired": {"api": "unpaired"},
     "nophotos": {"slides": "none"},
@@ -139,13 +143,14 @@ FAMILY_PHOTOS = [("s1", "Marie Rossi", 600, True), ("s2", "Luca", 5400, False), 
                ("s4", "Marie Rossi", 86400 * 6, True), ("s5", "Luca", 86400 * 9, False)]
 
 # (kind, by, to, seconds ago): see admin/tablet.py
-ACTIVITY = [("answered", "", "", 1500), ("ring", "Marie Rossi", "", 1530), ("call", "", "Luca Rossi", 9000),
+ACTIVITY = [("call_missed", "", "", 900), ("call", "", "", 1080), ("answered", "", "", 1500), ("ring", "Marie Rossi", "", 1530), ("call_answered", "Luca Rossi", "", 8990), ("call", "", "Luca Rossi", 9000),
             ("note", "Sophie Martin", "", 20000), ("no_answer", "", "", 90000), ("ring", "Luca Rossi", "", 90200),
             ("call", "", "", 180000)]
 
 DEFAULT_FAMILY = {"session": True, "ringing": False, "meet": True, "up": True, "photos": True, "list": "family", "upload": "ok",
-                  "activity": True, "ring_end": "no_answer", "seen": False, "mine": False}
+                  "activity": True, "ring_end": "no_answer", "seen": False, "mine": False, "incoming": False}
 FAMILY = {"default": {}, "login": {"session": False}, "ringing": {"ringing": True}, "answers": {"ring_end": "answered"},
+          "incoming": {"incoming": True},
           "nomeet": {"meet": False}, "noteseen": {"seen": True}, "mynote": {"mine": True},
           "down": {"up": False}, "quiet": {"activity": False}, "nophotos": {"photos": False}, "empty": {"list": "none"}, "manyphotos": {"list": "many"},
           "full": {"upload": "disk_full"}, "offline": {"upload": "offline"}}
@@ -156,6 +161,7 @@ SCENARIO_HELP = {
         "login": "Not logged in. Same test users as the dashboard",
         "ringing": "The tablet is ringing",
         "answers": "Press Call: the tablet answers after 6 seconds (in the others nobody answers)",
+        "incoming": "The tablet is calling the family: Answer or Decline (it calls again 15 seconds later)",
         "nomeet": "Video calls turned off: no ringing, no call link",
         "down": "The server stops answering once the page is open: no message, no ringing",
         "quiet": "Just installed: no recent activity",
@@ -168,7 +174,11 @@ SCENARIO_HELP = {
         "offline": "Every photo fails as if the phone had no connection",
     },
     "tablet": {
-        "default": "Family note, four people to call (three with a photo), 42 photos",
+        "noanswer": "Video call: nobody answers (after 6 seconds)",
+        "declined": "Video call: the person called declines (after 4 seconds)",
+        "nophone": "Video call: nobody in the family has notifications on",
+        "ringingout": "Video call: the phones ring until Hang up is pressed",
+        "default": "Calls are answered after 4 seconds. Family note, four people to call (three with a photo), 42 photos",
         "nonote": "No family note (fresh tablet, nothing cached)",
         "stalenote": "Note removed in the dashboard, an old note cached on the tablet (replaced by the default text once the hub answers)",
         "longnote": "A note near the 255-character limit",
@@ -349,7 +359,17 @@ def tablet_api(h, method, path, sc, lang):
     m = re.fullmatch(r"/api/contacts/([\w-]+)/photo", path)
     if m and method == "GET":
         return h.send(200, avatar(m.group(1)), "image/png")
-    if path in ("/api/hello", "/api/call-started") and method == "POST":
+    if path == "/api/call" and method == "POST":  # the ID says who and when: nothing is stored
+        who = h.body_json().get("person")
+        name = next((c["name"] for c in contacts_for(sc["contacts"]) if c["id"] == who), "")
+        return h.json(200, {"id": f"{int(time.time() * 1000)}.{name}", "to": name, "by": "",
+                            "state": "no_phone" if sc["call"] == "no_phone" else "calling"})
+    if path == "/api/call/state" and method == "POST":
+        at, _, name = str(h.body_json().get("id", "")).partition(".")
+        age = time.time() - int(at) / 1000 if at.isdigit() else 0
+        state = sc["call"] if age > (6 if sc["call"] == "no_answer" else 4) else "calling"
+        return h.json(200, {"state": state, "by": (name or "Luca Rossi") if state == "answered" else name if state == "declined" else ""})
+    if path in ("/api/hello", "/api/call-started", "/api/call/cancel") and method == "POST":
         return h.send(204, b"", "text/plain")
     if path == "/api/settings" and method == "GET":
         return h.json(200, {"seniorName": "", "lang": sc["tablet_lang"], "showCall": sc["show_call"],
@@ -602,6 +622,11 @@ def family_api(h, method, rest, sc, lang, senior):
         rang = int(rang) if rang.isdigit() and now - int(rang) < 120 else 0
         ringing = sc["ringing"] or bool(rang) and now - rang < 6
         activity = [(k, by, to, a) for k, by, to, a in ACTIVITY if sc["activity"]]
+        incoming = sc["incoming"] and "pv_call" not in h.cookies()
+        if sc["incoming"]:
+            activity.insert(0, ("call", "", "", 5))
+            if h.cookies().get("pv_call") == "answer":
+                activity.insert(0, ("call_answered", "Marie Rossi", "", 1))
         if sc["seen"]:
             activity.insert(0, ("note_seen", "", "Sophie Martin", 420))
         if rang:
@@ -614,6 +639,7 @@ def family_api(h, method, rest, sc, lang, senior):
                             "note_by": "Marie Rossi" if sc["mine"] else "Sophie Martin", "note_mine": sc["mine"], "ringing": ringing, "note_max": tablet.NOTE_MAX,
                             "ring_minutes": 3, "meet": sc["meet"],
                             "meet_url": "https://meet.example.com/preview" if sc["meet"] else "",
+                            "incoming": {"id": str(int(now) // 15), "everyone": True} if incoming else None,
                             "activity": [{"at": int(now) - a, "kind": k, "by": by, "to": to, **({"text": NOTES[lang]} if k == "note" else {})}
                                          for k, by, to, a in activity]})
     if rest == "tablet/note" and method == "POST":
@@ -621,6 +647,8 @@ def family_api(h, method, rest, sc, lang, senior):
         if len(note) > tablet.NOTE_MAX:
             return h.json(422, {"error": "note_long"})
         return h.json(200, {"note": note})
+    if rest in ("call/answer", "call/decline") and method == "POST":
+        return h.json(200, {"ok": True}, {"Set-Cookie": f"pv_call={rest[5:]}; Path=/family; Max-Age=15"})
     if rest == "tablet/ring" and method == "POST":
         on = bool(h.body_json().get("on"))
         return h.json(200, {"ringing": on}, {"Set-Cookie": f"pv_ring={int(time.time()) if on else 0}; Path=/family"})
@@ -663,7 +691,7 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
-        if not self.path.startswith(("/api/hello", "/api/incoming")):  # polled: too chatty
+        if not self.path.startswith(("/api/hello", "/api/incoming", "/api/call/state")):  # polled: too chatty
             sys.stderr.write("%s %s\n" % (time.strftime("%H:%M:%S"), fmt % args))
 
     def send(self, code, body=b"", ctype="application/json", headers=None):
@@ -712,7 +740,8 @@ class Handler(BaseHTTPRequestHandler):
         keep = urllib.parse.urlencode({k: q[k][0] for k in ("s", "lang", "name") if k in q})
         html = path.read_text(encoding="utf-8")
         html = html.replace("<head>", "<head>\n" + inject_head, 1).replace("</body>", inject_body + "\n</body>", 1)
-        h = {"Set-Cookie": f"{cookie}={urllib.parse.quote(keep)}; Path={cookie_path}; SameSite=Lax"}
+        # Not for a HEAD: the tablet's update check asks for "./", without the scenario.
+        h = {"Set-Cookie": f"{cookie}={urllib.parse.quote(keep)}; Path={cookie_path}; SameSite=Lax"} if self.command == "GET" else {}
         h.update(headers or {})
         self.send(200, html.encode(), "text/html; charset=utf-8", h)
 

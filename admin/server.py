@@ -131,7 +131,7 @@ S = State()
 FAMILY = photos.Sessions()
 PUSH_TESTS = push.Tests(log)
 ALERTS = alerts.Alerts(log, settings.senior, settings.ring_minutes, settings.answered_to,
-                       lambda: env("HUB_URL"))
+                       lambda: env("HUB_URL"), lambda: env("TABLET_MEET_URL"))
 
 
 def family_session(token):
@@ -249,7 +249,7 @@ def api_family_tablet(user):
     """The family's page: never the start link."""
     meet = env("ENABLE_MEET") == "1"
     return {**tablet_state(), **tablet.note_state(user), "meet": meet, "meet_url": env("TABLET_MEET_URL") if meet else "",
-            "activity": tablet.activity()}
+            "incoming": ALERTS.calling(user) if meet else None, "activity": tablet.activity()}
 
 
 def api_photos(page):
@@ -488,10 +488,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         if path == "/api/incoming" and method == "GET":  # polled: is the family ringing?
             return self.send(200, ALERTS.incoming())
+        if path == "/api/call" and method == "POST":  # rings the family's phones
+            if env("ENABLE_MEET") != "1":
+                return self.send(403, {"error": "meet_off"})
+            return self.send(200, ALERTS.place(self.json_body().get("person")))
+        if path == "/api/call/state" and method == "POST":  # polled while they ring
+            return self.send(200, ALERTS.call_state(self.json_body().get("id")))
+        if path == "/api/call/cancel" and method == "POST":
+            ALERTS.cancel(self.json_body().get("id"))
+            return self.send(204)
         if path == "/api/call-started" and method == "POST":  # the video call was opened on the tablet
             if env("ENABLE_MEET") == "1":
                 body = self.json_body()
-                ALERTS.call(body.get("person"), body.get("answered") is True)
+                if body.get("answered") is True:
+                    ALERTS.ring_answered()
+                else:  # a tablet page from before /api/call, until it reloads itself
+                    ALERTS.place(body.get("person"), polled=False)
             return self.send(204)
         if path == "/api/contacts" and method == "GET":
             return self.send(200, people.contacts())
@@ -639,9 +651,19 @@ class Handler(BaseHTTPRequestHandler):
             on = body.get("on")
             if not isinstance(on, bool):
                 return self.send(422, {"error": "invalid"})
+            if on and ALERTS.answer(s["user"], self.who(s)):  # they are calling each other
+                return self.send(200, {"ringing": False, "answered": True})
             ALERTS.ring(on, s["user"], self.who(s))
             log("tablet ringing from the family's page" if on else "tablet ringing stopped from the family's page")
             return self.send(200, {"ringing": on})
+        if rest == "call/answer" and method == "POST":  # the tablet's call, on the page or its notification
+            if not isinstance(body.get("id"), str) or not ALERTS.answer(s["user"], self.who(s), body["id"], body.get("endpoint")):
+                return self.send(409, {"error": "call_over"})
+            log("the tablet's call was answered")
+            return self.send(200, {"ok": True})
+        if rest == "call/decline" and method == "POST":
+            ALERTS.decline(s["user"], self.who(s), body.get("id"), body.get("endpoint"))
+            return self.send(200, {"ok": True})
         if rest == "push/subscribe" and method == "POST":
             try:
                 push.subscribe(s["user"], s["name"], body.get("subscription"), body.get("device", ""),

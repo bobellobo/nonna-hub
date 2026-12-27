@@ -8,7 +8,7 @@ On the tablet, the family's latest note and two big buttons:
 
 | | |
 |---|---|
-| **Video call** | Pick who to call (or everyone); their phones ring with a notification that opens the call. |
+| **Video call** | Pick who to call (or everyone); their phones ring, and the video call opens once someone answers. |
 | **Photos** | Full-screen slideshow of the photos the family sends from their phones (a web page, no app), with a big Home button. |
 
 Under the hood: [Caddy](https://caddyserver.com) (web server and HTTPS), a small server of its own (the family app with its notifications, the admin dashboard, accounts and photos), and [Jitsi Meet](https://jitsi.org) (video). Everything runs in Docker on your own hardware: a home mini-PC/NUC, an old laptop, or a small VPS.

@@ -179,7 +179,7 @@ button.tile:active {
 }
 
 /* ---- full-screen layers share this */
-.pick-screen, .ring-screen, .call-screen, .photos-screen, .unpaired-screen {
+.pick-screen, .ring-screen, .calling-screen, .call-screen, .photos-screen, .unpaired-screen {
   position: fixed;
   inset: 0;
 }
@@ -307,6 +307,39 @@ button.tile:active {
 
 @keyframes ring-pulse { 50% { transform: scale(1.04); } }
 @keyframes ring-shake { 10%, 30% { transform: rotate(-12deg); } 20%, 40% { transform: rotate(12deg); } 50% { transform: none; } }
+
+/* ---- calling the family: their phones ring, or nobody answered */
+.calling-screen {
+  z-index: 42;
+  background: var(--n-call);
+  color: var(--n-on-colour);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--n-s5);
+  padding: var(--n-s5);
+  text-align: center;
+}
+.calling-screen[data-state=over] { background: #0f172a; }
+.calling-screen h2 {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  white-space: pre-line;
+  font-size: var(--n-fs-3xl);
+  line-height: 1.25;
+}
+.calling-face {
+  width: min(11rem, 30vh); height: min(11rem, 30vh);
+  font-size: min(4rem, 11vh);
+  border: 4px solid rgba(255, 255, 255, 0.85);
+}
+.calling-screen[data-state=calling] .calling-face { animation: calling-wave 1.8s ease-out infinite; }
+.calling-screen .call-hangup { flex: none; width: min(100%, 30rem); }
+.calling-retry { animation: none; }
+.calling-screen .ring-dismiss { margin-top: 0; }
+@keyframes calling-wave { from { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55); } to { box-shadow: 0 0 0 2.2rem rgba(255, 255, 255, 0); } }
 
 /* ---- video call: Jitsi's frame, a status line and our own large Hang up button */
 .call-screen {

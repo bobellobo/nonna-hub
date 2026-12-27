@@ -17,12 +17,13 @@ L'administrateur crée un compte pour chaque membre de la famille (dans le table
 Faites-le sur chaque téléphone qui doit sonner. Pour un test complet, appuyez sur **Appel vidéo** sur la tablette.
 
 Vous êtes prévenu quand :
-- 📞 la tablette appelle : touchez la notification, puis **Rejoindre** ;
+- 📞 la tablette appelle : le téléphone est alerté de nouveau toutes les 20 secondes jusqu'à ce que quelqu'un réponde (pendant 3 minutes par défaut). Touchez **Répondre**, ou la notification pour ouvrir l'appli et répondre là ;
+- 📵 vous avez manqué son appel : touchez la notification pour rappeler ;
 - ✅ la tablette a répondu à une sonnerie ;
-- 📵 elle a sonné sans réponse (3 minutes par défaut) : touchez la notification pour refaire sonner ;
+- 📵 vous avez fait sonner la tablette et personne n'a répondu (3 minutes par défaut) : touchez la notification pour refaire sonner ;
 - 👀 votre proche a appuyé sur **OK** pour votre message (vous seulement recevez celle-ci).
 
-Pour éviter une rafale d'alertes, le même appel relancé dans les 30 secondes n'est pas notifié deux fois.
+**Sonner comme un vrai appel :** une appli web ne peut jouer que le son de notification du téléphone. Sur Android, choisissez une sonnerie longue comme son de notification de NonnaHub, et c'est proche d'un vrai appel. Sur iPhone, le son ne peut pas être changé. Les étapes sont dans **Réglages > Sonner comme un vrai appel**.
 
 ## Écrire le message affiché sur la tablette
 Ouvrez **Message**, écrivez le texte (255 caractères max) et touchez **Afficher sur la tablette**. La tablette l'affiche en moins d'une minute, sous « Mot de » et votre nom. L'activité récente (page **Appel**) garde les derniers messages, avec leur auteur.
@@ -35,7 +36,7 @@ Sur la tablette, votre proche peut toucher **OK, j'ai vu** à côté de votre no
 3. En dessous se trouvent toutes les photos de la tablette, des plus récentes aux plus anciennes, 12 par page. Sous chacune des vôtres, **Ajouter un mot** ou **Modifier le mot** change le mot de cette photo (enregistrez-le vide pour le retirer). Pour en supprimer parmi les vôtres, touchez **Sélectionner**, touchez-les (sur plusieurs pages si besoin), puis **Supprimer**. L'administrateur peut supprimer n'importe quelle photo depuis le tableau de bord d'administration (**Photos**).
 
 ## Appels vidéo
-- **Quand la tablette vous appelle :** vous recevez la notification 📞 : touchez-la pour rejoindre l'appel. Quand votre proche appuie sur **Appel vidéo**, la tablette affiche les membres de la famille avec leur photo, et **Toute la famille**. Si votre proche vous choisit, seuls vos téléphones sont prévenus ; **Toute la famille** prévient tout le monde. Une personne dont le téléphone n'a pas encore les notifications ne peut pas être appelée seule : un appel vers elle prévient tout le monde.
+- **Quand la tablette vous appelle :** votre téléphone est alerté plusieurs fois de suite, et l'appli affiche un grand écran avec **Répondre** et **Refuser**. Votre proche voit « Appel en cours… » et n'entre dans l'appel vidéo qu'une fois que quelqu'un a répondu. Quand il appuie sur **Appel vidéo**, la tablette affiche les membres de la famille avec leur photo, et **Toute la famille**. Si votre proche vous choisit, seuls vos téléphones sonnent ; **Toute la famille** fait sonner tout le monde, et la première personne qui répond prend l'appel (les autres téléphones s'arrêtent, et chacun peut encore rejoindre). **Refuser** indique à la tablette que vous ne pouvez pas parler pour le moment ; dans un appel à toute la famille, cela n'arrête que vos téléphones. Une personne dont le téléphone n'a pas encore les notifications ne peut pas être appelée seule : un appel vers elle fait sonner tout le monde.
 - **Pour appeler la tablette (la faire sonner) :**
   1. Ouvrez **Appel** et touchez le bouton vert **Appeler**, suivi du nom de votre proche.
   2. Touchez **Rejoindre** pour ouvrir l'appel vidéo et y attendre. **Arrêter** coupe la sonnerie.

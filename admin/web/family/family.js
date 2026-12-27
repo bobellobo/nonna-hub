@@ -22,7 +22,22 @@
       act_no_answer: "No answer", act_note: "{by} changed the message",
       act_note_text: "Note from {by}: “{text}”", act_note_removed: "{by} removed the message",
       act_note_seen: "{senior} has seen the message", act_note_seen_to: "{senior} has seen {to}'s note",
+      act_call_answered: "{by} answered {senior}", act_call_missed: "Nobody answered {senior}",
+      act_call_declined: "Nobody could answer {senior}", act_call_declined_by: "{by} couldn't answer {senior}",
       callout: "This phone doesn't ring yet when {senior} calls.",
+      in_call: "{senior} is calling you", in_call_all: "{senior} is calling the family", answer: "Answer", decline: "Decline",
+      call_over: "The call is over: {senior} is no longer waiting.",
+      tone_title: "Make it ring like a call",
+      tone_android: "The phone plays its usual notification sound, again and again. With a ringtone instead, it sounds like a real call. The names vary from one phone to another.",
+      tone_android_steps: ["Install NonnaHub on the home screen first, if it isn't.",
+        "Open the phone's settings, then Apps, NonnaHub (or your browser), Notifications.",
+        "Open the category in the list, then Sound, and choose a long ringtone.",
+        "To hear it in Do Not Disturb too, allow it there (“Override Do Not Disturb”).",
+        "Under Battery, choose “Unrestricted”, so that calls arrive without delay."],
+      tone_ios: "An iPhone plays its usual notification sound, again and again: it can't be changed. To be sure to hear it:",
+      tone_ios_steps: ["In Settings, Notifications, NonnaHub: turn on Sounds and Lock Screen, and choose persistent banners.",
+        "In Settings, Focus: add NonnaHub to the apps allowed in each mode you use.",
+        "Leave the phone out of silent mode when you expect a call."],
 
       note_title: "Message on the tablet", note_help: "{senior} sees it on the home screen with your name, within a minute.",
       note_save: "Show on the tablet", note_clear: "Remove the message", note_count: "{n} / {max}",
@@ -82,7 +97,22 @@
       act_no_answer: "Pas de réponse", act_note: "{by} a changé le message",
       act_note_text: "Mot de {by} : « {text} »", act_note_removed: "{by} a retiré le message",
       act_note_seen: "{senior} a vu le message", act_note_seen_to: "{senior} a vu le mot de {to}",
+      act_call_answered: "{by} a répondu à {senior}", act_call_missed: "Personne n'a répondu à {senior}",
+      act_call_declined: "Personne ne pouvait répondre à {senior}", act_call_declined_by: "{by} ne pouvait pas répondre à {senior}",
       callout: "Ce téléphone ne sonne pas encore quand {senior} appelle.",
+      in_call: "{senior} vous appelle", in_call_all: "{senior} appelle la famille", answer: "Répondre", decline: "Refuser",
+      call_over: "L'appel est terminé : {senior} n'attend plus.",
+      tone_title: "Sonner comme un vrai appel",
+      tone_android: "Le téléphone joue son bruit de notification habituel, plusieurs fois de suite. Avec une sonnerie à la place, on croirait un vrai appel. Les noms varient d'un téléphone à l'autre.",
+      tone_android_steps: ["Installez d'abord NonnaHub sur l'écran d'accueil, si ce n'est pas fait.",
+        "Ouvrez les paramètres du téléphone, puis Applications, NonnaHub (ou votre navigateur), Notifications.",
+        "Ouvrez la catégorie de la liste, puis Son, et choisissez une sonnerie longue.",
+        "Pour l'entendre aussi en mode Ne pas déranger, autorisez-la à cet endroit (« Ignorer Ne pas déranger »).",
+        "Dans Batterie, choisissez « Sans restriction », pour que les appels arrivent sans retard."],
+      tone_ios: "Un iPhone joue son bruit de notification habituel, plusieurs fois de suite : on ne peut pas le changer. Pour être sûr de l'entendre :",
+      tone_ios_steps: ["Dans Réglages, Notifications, NonnaHub : activez Sons et Écran verrouillé, et choisissez les bannières persistantes.",
+        "Dans Réglages, Concentration : ajoutez NonnaHub aux apps autorisées dans chaque mode que vous utilisez.",
+        "Ne laissez pas le téléphone en silencieux quand vous attendez un appel."],
 
       note_title: "Message sur la tablette", note_help: "{senior} le voit sur l'écran d'accueil avec votre nom, d'ici une minute.",
       note_save: "Afficher sur la tablette", note_clear: "Retirer le message", note_count: "{n} / {max}",
@@ -147,6 +177,9 @@
   let ringSince = 0;       // when it started ringing (ms)
   let ringTimer = null;    // shows for how long
   let settleUntil = 0;     // a ring just ended: the tablet may still have answered it (ms)
+  let incoming = "";       // the tablet's call shown over the page (its ID)
+  let handled = "";        // the last one answered or declined here: not shown again
+  let ringtone = null;     // the sound of that screen
   let upload = null;       // the photos being sent, or how it went: {files, done, sent, ids, failed: [{file, why}], running}
   let noteTouched = false; // being written: a refresh must not replace it
 
@@ -212,6 +245,7 @@
     $("who").textContent = info.user ? fmt(t.logged_as, { name: info.user }) : "";
     ["ring-error", "note-state", "photos-error", "upload-note-state", "test-error", "password-state"].forEach((id) => { $(id).textContent = ""; });
     drawNotif();
+    drawTone();
     drawDelays();
     drawTablet();
     drawUpload();
@@ -241,6 +275,7 @@
     clearInterval(ringTimer);
     tabletTurn++;
     tablet = null;
+    drawIncoming();
     ringState = "";
     noteTouched = false;
     upload = null;
@@ -336,7 +371,61 @@
     $("note-clear").disabled = false;
   }
 
+  // ------------------------------------------------------------------ the tablet is calling
+  function drawIncoming() {
+    const c = tablet && tablet.incoming && tablet.incoming.id !== handled ? tablet.incoming : null;
+    if (c) {
+      $("incoming-title").textContent = fmt(c.everyone ? t.in_call_all : t.in_call);
+      $("incoming-answer").href = tablet.meet_url;
+    }
+    if (incoming === (c ? c.id : "")) return;
+    incoming = c ? c.id : "";
+    $("incoming").hidden = !c;
+    $("app").inert = !!c;
+    if (c) {
+      $("incoming-answer").focus({ preventScroll: true });
+      playRingtone();
+    } else if (ringtone) ringtone.pause();
+  }
+
+  // Phones may refuse it until the screen is touched: tried again then (listen).
+  function playRingtone() {
+    ringtone = ringtone || new Audio("/ring.wav"); // the tablet's, served by the hub
+    ringtone.loop = true;
+    ringtone.play().then(() => { if (!incoming) ringtone.pause(); }).catch(() => { /* not yet */ });
+  }
+
+  // what: "answer" (the link has opened the video call) or "decline". Tried again without a
+  // connection: the tablet waits for the answer.
+  async function reply(what) {
+    const id = handled = incoming;
+    if (!id) return;
+    drawIncoming();
+    if (what === "answer") {
+      ringState = "call_now";
+      location.hash = "#ring";
+    }
+    drawTablet();
+    if (worker) worker.getNotifications().then((all) => all.forEach((n) => { if (n.data && n.data.call === id) n.close(); })).catch(() => null);
+    let error = "";
+    for (let i = 0; i < 4; i++) {
+      try {
+        const r = await api("POST", "call/" + what, { id, endpoint: sub ? sub.endpoint : null });
+        error = r.ok ? "" : errorText(r.data, r.status);
+        if (r.ok || r.status < 500) break;
+      } catch (e) {
+        if (e.message === "login") return;
+        error = t.offline;
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    if (error && what === "answer") ringState = "";
+    await loadTablet();
+    if (error && what === "answer") $("ring-error").textContent = error;
+  }
+
   function drawTablet() {
+    drawIncoming();
     drawNote();
     const ringing = !!tablet && tablet.ringing;
     const joining = ["ringing", "answered", "call_now"].includes(ringState); // joining is then the thing to do
@@ -369,7 +458,7 @@
     const items = (tablet && tablet.activity) || [];
     $("activity-title").hidden = !items.length;
     $("activity").replaceChildren(...items.map((x) => {
-      const more = (x.kind === "call" || x.kind === "note_seen") && x.to ? "_to"
+      const more = x.kind === "call_declined" && x.by ? "_by" : (x.kind === "call" || x.kind === "note_seen") && x.to ? "_to"
         : x.kind === "note" && x.text !== undefined ? (x.text ? "_text" : "_removed") : ""; // no text: an entry from before it was kept
       const text = t["act_" + x.kind + more];
       const li = el("li");
@@ -409,8 +498,11 @@
       const r = await api("GET", "tablet");
       if (turn !== tabletTurn) return;
       if (r.ok) {
+        const was = incoming;
         tablet = r.data;
         setRinging(tablet.ringing, false);
+        const last = (tablet.activity || [])[0];
+        if (was && !tablet.incoming && was !== handled && last && last.kind === "call_answered") ringState = "call_now"; // by someone else: join them
       } else error = errorText(r.data, r.status);
     } catch (e) {
       if (e.message === "login" || turn !== tabletTurn) return;
@@ -420,7 +512,7 @@
     $("ring-error").textContent = error;
     if (error) showNoteState(error, false);
     else if ($("note-state").classList.contains("badline")) showNoteState("", true);
-    if (!document.hidden) tabletPoll = setTimeout(loadTablet, (tablet && tablet.ringing) || Date.now() < settleUntil ? 3000 : 20000);
+    if (!document.hidden) tabletPoll = setTimeout(loadTablet, (tablet && (tablet.ringing || tablet.incoming)) || Date.now() < settleUntil ? 3000 : 20000);
   }
 
   function showNoteState(text, ok) {
@@ -450,7 +542,10 @@
   async function ring(on) {
     $("ring-error").textContent = "";
     $("ring-on").disabled = $("ring-off").disabled = true;
-    const error = await change("tablet/ring", { on }, (d) => setRinging(d.ringing, true));
+    const error = await change("tablet/ring", { on }, (d) => {
+      setRinging(d.ringing, true);
+      if (d.answered) ringState = "call_now"; // the tablet was calling at the same moment
+    });
     if (error) $("ring-error").textContent = error;
   }
 
@@ -729,6 +824,14 @@
   }
 
   // ------------------------------------------------------------------ test notifications
+  function drawTone() {
+    const phone = IOS ? "ios" : /Android/.test(navigator.userAgent) ? "android" : "";
+    $("ringtone").hidden = !phone;
+    if (!phone) return;
+    $("tone-help").textContent = t["tone_" + phone];
+    $("tone-steps").replaceChildren(...t["tone_" + phone + "_steps"].map((s) => el("li", "", s)));
+  }
+
   function drawDelays() {
     $("delays").replaceChildren(...DELAYS.map((s) => button("btn ghost", t["d" + s], (b) => sendTest(s, b))));
   }
@@ -790,8 +893,12 @@
     if ("serviceWorker" in navigator) { // a notification tapped while the app is open (sw.js)
       navigator.serviceWorker.addEventListener("message", (e) => {
         if (["call", "ring", "note"].includes(e.data)) location.hash = "#" + e.data;
+        if (!$("app").hidden) loadTablet(); // "refresh" too: a call started or ended
       });
     }
+    $("incoming-answer").addEventListener("click", () => setTimeout(() => reply("answer"), 0)); // once the link has opened
+    $("incoming-decline").onclick = () => reply("decline");
+    document.addEventListener("pointerdown", () => { if (incoming && ringtone && ringtone.paused) playRingtone(); }, { capture: true });
     $("ring-on").onclick = () => ring(true);
     $("ring-off").onclick = () => ring(false);
     ["join", "join-quiet"].forEach((id) => $(id).addEventListener("click", () => {

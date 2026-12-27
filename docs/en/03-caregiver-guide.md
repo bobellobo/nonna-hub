@@ -17,12 +17,13 @@ The administrator creates an account for each family member (in the admin dashbo
 Do this on every phone that should ring. For a full test, press **Video call** on the tablet.
 
 You are notified when:
-- 📞 the tablet calls: tap the notification, then **Join**;
+- 📞 the tablet calls: the phone is alerted again every 20 seconds until someone answers (for 3 minutes by default). Press **Answer**, or tap the notification to open the app and answer there;
+- 📵 you missed its call: tap the notification to call back;
 - ✅ the tablet answered a ring;
-- 📵 it rang without an answer (3 minutes by default): tap the notification to ring again;
+- 📵 you rang the tablet and nobody answered (3 minutes by default): tap the notification to ring again;
 - 👀 your relative pressed **OK** on your message (only you get this one).
 
-To avoid a burst of alerts, the same call pressed again within 30 seconds isn't notified twice.
+**Make it ring like a call:** a web app can only play the phone's notification sound. On Android, choose a long ringtone as NonnaHub's notification sound, and it is close to a real call. On an iPhone the sound can't be changed. The steps are in **Settings > Make it ring like a call**.
 
 ## Write the message shown on the tablet
 Open **Message**, write the text (255 characters max) and press **Show on the tablet**. The tablet shows it within one minute, under "Note from" and your name. The recent activity (on the **Call** page) keeps the latest messages, with who wrote them.
@@ -35,7 +36,7 @@ On the tablet, your relative can press **OK, I've seen it** next to your name (a
 3. Below are all the photos on the tablet, newest first, 12 per page. Under each of yours, **Add a note** or **Edit the note** changes that photo's note (save it empty to remove it). To delete some of yours, press **Select**, tap them (on several pages if you like), then **Delete**. The administrator can delete any photo from the admin dashboard (**Photos**).
 
 ## Video calls
-- **When the tablet calls you:** you get the 📞 notification: tap it to join. When your relative presses **Video call**, the tablet shows the family members with their photo, plus **Everyone**. If they pick you, only your phones get the notification; **Everyone** alerts the whole family. Someone whose phone has no notifications yet can't be reached alone, so a call to them alerts everyone.
+- **When the tablet calls you:** your phone is alerted again and again, and the app shows a full screen with **Answer** and **Decline**. Your relative sees "Calling…" and only enters the video call once someone has answered. When they press **Video call**, the tablet shows the family members with their photo, plus **Everyone**. If they pick you, only your phones ring; **Everyone** rings the whole family, and the first to answer takes the call (the others stop ringing and can still join). **Decline** tells the tablet that you can't talk right now; in a call to everyone, it only stops your own phones. Someone whose phone has no notifications yet can't be reached alone, so a call to them rings everyone.
 - **To call the tablet (ring it):**
   1. Open **Call** and press the green **Call** button with your relative's name.
   2. Press **Join** to open the video call and wait there. **Stop** ends the ringing.

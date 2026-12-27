@@ -102,6 +102,10 @@ body {
 
 .note-more { flex: none; min-height: 2.6rem; font-size: var(--n-fs-md); background: var(--n-surface); }
 
+/* Tells the family the note was seen; a tick in its place afterwards. */
+.note-ok { flex: none; min-height: 3.2rem; padding: 0 var(--n-s5); font-size: var(--n-fs-lg); font-weight: 800; }
+.note-seen { flex: none; font-size: var(--n-fs-md); font-weight: 700; color: var(--n-ok); }
+
 .note-text {
   margin: var(--n-s1) 0 0;
   font-size: var(--n-fs-xl);

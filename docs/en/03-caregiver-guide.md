@@ -19,12 +19,15 @@ Do this on every phone that should ring. For a full test, press **Video call** o
 You are notified when:
 - 📞 the tablet calls: tap the notification, then **Join**;
 - ✅ the tablet answered a ring;
-- 📵 it rang without an answer (3 minutes by default): tap the notification to ring again.
+- 📵 it rang without an answer (3 minutes by default): tap the notification to ring again;
+- 👀 your relative pressed **OK** on your message (only you get this one).
 
 To avoid a burst of alerts, the same call pressed again within 30 seconds isn't notified twice.
 
 ## Write the message shown on the tablet
 Open **Message**, write the text (255 characters max) and press **Show on the tablet**. The tablet shows it within one minute, under "Note from" and your name. The recent activity (on the **Call** page) keeps the latest messages, with who wrote them.
+
+On the tablet, your relative can press **OK, I've seen it** next to your name (a long message has it behind **Read more**). You then get a notification, and the **Message** page shows everyone in the family the current message, who wrote it, and whether it was seen. A new message starts again as not seen.
 
 ## Send photos
 1. Open **Photos**, press **Send photos** and pick one or more. Each photo is made smaller on your phone before it is sent (so it is quick even on mobile data) and its location is removed. The tablet shows it within a few minutes, newest first, with "From" and your name, or your note. A bar shows how far the sending is; keep the page open until it says how many were sent. If some were not, it says why, with a **Try again** button when that can help.

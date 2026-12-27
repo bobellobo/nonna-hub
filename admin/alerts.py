@@ -1,6 +1,6 @@
 """Ringing the tablet, and the alerts on the family's phones, through Web Push (push.py): the tablet
 is calling, it answered, or nobody answered a ring (this one only for the person who rang;
-"it answered" too if the dashboard says so).
+"it answered" too if the dashboard says so), or its message was seen (only for who wrote it).
 
 The ring is in memory: a restart stops it. It stops when the tablet opens the call, when someone
 stops it, or after the ring duration (settings.py)."""
@@ -20,14 +20,17 @@ TEXTS = {  # {time}: filled in by the phone (sw.js), so a late notification says
         "call_all": ("📞 {senior} is calling the family", "Video call at {time}. Tap to join."),
         "answered": ("✅ {senior} answered", "In the video call since {time}. Tap to join."),
         "no_answer": ("📵 No answer from {senior}", "The tablet rang for {min} min. Tap to ring again."),
+        "note_seen": ("👀 {senior} has seen your message", "At {time}: “{note}”"),
     },
     "fr": {
         "call": ("📞 {senior} vous appelle", "Appel vidéo à {time}. Touchez pour rejoindre."),
         "call_all": ("📞 {senior} appelle la famille", "Appel vidéo à {time}. Touchez pour rejoindre."),
         "answered": ("✅ {senior} a répondu", "Dans l'appel vidéo depuis {time}. Touchez pour rejoindre."),
         "no_answer": ("📵 {senior} n'a pas répondu", "La tablette a sonné {min} min. Touchez pour refaire sonner."),
+        "note_seen": ("👀 {senior} a vu votre message", "À {time} : « {note} »"),
     },
 }
+TTL = {"note_seen": 86400}  # seconds a phone that is off can still get it; an hour for the calls
 KEEP = 200  # sent alerts whose arrival is awaited (for the log only)
 AGAIN = 30   # seconds: the same call pressed again so soon doesn't alert the phones twice
 
@@ -99,6 +102,10 @@ class Alerts:
         if on:
             self._background(self._watch, number, minutes, person)
 
+    def note_seen(self, person, note):
+        """The senior pressed OK on this person's message (None: written before accounts were kept)."""
+        self._background(self._alert, "note_seen", person, 0, True, note)
+
     def received(self, user_id, alert_id):
         """The phone says an alert arrived. False: not an alert of ours."""
         with self.lock:
@@ -142,16 +149,16 @@ class Alerts:
         mine = [p for p in phones if person and p["user"] == person]
         return (mine, False) if mine else (phones, True)
 
-    def _alert(self, kind, person, minutes=0, only=False):
+    def _alert(self, kind, person, minutes=0, only=False, note=""):
         """only: this person or nobody, not everyone when they have no phone."""
         at = int(time.time())
         phones, everyone = self._phones(person)
         if only and everyone:
-            return self.log(f"alert '{kind}' not sent: who rang has no phone with notifications on")
+            return self.log(f"alert '{kind}' not sent: this person has no phone with notifications on")
         if not phones:
             return self.log(f"alert '{kind}': no phone with the family app's notifications on")
         key = "call_all" if kind == "call" and everyone else kind
-        values = {"senior": self.senior() or "Nonna", "min": minutes}
+        values = {"senior": self.senior() or "Nonna", "min": minutes, "note": note}  # note last: its text is left as it is
         with ThreadPoolExecutor(max_workers=8) as pool:
             done = sum(pool.map(lambda p: self._send(p, kind, key, values, at), phones))
         self.log(f"alert '{kind}' sent to {done} of {len(phones)} phone(s)")
@@ -168,7 +175,7 @@ class Alerts:
         message = {"title": title, "body": body, "id": alert_id, "at": at, "kind": kind}
         for attempt in (1, 2):
             try:
-                push.send(p, message, self.contact())
+                push.send(p, message, self.contact(), TTL.get(kind, 3600))
                 return True
             except push.PushError as e:
                 self.log(f"alert '{kind}' not sent: {e}")

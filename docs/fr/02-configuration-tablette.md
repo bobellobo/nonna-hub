@@ -51,7 +51,7 @@ Les noms des menus de Fully changent selon les versions ; cherchez ces réglages
 Ouvrez une fois l'adresse de démarrage : la tablette est maintenant **associée** (la clé est mémorisée puis retirée de la barre d'adresse). Vérifiez que le message de la famille s'affiche.
 
 ## 3. Tester chaque bouton
-- **Mot de la famille :** le mot écrit dans le tableau de bord s'affiche en haut de l'accueil. Un mot long montre ses trois premières lignes et un bouton **Lire la suite**.
+- **Mot de la famille :** le mot écrit dans le tableau de bord s'affiche en haut de l'accueil. Un mot long montre ses trois premières lignes et un bouton **Lire la suite**. **OK, j'ai vu** prévient la personne qui l'a écrit.
 - **Appel vidéo :** ouvre l'appel en plein écran avec la **caméra avant** et le micro actifs, sans demande d'autorisation (voir plus haut). L'écran d'appel n'a pas de bouton pour changer de caméra : la caméra avant ne peut pas être changée par erreur. Sous la vidéo, une ligne indique qui est appelé jusqu'à ce que quelqu'un arrive (et, au bout d'une minute, que personne n'a encore répondu). Le grand bouton rouge **Raccrocher** ramène à l'accueil ; c'est le seul bouton pour raccrocher.
 - **Sonnerie :** dans l'appli de la famille (`<lien de la tablette>/family/`), ouvrez **Appel** et touchez le bouton vert **Appeler**. La tablette sonne en moins de 5 secondes. Dans Fully Kiosk la sonnerie est toujours audible (avec la JavaScript Interface activée). Dans un navigateur normal, elle ne l'est que si l'écran a été touché depuis le chargement de la page (règle des navigateurs).
 - **Photos :** lance le diaporama en plein écran (ou affiche « Pas encore de photos » tant que la famille n'en a pas envoyé). Le grand bouton **Accueil**, en haut à gauche, ramène à l'accueil.

@@ -66,6 +66,12 @@
 #note-help { display: block; margin-bottom: .6rem; }
 #note-input { display: block; width: 100%; font: inherit; font-size: 1.25rem; line-height: 1.4; padding: .8rem; resize: vertical; }
 #note-state { margin: .8rem 0 0; }
+/* The message on the tablet, in the tablet's colours. */
+.note-now { margin: 0 0 1.8rem; padding: .9rem 1rem; background: var(--n-note-bg); border: 1px solid var(--n-note-line); overflow-wrap: anywhere; }
+.note-now p { margin: 0; }
+.note-now .note-by { font-weight: 800; color: var(--n-note-ink); }
+.note-now .note-text { margin: .3rem 0 .7rem; font-size: 1.25rem; line-height: 1.4; }
+.note-now .okline { font-weight: 700; }
 
 .pick { position: relative; cursor: pointer; }
 .pick .icon-svg { width: 1.7rem; height: 1.7rem; }

@@ -1,6 +1,6 @@
 // Service worker of the family's app (/family/): shows notifications, even with the app closed.
 // The message is made by admin/push.py: {title, body, id, at, kind}
-// (kind, for the real alerts: call, answered, no_answer). No offline cache: the page needs
+// (kind, for the real alerts: call, answered, no_answer, note_seen). No offline cache: the page needs
 // the server anyway, and an old copy must never outlive an update.
 "use strict";
 
@@ -35,7 +35,7 @@ self.addEventListener("notificationclick", (e) => {
   const call = kind === "call" || kind === "answered";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((all) => {
     const open = all.find((c) => new URL(c.url).pathname.startsWith("/family/"));
-    const page = call ? "call" : kind === "no_answer" ? "ring" : "";
+    const page = call ? "call" : kind === "no_answer" ? "ring" : kind === "note_seen" ? "note" : "";
     if (!open) return self.clients.openWindow("/family/" + (page ? "#" + page : ""));
     if (page) open.postMessage(page);
     return open.focus();

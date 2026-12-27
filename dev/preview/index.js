@@ -5,7 +5,7 @@
 
   // The combinations worth opening, per page: [scenario, action, hash].
   const TABLET = [
-    ["default"], ["nonote"], ["stalenote"], ["longnote"], ["default", "messages"],
+    ["default"], ["nonote"], ["stalenote"], ["longnote"], ["noteseen"], ["longnote", "note"], ["default", "messages"],
     ["default", "picker"], ["nofaces", "picker"], ["manycontacts", "picker"], ["nocontacts", "picker"],
     ["default", "call"], ["callslow", "call"], ["callfail", "call-everyone"],
     ["ringing"], ["ringinglong"], ["ringingnoname"],
@@ -27,7 +27,7 @@
   ];
   const FAMILY = [
     ["login"], ["default"], ["default", "", "call"], ["ringing"], ["answers"], ["nomeet"], ["down"], ["quiet"],
-    ["default", "", "note"], ["down", "", "note"],
+    ["default", "", "note"], ["noteseen", "", "note"], ["mynote", "", "note"], ["noteseen"], ["down", "", "note"],
     ["default", "", "photos"], ["manyphotos", "", "photos"], ["empty", "", "photos"], ["nophotos"], ["full", "", "photos"], ["offline", "", "photos"],
     ["default", "", "settings"],
   ];

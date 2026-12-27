@@ -21,11 +21,15 @@
       act_ring: "{by} rang the tablet", act_ring_stopped: "{by} stopped the ringing", act_answered: "{senior} answered",
       act_no_answer: "No answer", act_note: "{by} changed the message",
       act_note_text: "Note from {by}: “{text}”", act_note_removed: "{by} removed the message",
+      act_note_seen: "{senior} has seen the message", act_note_seen_to: "{senior} has seen {to}'s note",
       callout: "This phone doesn't ring yet when {senior} calls.",
 
       note_title: "Message on the tablet", note_help: "{senior} sees it on the home screen with your name, within a minute.",
       note_save: "Show on the tablet", note_clear: "Remove the message", note_count: "{n} / {max}",
       note_saved: "Saved.", note_cleared: "Removed.", note_long: "The message is too long (255 characters at most).",
+      note_seen: "✓ {senior} has seen this message ({ago}).", note_unseen: "{senior} hasn't pressed OK on this message yet.",
+      note_by: "Note from {by}", note_by_you: "Note from you", note_none: "There is no message on the tablet right now.",
+      note_write: "Write a new message", note_edit: "Change your message",
 
       photos_title: "Photos for {senior}", choose: "Send photos", recent: "On the tablet", none_yet: "No photos yet. Yours will be the first!",
       not_jpeg: "This photo can't be read on this phone. Try another one, or a screenshot of it.",
@@ -77,11 +81,15 @@
       act_ring: "{by} a fait sonner la tablette", act_ring_stopped: "{by} a arrêté la sonnerie", act_answered: "{senior} a répondu",
       act_no_answer: "Pas de réponse", act_note: "{by} a changé le message",
       act_note_text: "Mot de {by} : « {text} »", act_note_removed: "{by} a retiré le message",
+      act_note_seen: "{senior} a vu le message", act_note_seen_to: "{senior} a vu le mot de {to}",
       callout: "Ce téléphone ne sonne pas encore quand {senior} appelle.",
 
       note_title: "Message sur la tablette", note_help: "{senior} le voit sur l'écran d'accueil avec votre nom, d'ici une minute.",
       note_save: "Afficher sur la tablette", note_clear: "Retirer le message", note_count: "{n} / {max}",
       note_saved: "Enregistré.", note_cleared: "Retiré.", note_long: "Le message est trop long (255 caractères au plus).",
+      note_seen: "✓ {senior} a vu ce message ({ago}).", note_unseen: "{senior} n'a pas encore appuyé sur OK pour ce message.",
+      note_by: "Mot de {by}", note_by_you: "Votre mot", note_none: "Il n'y a pas de message sur la tablette en ce moment.",
+      note_write: "Écrire un nouveau message", note_edit: "Modifier votre message",
 
       photos_title: "Photos pour {senior}", choose: "Envoyer des photos", recent: "Sur la tablette", none_yet: "Pas encore de photos. La vôtre sera la première !",
       not_jpeg: "Cette photo ne peut pas être lue sur ce téléphone. Essayez-en une autre, ou une capture d'écran.",
@@ -310,11 +318,21 @@
     box.disabled = !known;
     if (known) {
       box.maxLength = tablet.note_max;
-      if (!noteTouched) box.value = tablet.note;
+      if (!noteTouched) box.value = tablet.note_mine ? tablet.note : ""; // someone else's is above, not to be edited by mistake
     }
     $("note-count").textContent = fmt(t.note_count, { n: box.value.length, max: box.maxLength });
-    $("note-save").disabled = !known || oneLine(box.value) === tablet.note;
+    const text = oneLine(box.value);
+    $("note-save").disabled = !known || !text || text === tablet.note; // removing it has its own button
     $("note-clear").hidden = !(known && tablet.note);
+    $("note-now").hidden = !(known && tablet.note);
+    $("note-none").hidden = !known || !!tablet.note;
+    $("note-write").textContent = known && tablet.note_mine ? t.note_edit : t.note_write;
+    if (known && tablet.note) {
+      $("note-by").textContent = tablet.note_mine ? t.note_by_you : tablet.note_by ? fmt(t.note_by, { by: tablet.note_by }) : "";
+      $("note-text").textContent = tablet.note;
+      $("note-seen").textContent = tablet.note_seen ? fmt(t.note_seen, { ago: ago(tablet.note_seen) }) : fmt(t.note_unseen);
+      $("note-seen").className = tablet.note_seen ? "okline" : "muted";
+    }
     $("note-clear").disabled = false;
   }
 
@@ -351,7 +369,7 @@
     const items = (tablet && tablet.activity) || [];
     $("activity-title").hidden = !items.length;
     $("activity").replaceChildren(...items.map((x) => {
-      const more = x.kind === "call" && x.to ? "_to"
+      const more = (x.kind === "call" || x.kind === "note_seen") && x.to ? "_to"
         : x.kind === "note" && x.text !== undefined ? (x.text ? "_text" : "_removed") : ""; // no text: an entry from before it was kept
       const text = t["act_" + x.kind + more];
       const li = el("li");
@@ -441,7 +459,10 @@
     $("note-input").disabled = $("note-save").disabled = $("note-clear").disabled = true;
     const error = await change("tablet/note", { note: text }, (d) => {
       noteTouched = false;
+      if (d.note !== tablet.note) tablet.note_seen = 0;
       tablet.note = d.note;
+      tablet.note_by = info.user;
+      tablet.note_mine = !!d.note;
     });
     if (error !== null) showNoteState(error || (tablet.note ? t.note_saved : t.note_cleared), !error);
   }
@@ -768,7 +789,7 @@
     window.addEventListener("hashchange", () => { if (!$("app").hidden) showPage(); });
     if ("serviceWorker" in navigator) { // a notification tapped while the app is open (sw.js)
       navigator.serviceWorker.addEventListener("message", (e) => {
-        if (e.data === "call" || e.data === "ring") location.hash = "#" + e.data;
+        if (["call", "ring", "note"].includes(e.data)) location.hash = "#" + e.data;
       });
     }
     $("ring-on").onclick = () => ring(true);

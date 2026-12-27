@@ -92,12 +92,13 @@ MANY = ["Marie", "Luca", "Sophie", "Paul", "Emma", "Hugo", "Chiara", "Léonard D
 # Tablet scenarios: what /config.json and /api/* answer. Unset keys take DEFAULT_TABLET's.
 DEFAULT_TABLET = {"note": "default", "contacts": "family", "ringing": False, "ring_by": "Luca Rossi", "api": "ok",
                   "slides": "family", "meet": True, "photos": True, "jitsi": "ok", "cache": None,
-                  "show_call": True, "note_size": "normal", "tablet_lang": ""}
+                  "show_call": True, "note_size": "normal", "tablet_lang": "", "seen": False}
 TABLET = {
     "default": {},
     "nonote": {"note": ""},
     "stalenote": {"note": "", "cache": "old"},
     "longnote": {"note": "long"},
+    "noteseen": {"seen": True},
     "nocontacts": {"contacts": "none"},
     "nofaces": {"contacts": "nofaces"},
     "manycontacts": {"contacts": "many"},
@@ -143,9 +144,9 @@ ACTIVITY = [("answered", "", "", 1500), ("ring", "Marie Rossi", "", 1530), ("cal
             ("call", "", "", 180000)]
 
 DEFAULT_FAMILY = {"session": True, "ringing": False, "meet": True, "up": True, "photos": True, "list": "family", "upload": "ok",
-                  "activity": True, "ring_end": "no_answer"}
+                  "activity": True, "ring_end": "no_answer", "seen": False, "mine": False}
 FAMILY = {"default": {}, "login": {"session": False}, "ringing": {"ringing": True}, "answers": {"ring_end": "answered"},
-          "nomeet": {"meet": False},
+          "nomeet": {"meet": False}, "noteseen": {"seen": True}, "mynote": {"mine": True},
           "down": {"up": False}, "quiet": {"activity": False}, "nophotos": {"photos": False}, "empty": {"list": "none"}, "manyphotos": {"list": "many"},
           "full": {"upload": "disk_full"}, "offline": {"upload": "offline"}}
 
@@ -158,6 +159,8 @@ SCENARIO_HELP = {
         "nomeet": "Video calls turned off: no ringing, no call link",
         "down": "The server stops answering once the page is open: no message, no ringing",
         "quiet": "Just installed: no recent activity",
+        "noteseen": "The senior pressed OK on the message (in the others: not yet)",
+        "mynote": "The message on the tablet is Marie's own (in the others: Sophie's)",
         "nophotos": "Photos turned off: no Photos page",
         "empty": "No photos yet",
         "manyphotos": "56 photos: five pages (a deletion changes nothing here)",
@@ -169,6 +172,7 @@ SCENARIO_HELP = {
         "nonote": "No family note (fresh tablet, nothing cached)",
         "stalenote": "Note removed in the dashboard, an old note cached on the tablet (replaced by the default text once the hub answers)",
         "longnote": "A note near the 255-character limit",
+        "noteseen": "The senior already pressed OK on the note",
         "nocontacts": "Nobody ticked: Video call calls everyone at once",
         "nofaces": "People to call, none with a photo",
         "manycontacts": "Eight people to call, one with a long name",
@@ -324,7 +328,9 @@ def tablet_api(h, method, path, sc, lang):
         return h.send(502, b"", "text/plain")
     if path == "/api/note" and method == "GET":
         note = {"default": NOTES[lang], "long": LONG_NOTES[lang], "": ""}[sc["note"]]
-        return h.json(200, {"note": note, "by": "Sophie Martin" if note else ""})
+        return h.json(200, {"note": note, "by": "Sophie Martin" if note else "", "id": "1" if note else "", "seen": bool(note) and sc["seen"]})
+    if path == "/api/note-seen" and method == "POST":
+        return h.json(200, {"ok": True})
     if path == "/api/incoming" and method == "GET":
         return h.json(200, {"ringing": sc["ringing"], "id": 1, "by": sc["ring_by"] if sc["ringing"] else ""})
     if path == "/api/slides" and method == "GET":
@@ -596,13 +602,16 @@ def family_api(h, method, rest, sc, lang, senior):
         rang = int(rang) if rang.isdigit() and now - int(rang) < 120 else 0
         ringing = sc["ringing"] or bool(rang) and now - rang < 6
         activity = [(k, by, to, a) for k, by, to, a in ACTIVITY if sc["activity"]]
+        if sc["seen"]:
+            activity.insert(0, ("note_seen", "", "Sophie Martin", 420))
         if rang:
             activity.insert(0, ("ring", "Marie Rossi", "", int(now) - rang))
             if not ringing:
                 activity.insert(0, (sc["ring_end"], "", "", int(now) - rang - 6))
         elif ringing:
             activity.insert(0, ("ring", "Luca Rossi", "", 42))
-        return h.json(200, {"note": NOTES[lang], "ringing": ringing, "note_max": tablet.NOTE_MAX,
+        return h.json(200, {"note": NOTES[lang], "note_seen": int(now) - 420 if sc["seen"] else 0,
+                            "note_by": "Marie Rossi" if sc["mine"] else "Sophie Martin", "note_mine": sc["mine"], "ringing": ringing, "note_max": tablet.NOTE_MAX,
                             "ring_minutes": 3, "meet": sc["meet"],
                             "meet_url": "https://meet.example.com/preview" if sc["meet"] else "",
                             "activity": [{"at": int(now) - a, "kind": k, "by": by, "to": to, **({"text": NOTES[lang]} if k == "note" else {})}

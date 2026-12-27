@@ -27,12 +27,12 @@
       note_saved: "Saved.", note_cleared: "Removed.", note_long: "The message is too long (255 characters at most).",
 
       photos_title: "Photos for {senior}", choose: "Send photos", recent: "On the tablet", none_yet: "No photos yet. Yours will be the first!",
-      preparing: "Preparing…", sending: "Sending…", sent: "Sent",
       not_jpeg: "This photo can't be read on this phone. Try another one, or a screenshot of it.",
       too_big: "This photo is too large.", disk_full: "The server is full: tell the person who set up NonnaHub.",
       too_many: "There are too many photos: delete some old ones first.", photos_off: "Photos are turned off.",
-      not_sent: "Not sent: check your connection and try again.",
-      from_you: "From you", from: "From {name}", remove: "Delete", remove_confirm: "Delete this photo from {senior}'s tablet?",
+      not_sent: "check your connection and try again.",
+      up_now: "Sending photo {i} of {n}…", up_sent: { one: "✓ {n} photo sent.", other: "✓ {n} photos sent." },
+      up_failed: { one: "{n} photo not sent: {why}", other: "{n} photos not sent: {why}" }, retry: "Try again",
       ago_now: "just now", ago_m: "{n} min ago", ago_h: "{n} h ago", ago_d: "{n} d ago",
 
       notif_title: "Notifications",
@@ -78,12 +78,12 @@
       note_saved: "Enregistré.", note_cleared: "Retiré.", note_long: "Le message est trop long (255 caractères au plus).",
 
       photos_title: "Photos pour {senior}", choose: "Envoyer des photos", recent: "Sur la tablette", none_yet: "Pas encore de photos. La vôtre sera la première !",
-      preparing: "Préparation…", sending: "Envoi…", sent: "Envoyée",
       not_jpeg: "Cette photo ne peut pas être lue sur ce téléphone. Essayez-en une autre, ou une capture d'écran.",
       too_big: "Cette photo est trop grande.", disk_full: "Le serveur est plein : prévenez la personne qui a installé NonnaHub.",
       too_many: "Il y a trop de photos : supprimez-en d'anciennes d'abord.", photos_off: "Les photos sont désactivées.",
-      not_sent: "Non envoyée : vérifiez votre connexion et réessayez.",
-      from_you: "De vous", from: "De {name}", remove: "Supprimer", remove_confirm: "Supprimer cette photo de la tablette de {senior} ?",
+      not_sent: "vérifiez votre connexion et réessayez.",
+      up_now: "Envoi de la photo {i} sur {n}…", up_sent: { one: "✓ {n} photo envoyée.", other: "✓ {n} photos envoyées." },
+      up_failed: { one: "{n} photo non envoyée : {why}", other: "{n} photos non envoyées : {why}" }, retry: "Réessayer",
       ago_now: "à l'instant", ago_m: "il y a {n} min", ago_h: "il y a {n} h", ago_d: "il y a {n} j",
 
       notif_title: "Notifications",
@@ -129,6 +129,7 @@
   let ringSince = 0;       // when it started ringing (ms)
   let ringTimer = null;    // shows for how long
   let settleUntil = 0;     // a ring just ended: the tablet may still have answered it (ms)
+  let upload = null;       // the photos being sent, or how it went: {files, done, sent, failed: [{file, why}], running}
   let noteTouched = false; // being written: a refresh must not replace it
 
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -138,6 +139,12 @@
   function fmt(s, vals) {
     const all = Object.assign({ senior: info.senior || "Nonna" }, vals);
     return String(s).replace(/\{(\w+)\}/g, (m, k) => (k in all ? all[k] : m));
+  }
+
+  function plural(key, n, vals) {
+    let form = n === 1 ? "one" : "other";
+    try { form = new Intl.PluralRules(lang).select(n); } catch (e) { /* old browser */ }
+    return fmt(t[key][form] || t[key].other, Object.assign({ n }, vals));
   }
 
   function el(tag, cls, text) {
@@ -189,6 +196,8 @@
     drawNotif();
     drawDelays();
     drawTablet();
+    drawUpload();
+    grid.draw();
   }
 
   function langMenus() {
@@ -216,6 +225,10 @@
     tablet = null;
     ringState = "";
     noteTouched = false;
+    upload = null;
+    drawUpload();
+    $("files").disabled = false;
+    grid.reset();
     $("app").hidden = true;
     $("login-wrap").hidden = false;
     info.user = null;
@@ -274,7 +287,7 @@
       else link.removeAttribute("aria-current");
     });
     drawTablet();
-    if (page === "photos") loadPhotos();
+    if (page === "photos") grid.load();
     if (page === "settings") loadResults();
   }
 
@@ -430,78 +443,99 @@
     return fmt(t.ago_d, { n: Math.round(s / 86400) });
   }
 
+  // Photos go one after the other. One line and a bar for all of them, then how many arrived, and
+  // why the others didn't.
+  function drawUpload() {
+    $("upload").hidden = !upload;
+    if (!upload) return;
+    const { files, done, sent, failed, running } = upload;
+    $("upload-now").textContent = running ? fmt(t.up_now, { i: Math.min(done + 1, files.length), n: files.length }) : "";
+    $("upload-now").hidden = $("upload-bar").hidden = !running;
+    $("upload-bar").max = files.length;
+    $("upload-bar").value = done;
+    $("upload-ok").textContent = !running && sent ? plural("up_sent", sent) : "";
+    const why = new Map(); // reason -> files
+    if (!running) failed.forEach((f) => why.set(f.why, [...(why.get(f.why) || []), f.file]));
+    $("upload-bad").replaceChildren(...Array.from(why, ([key, list]) => {
+      const p = el("p", "badline", plural("up_failed", list.length, { why: t[key] || fmt(t.error, { e: key }) }));
+      // Which ones: only when picking others is the way out, and a few at most.
+      if (key === "not_jpeg" || key === "too_big") {
+        p.append(el("small", "", list.slice(0, 5).map((f) => f.name).join(", ") + (list.length > 5 ? "…" : "")));
+      }
+      return p;
+    }));
+    $("upload-retry").hidden = running || !failed.some(again);
+  }
+
+  const again = (f) => f.why !== "not_jpeg" && f.why !== "too_big"; // the same photo would fail the same way
+
   async function sendPhotos(files) {
-    const rows = Array.from(files).map((file) => {
-      const img = el("img");
-      img.alt = "";
-      const what = el("span", "what", t.preparing), li = el("li");
-      li.append(img, what);
-      return { file, img, li, say: (text, cls) => { what.textContent = text; what.className = "what " + (cls || ""); } };
-    });
-    $("queue").replaceChildren(...rows.map((r) => r.li));
+    const u = upload = { files, done: 0, sent: 0, failed: [], running: true };
     $("files").disabled = true;
-    let sent = 0;
-    for (const row of rows) {
-      let ready;
+    drawUpload();
+    let lost = 0; // times in a row without an answer
+    for (const file of files) {
+      let why = "";
       try {
-        ready = await window.preparePhoto(row.file);
+        const ready = await window.preparePhoto(file).catch(() => null);
+        if (!ready) why = "not_jpeg";
+        else {
+          const r = await api("POST", "photos", ready);
+          if (r.ok) u.sent++;
+          else why = (r.data && r.data.error) || "not_sent"; // no reason given: the server is down
+          lost = 0;
+        }
       } catch (e) {
-        row.say(t.not_jpeg, "badline");
-        continue;
+        if (upload !== u) return; // logged out (showLogin)
+        why = "not_sent";
+        lost++;
       }
-      row.img.src = ready.preview;
-      row.say(t.sending);
-      try {
-        const r = await api("POST", "photos", { photo: ready.photo, thumb: ready.thumb });
-        if (r.ok) sent++;
-        row.say(r.ok ? t.sent : errorText(r.data, r.status), r.ok ? "okline" : "badline");
-      } catch (e) {
-        if (e.message === "login") break;
-        row.say(t.not_sent, "badline");
+      if (upload !== u) return;
+      if (why) u.failed.push({ file, why });
+      u.done++;
+      // The rest would fail too: say so now rather than after trying each one.
+      if (lost > 1 || ["disk_full", "too_many", "photos_off"].includes(why)) {
+        files.slice(u.done).forEach((f) => u.failed.push({ file: f, why }));
+        break;
       }
+      drawUpload();
     }
+    u.running = false;
     $("files").disabled = false;
     $("files").value = "";
-    if (sent) loadPhotos();
+    drawUpload();
+    if (u.sent) grid.load(1);
   }
 
-  function photoCard(p) {
-    const li = el("li"), img = el("img"), meta = el("div", "meta");
-    img.alt = "";
-    img.loading = "lazy";
-    img.src = "api/photos/" + encodeURIComponent(p.id) + "/thumb";
-    meta.append(el("strong", "", p.mine ? t.from_you : fmt(t.from, { name: p.name })), el("span", "muted", ago(p.at)));
-    if (p.mine) meta.append(button("btn danger small", t.remove, async (b) => {
-      if (!confirm(fmt(t.remove_confirm))) return;
-      b.disabled = true;
-      $("photos-error").textContent = "";
-      try {
-        const r = await api("POST", "photos/" + encodeURIComponent(p.id) + "/delete", {});
-        if (r.ok || r.status === 404) return loadPhotos(); // 404: already gone
-        $("photos-error").textContent = errorText(r.data, r.status);
-      } catch (e) {
-        if (e.message !== "login") $("photos-error").textContent = t.offline;
-      }
-      b.disabled = false;
-    }));
-    li.append(img, meta);
-    return li;
-  }
+  const photoError = (text) => { $("photos-error").textContent = text; };
 
-  async function loadPhotos() {
+  // Asks the server; returns its answer, or null once the problem is shown.
+  async function photoApi(method, path, body) {
     let error = "";
     try {
-      const r = await api("GET", "photos");
+      const r = await api(method, path, body);
       if (r.ok) {
-        $("grid").replaceChildren(...r.data.map(photoCard));
-        $("photos-empty").hidden = r.data.length > 0;
-      } else error = errorText(r.data, r.status);
+        photoError("");
+        return r.data;
+      }
+      error = errorText(r.data, r.status);
     } catch (e) {
-      if (e.message === "login") return;
+      if (e.message === "login") return null;
       error = t.offline;
     }
-    $("photos-error").textContent = error;
+    photoError(error);
+    return null;
   }
+
+  const grid = window.photoGrid($("grid"), {
+    fetch: async (n) => {
+      const d = await photoApi("GET", "photos?page=" + n);
+      if (d) $("photos-empty").hidden = d.total > 0;
+      return d;
+    },
+    remove: async (ids) => !!(await photoApi("POST", "photos/delete", { ids })),
+    lang: () => lang, senior: () => info.senior || "Nonna", ago
+  });
 
   // ------------------------------------------------------------------ notifications
   function setNotif(key, vals) {
@@ -708,7 +742,8 @@
       showNoteState("", true);
       drawNote();
     });
-    $("files").onchange = (ev) => { if (ev.target.files.length) sendPhotos(ev.target.files); };
+    $("files").onchange = (ev) => { if (ev.target.files.length) sendPhotos(Array.from(ev.target.files)); };
+    $("upload-retry").onclick = () => sendPhotos(upload.failed.filter(again).map((f) => f.file));
     $("callout-on").onclick = turnOn;
     $("turn-on").onclick = turnOn;
     $("password-form").addEventListener("submit", changePassword);

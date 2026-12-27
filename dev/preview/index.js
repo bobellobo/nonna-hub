@@ -28,7 +28,7 @@
   const FAMILY = [
     ["login"], ["default"], ["default", "", "call"], ["ringing"], ["answers"], ["nomeet"], ["down"], ["quiet"],
     ["default", "", "note"], ["down", "", "note"],
-    ["default", "", "photos"], ["empty", "", "photos"], ["nophotos"], ["full", "", "photos"], ["offline", "", "photos"],
+    ["default", "", "photos"], ["manyphotos", "", "photos"], ["empty", "", "photos"], ["nophotos"], ["full", "", "photos"], ["offline", "", "photos"],
     ["default", "", "settings"],
   ];
 

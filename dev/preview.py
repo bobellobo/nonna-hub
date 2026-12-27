@@ -40,6 +40,7 @@ ADMIN_WEB = ROOT / "admin" / "web"
 PREVIEW = Path(__file__).resolve().parent / "preview"
 sys.path.insert(0, str(ROOT / "admin"))
 import family  # noqa: E402  (validation helpers only: slug, passwords, names; no network)
+import photos  # noqa: E402  (page_of only)
 import qr  # noqa: E402
 import tablet  # noqa: E402  (NOTE_MAX only)
 
@@ -48,8 +49,8 @@ import tablet  # noqa: E402  (NOTE_MAX only)
 # can show the dashboard at a phone or tablet size.
 ADMIN_CSP = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; "
              "connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
-ADMIN_FILES = {"": "index.html", "app.js": "app.js", "style.css": "style.css", "favicon.svg": "favicon.svg"}
-FAMILY_FILES = {"": "family/index.html", "style.css": "style.css", "favicon.svg": "favicon.svg",
+ADMIN_FILES = {"": "index.html", "app.js": "app.js", "photogrid.js": "photogrid.js", "style.css": "style.css", "favicon.svg": "favicon.svg"}
+FAMILY_FILES = {"": "family/index.html", "style.css": "style.css", "photogrid.js": "photogrid.js", "favicon.svg": "favicon.svg",
                 **{n: "family/" + n for n in ("family.js", "photos.js", "family.css", "sw.js", "manifest.webmanifest", "icon-192.png",
                                               "icon-512.png", "apple-touch-icon.png", "badge.png")}}
 TABLET_KEY = "preview-not-a-secret"
@@ -142,7 +143,7 @@ DEFAULT_FAMILY = {"session": True, "ringing": False, "meet": True, "up": True, "
                   "activity": True, "ring_end": "no_answer"}
 FAMILY = {"default": {}, "login": {"session": False}, "ringing": {"ringing": True}, "answers": {"ring_end": "answered"},
           "nomeet": {"meet": False},
-          "down": {"up": False}, "quiet": {"activity": False}, "nophotos": {"photos": False}, "empty": {"list": "none"},
+          "down": {"up": False}, "quiet": {"activity": False}, "nophotos": {"photos": False}, "empty": {"list": "none"}, "manyphotos": {"list": "many"},
           "full": {"upload": "disk_full"}, "offline": {"upload": "offline"}}
 
 SCENARIO_HELP = {
@@ -156,6 +157,7 @@ SCENARIO_HELP = {
         "quiet": "Just installed: no recent activity",
         "nophotos": "Photos turned off: no Photos page",
         "empty": "No photos yet",
+        "manyphotos": "56 photos: five pages (a deletion changes nothing here)",
         "full": "Every photo is refused: the server is full",
         "offline": "Every photo fails as if the phone had no connection",
     },
@@ -383,6 +385,11 @@ def find_person(sc, pid):
     return None
 
 
+def page_asked(h):
+    m = re.search(r"[?&]page=(\d+)", h.path)
+    return int(m.group(1)) if m else 1
+
+
 def admin_api(h, method, rest, sc, lang, senior):
     origin = h.origin()
     send = h.origin() + "/family/#photos" if sc["photos"] else ""
@@ -410,15 +417,16 @@ def admin_api(h, method, rest, sc, lang, senior):
         now = int(time.time())
         items = [] if sc["photo_list"] == "none" else [
             {"id": f"slide{i}", "name": n, "at": now - a, "bytes": 280_000 + 40_000 * i} for i, (n, a, _, _) in enumerate(SLIDES)]
-        return h.json(200, {"photos": items, "bytes": sum(p["bytes"] for p in items), "free": 23_400_000_000,
+        shown, page, pages = photos.page_of(items, page_asked(h), 24)
+        return h.json(200, {"photos": shown, "page": page, "pages": pages, "total": len(items),
+                            "bytes": sum(p["bytes"] for p in items), "free": 23_400_000_000,
                             "max": 5000, "send_url": h.origin() + "/family/#photos"})
-    m = re.fullmatch(r"photos/slide(\d+)/(thumb|delete)", rest)
-    if m and int(m.group(1)) < len(SLIDES):
-        if m.group(2) == "thumb" and method == "GET":
-            _, _, w, hh = SLIDES[int(m.group(1))]
-            return h.send(200, scene(int(m.group(1)), w // 6, hh // 6), "image/png")
-        if m.group(2) == "delete" and method == "POST":
-            return h.json(200, {"ok": True})
+    if rest == "photos/delete" and method == "POST":
+        return h.json(200, {"removed": len(h.body_json().get("ids", []))})
+    m = re.fullmatch(r"photos/slide(\d+)/thumb", rest)
+    if m and int(m.group(1)) < len(SLIDES) and method == "GET":
+        _, _, w, hh = SLIDES[int(m.group(1))]
+        return h.send(200, scene(int(m.group(1)), w // 6, hh // 6), "image/png")
 
     if rest == "status" and method == "GET":
         time.sleep(0.3)
@@ -605,9 +613,14 @@ def family_api(h, method, rest, sc, lang, senior):
     if not sc["photos"]:
         return h.json(403, {"error": "photos_off"})
     if rest == "photos" and method == "GET":
-        items = [] if sc["list"] == "none" else FAMILY_PHOTOS
+        items = {"none": [], "family": FAMILY_PHOTOS,
+                 "many": [(f"m{i}", "Luca" if i % 5 == 3 else "Marie Rossi", 600 + 7200 * i, i % 5 != 3) for i in range(56)]}[sc["list"]]
         now = int(time.time())
-        return h.json(200, [{"id": i, "name": n, "at": now - a, "mine": m} for i, n, a, m in items])
+        shown, page, pages = photos.page_of(items, page_asked(h), 12)
+        return h.json(200, {"photos": [{"id": i, "name": n, "at": now - a, "mine": m} for i, n, a, m in shown],
+                            "page": page, "pages": pages, "total": len(items), "mine": sum(m for *_, m in items)})
+    if rest == "photos/delete" and method == "POST":
+        return h.json(200, {"removed": len(h.body_json().get("ids", []))})
     if rest == "photos" and method == "POST":
         time.sleep(0.6)
         if sc["upload"] == "offline":
@@ -620,8 +633,6 @@ def family_api(h, method, rest, sc, lang, senior):
     if len(parts) == 3 and parts[0] == "photos":
         if parts[2] == "thumb" and method == "GET":
             return h.send(200, avatar("photo-" + parts[1], 160), "image/png")
-        if parts[2] == "delete" and method == "POST":
-            return h.json(200, {"ok": True})
     return h.json(404, {"error": "not found"})
 
 

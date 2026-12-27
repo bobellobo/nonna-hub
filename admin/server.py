@@ -40,6 +40,7 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 FILES = {  # the only files served
     "": ("index.html", "text/html; charset=utf-8"),
     "app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "photogrid.js": ("photogrid.js", "text/javascript; charset=utf-8"),
     "style.css": ("style.css", "text/css; charset=utf-8"),
     "favicon.svg": ("favicon.svg", "image/svg+xml"),
 }
@@ -47,6 +48,7 @@ FAMILY_FILES = {  # the family's app, at /family/
     "": ("family/index.html", "text/html; charset=utf-8"),
     "family.js": ("family/family.js", "text/javascript; charset=utf-8"),
     "photos.js": ("family/photos.js", "text/javascript; charset=utf-8"),
+    "photogrid.js": ("photogrid.js", "text/javascript; charset=utf-8"),
     "family.css": ("family/family.css", "text/css; charset=utf-8"),
     "sw.js": ("family/sw.js", "text/javascript; charset=utf-8"),
     "manifest.webmanifest": ("family/manifest.webmanifest", "application/manifest+json"),
@@ -68,6 +70,7 @@ TEST_ADMIN = {  # "Send a test" in the dashboard
 SESSION_HOURS = 12
 COOKIE = "nonna_admin"
 FAMILY_COOKIE = "nonna_family"
+FAMILY_PAGE, ADMIN_PAGE = 12, 24  # photos per page, on a phone and in the dashboard
 MAX_PHOTO = 8 * 1024 * 1024
 CSP = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
@@ -249,15 +252,16 @@ def api_family_tablet():
             "activity": tablet.activity()}
 
 
-def api_photos():
-    """Every photo the family sent (newest first), what they take, and the link to send more."""
+def api_photos(page):
+    """A page of the photos the family sent (newest first), what they all take, and the link to send more."""
     items = photos.listing()
+    shown, page, pages = photos.page_of(items, page, ADMIN_PAGE)
     try:
         free = photos.shutil.disk_usage(photos.PHOTOS_DIR).free
     except OSError:
         free = None
     return {"photos": [{"id": p["id"], "name": p.get("name", ""), "at": p.get("at", 0), "bytes": p.get("bytes", 0)}
-                       for p in items],
+                       for p in shown], "page": page, "pages": pages, "total": len(items),
             "bytes": sum(p.get("bytes", 0) for p in items), "free": free, "max": photos.MAX_PHOTOS,
             "send_url": send_url()}
 
@@ -513,13 +517,34 @@ class Handler(BaseHTTPRequestHandler):
             headers["Set-Cookie"] = self.family_cookie(token, photos.SESSION_DAYS * 86400)
         self.send(302, b"", headers=headers)
 
+    def page_asked(self):
+        """The number in ?page=N, 1 without a usable one."""
+        m = re.search(r"[?&]page=(\d{1,6})(?:&|$)", self.path)
+        return int(m.group(1)) if m else 1
+
+    def remove_photos(self, user_id=None):
+        """{"ids": [...]}: photos to delete, only this person's when user_id is given. Photos already
+        gone are no error: the page just shows what is left."""
+        ids = self.json_body().get("ids")
+        if not isinstance(ids, list) or not ids or not all(photos.valid_id(i) for i in ids):
+            return self.send(422, {"error": "invalid"})
+        n = photos.remove(ids, user_id)
+        log(f"{n} photo(s) removed " + ("by their sender" if user_id else "from the dashboard"))
+        return self.send(200, {"removed": n})
+
     def family_photos(self, method, rest, s):
         if env("ENABLE_PHOTOS") != "1":
             return self.send(403, {"error": "photos_off"})
         if rest == "photos" and method == "GET":
-            mine = s["user"]
-            return self.send(200, [{"id": p["id"], "name": p.get("name", ""), "at": p.get("at", 0),
-                                    "mine": p.get("by") == mine} for p in photos.listing(60)])
+            mine, items = s["user"], photos.listing()
+            shown, page, pages = photos.page_of(items, self.page_asked(), FAMILY_PAGE)
+            return self.send(200, {
+                "photos": [{"id": p["id"], "name": p.get("name", ""), "at": p.get("at", 0),
+                            "mine": p.get("by") == mine} for p in shown],
+                "page": page, "pages": pages, "total": len(items),
+                "mine": sum(p.get("by") == mine for p in items)})
+        if rest == "photos/delete" and method == "POST":  # only their own
+            return self.remove_photos(s["user"])
         if rest == "photos" and method == "POST":
             try:
                 data = json.loads(self.body(limit=MAX_PHOTO) or b"{}")
@@ -534,18 +559,13 @@ class Handler(BaseHTTPRequestHandler):
                                  {"error": e.code})
             log("photo received")
             return self.send(200, {"id": entry["id"]})
-        parts = rest.split("/")  # photos / <id> / thumb|delete
+        parts = rest.split("/")  # photos / <id> / thumb
         if len(parts) == 3 and parts[0] == "photos" and photos.valid_id(parts[1]):
             if parts[2] == "thumb" and method == "GET":
                 data = photos.file(parts[1], thumb=True)
                 if not data:
                     return self.send(404, {"error": "not found"})
                 return self.send(200, data, "image/jpeg", {"Cache-Control": "private, max-age=86400"})
-            if parts[2] == "delete" and method == "POST":
-                if photos.remove(parts[1], s["user"]):
-                    log("photo removed by its sender")
-                    return self.send(200, {"ok": True})
-                return self.send(404, {"error": "not found"})
         self.send(404, {"error": "not found"})
 
     def family_page(self, method, rest):
@@ -711,18 +731,15 @@ class Handler(BaseHTTPRequestHandler):
             body = self.json_body()
             return self.phone_test(str(body.get("id", "")), body.get("lang"))
         if rest == "photos" and method == "GET":
-            return self.send(200, api_photos())
-        m = re.fullmatch(r"photos/([0-9a-f-]{24})/(thumb|delete)", rest)
-        if m and m.group(2) == "thumb" and method == "GET":
+            return self.send(200, api_photos(self.page_asked()))
+        if rest == "photos/delete" and method == "POST":
+            return self.remove_photos()
+        m = re.fullmatch(r"photos/([0-9a-f-]{24})/thumb", rest)
+        if m and method == "GET":
             data = photos.file(m.group(1), thumb=True)
             if not data:
                 return self.send(404, {"error": "not found"})
             return self.send(200, data, "image/jpeg", {"Cache-Control": "private, max-age=86400"})
-        if m and m.group(2) == "delete" and method == "POST":
-            if not photos.remove(m.group(1)):
-                return self.send(404, {"error": "not found"})
-            log("photo removed from the dashboard")
-            return self.send(200, {"ok": True})
         if rest == "tablet" and method == "GET":
             return self.send(200, api_tablet())
         if rest == "settings" and method == "GET":

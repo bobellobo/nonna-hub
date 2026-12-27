@@ -42,13 +42,13 @@
     });
   }
 
-  // {photo, thumb} in base64 as the server wants them, and a preview address for an <img>.
+  // {photo, thumb} in base64, as the server wants them.
   // Throws when this phone can't read the photo.
   window.preparePhoto = async function (file) {
     const src = await decode(file);
     const photo = await encode(src, PHOTO_SIDE, 0.85);
     const thumb = await encode(src, THUMB_SIDE, 0.8);
     if (src.close) src.close();
-    return { photo: await base64(photo), thumb: await base64(thumb), preview: URL.createObjectURL(thumb) };
+    return { photo: await base64(photo), thumb: await base64(thumb) };
   };
 })();

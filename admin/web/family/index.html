@@ -61,15 +61,13 @@
           <p data-t="callout"></p>
           <button type="button" class="btn small" id="callout-on" data-t="turn_on"></button>
         </div>
-        <!-- Like a phone's call screen; data-state: "", ringing, answered, no_answer, call_now -->
+        <!-- One button to call; round keys, like a phone's, once it rings. data-state: "", ringing, answered, no_answer, call_now -->
         <div class="call" id="call">
-          <div class="call-face"><span class="face" id="call-face" aria-hidden="true"></span></div>
-          <p class="call-name" id="call-name"></p>
           <p class="call-state"><span id="ring-state" role="status"></span> <span id="ring-time" aria-hidden="true"></span></p>
           <div class="call-keys">
             <button type="button" class="key end" id="ring-off" hidden><span class="key-dot"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 15.5v-2.2c0-1 .6-1.8 1.5-2.2 4.5-1.9 9.5-1.9 14 0 .9.4 1.5 1.2 1.5 2.2v2.2l-4.700-.8v-2.900a14 14 0 0 0-7.600 0v2.900z"/></svg></span><span data-t="ring_off"></span></button>
             <a class="key go" id="join" target="_blank" rel="noopener noreferrer" hidden><span class="key-dot"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3z"/><path d="M15 11l6-3.5v9L15 13"/></svg></span><span data-t="join_key"></span></a>
-            <button type="button" class="key go" id="ring-on"><span class="key-dot"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l1.5 4.5-2.3 1.7a12 12 0 0 0 5.6 5.6l1.7-2.3L20 15v4a1.5 1.5 0 0 1-1.6 1.5A15.5 15.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"/></svg></span><span id="ring-on-text"></span></button>
+            <button type="button" class="btn go main-action" id="ring-on"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l1.5 4.5-2.3 1.7a12 12 0 0 0 5.6 5.6l1.7-2.3L20 15v4a1.5 1.5 0 0 1-1.6 1.5A15.5 15.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"/></svg><span id="ring-on-text"></span></button>
           </div>
           <a class="btn ghost small" id="join-quiet" target="_blank" rel="noopener noreferrer" data-t="join" hidden></a>
         </div>

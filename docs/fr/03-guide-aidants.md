@@ -33,7 +33,7 @@ Ouvrez **Message**, écrivez le texte (255 caractères max) et touchez **Affiche
 ## Appels vidéo
 - **Quand la tablette vous appelle :** vous recevez la notification 📞 : touchez-la pour rejoindre l'appel. Quand votre proche appuie sur **Appel vidéo**, la tablette affiche les membres de la famille avec leur photo, et **Toute la famille**. Si votre proche vous choisit, seuls vos téléphones sont prévenus ; **Toute la famille** prévient tout le monde. Une personne dont le téléphone n'a pas encore les notifications ne peut pas être appelée seule : un appel vers elle prévient tout le monde.
 - **Pour appeler la tablette (la faire sonner) :**
-  1. Ouvrez **Appel** et touchez le bouton vert **Appeler**.
+  1. Ouvrez **Appel** et touchez le bouton vert **Appeler**, suivi du nom de votre proche.
   2. Touchez **Rejoindre** pour ouvrir l'appel vidéo et y attendre. **Arrêter** coupe la sonnerie.
   3. La tablette sonne et affiche votre nom (« Luca vous appelle ! ») avec un grand bouton **Répondre**. Quand votre proche répond, la famille reçoit une notification ✅ (ou vous seulement, si l'administrateur l'a choisi) et il vous rejoint. Sans réponse au bout de quelques minutes (3 par défaut), la sonnerie s'arrête et vous recevez une notification 📵 (vous seulement, pas toute la famille).
 - **Activité récente**, sur la même page, liste les derniers appels, sonneries et messages : chacun sait qui a donné des nouvelles.

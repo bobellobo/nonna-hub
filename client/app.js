@@ -139,7 +139,7 @@
     buttons.forEach((btn) => {
       const el = document.createElement("button");
       el.type = "button";
-      el.className = "btn big modal-btn quiet";
+      el.className = "btn big modal-btn " + (btn.go ? "go" : "quiet");
       el.textContent = btn.label;
       el.onclick = () => btn.onClick(el);
       actions.appendChild(el);
@@ -152,6 +152,9 @@
 
   // --- Family note ---------------------------------------------------------
   // The note and who wrote it. No note: the default text, from the whole family.
+  let note = { id: "", seen: false }; // the note on the screen; no id: none, or not known yet (offline)
+  let noteTurn = 0;                   // an answer asked for before OK was pressed is ignored
+
   function showNote(text, by) {
     $("note-title").textContent = text && by ? format(t.noteFrom, { who: by }) : t.noteTitle;
     $("latest-message").textContent = text || t.noteDefault;
@@ -162,10 +165,36 @@
     const el = $("latest-message");
     // Three lines at most on the home screen; the whole note from "Read more".
     $("note-more").hidden = true;
-    $("note-more").hidden = el.scrollHeight <= el.clientHeight + 2;
+    const cut = el.scrollHeight > el.clientHeight + 2;
+    $("note-more").hidden = !cut;
+    // OK is for a note read in full: when it is cut, it waits behind "Read more".
+    $("note-ok").hidden = cut || !note.id || note.seen;
+    $("note-seen").hidden = !note.id || !note.seen;
+  }
+
+  // "OK, I've seen it": tells the family. button: the one pressed, here or in "Read more"; id: the note it was for.
+  async function confirmNote(button, id) {
+    button.disabled = true;
+    let ok = false;
+    try {
+      const res = await fetch("api/note-seen", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id })
+      });
+      ok = res.ok;
+    } catch (e) { /* offline: refreshNote says so */ }
+    button.disabled = false;
+    noteTurn++;
+    if (ok && note.id === id) {
+      note.seen = true;
+      fitNote();
+    }
+    if ($("modal").classList.contains("is-note")) closeModal();
+    if (!ok) refreshNote(); // no connection, or the family has just changed the note
   }
 
   async function refreshNote() {
+    const turn = ++noteTurn;
     try {
       const res = await fetch("api/note", { cache: "no-store", credentials: "same-origin" });
       if (res.status === 401) {
@@ -175,11 +204,13 @@
       }
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
-      const note = (data.note || "").trim(), by = data.by || "";
-      showNote(note, by);
+      if (turn !== noteTurn) return;
+      const text = (data.note || "").trim(), by = data.by || "";
+      note = { id: (text && data.id) || "", seen: !!data.seen };
+      showNote(text, by);
       storage((s) => {
-        if (note) {
-          s.setItem(NOTE_CACHE_KEY, note);
+        if (text) {
+          s.setItem(NOTE_CACHE_KEY, text);
           s.setItem(NOTE_BY_CACHE_KEY, by);
         } else { // the family removed it
           s.removeItem(NOTE_CACHE_KEY);
@@ -193,7 +224,10 @@
   }
 
   function openNote() {
-    openModal($("note-title").textContent, $("latest-message").textContent, [{ label: t.close, onClick: closeModal }]);
+    const id = note.id;
+    const buttons = [{ label: t.close, onClick: closeModal }];
+    if (id && !note.seen) buttons.push({ label: t.noteOk, go: true, onClick: (b) => confirmNote(b, id) });
+    openModal($("note-title").textContent, $("latest-message").textContent, buttons);
     $("modal").classList.add("is-note"); // its text follows the note size; closeModal resets it
   }
 
@@ -763,6 +797,7 @@
 
     showNote(storage((s) => s.getItem(NOTE_CACHE_KEY)), storage((s) => s.getItem(NOTE_BY_CACHE_KEY)));
     $("note-more").onclick = openNote;
+    $("note-ok").onclick = () => confirmNote($("note-ok"), note.id);
     $("tile-call").onclick = onCallTile;
     $("pick-back").onclick = closePicker;
     $("tile-photos").onclick = openPhotos;

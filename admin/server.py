@@ -245,10 +245,10 @@ def api_tablet():
     return {**tablet_state(), "link": start_link(), "ago": int(time.time() - seen) if seen else None}
 
 
-def api_family_tablet():
+def api_family_tablet(user):
     """The family's page: never the start link."""
     meet = env("ENABLE_MEET") == "1"
-    return {**tablet_state(), "meet": meet, "meet_url": env("TABLET_MEET_URL") if meet else "",
+    return {**tablet_state(), **tablet.note_state(user), "meet": meet, "meet_url": env("TABLET_MEET_URL") if meet else "",
             "activity": tablet.activity()}
 
 
@@ -280,11 +280,11 @@ def one_line(text):
     return " ".join(str(text or "").split())
 
 
-def api_note(body, by):
+def api_note(body, by, user):
     note = one_line(body.get("note"))
     if len(note) > tablet.NOTE_MAX:
         return 422, {"error": "note_long"}
-    tablet.set_note(note, by)
+    tablet.set_note(note, by, user)
     log("family note changed")
     return 200, {"note": note}
 
@@ -477,6 +477,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(204)
         if path == "/api/note" and method == "GET":
             return self.send(200, tablet.signed_note())
+        if path == "/api/note-seen" and method == "POST":  # OK pressed on the message
+            try:
+                seen = tablet.see_note(self.json_body().get("id"))
+            except LookupError:
+                return self.send(409, {"error": "note_changed"})
+            if seen:
+                log("family note seen")
+                ALERTS.note_seen(seen["note_user"], seen["note"])
+            return self.send(200, {"ok": True})
         if path == "/api/incoming" and method == "GET":  # polled: is the family ringing?
             return self.send(200, ALERTS.incoming())
         if path == "/api/call-started" and method == "POST":  # the video call was opened on the tablet
@@ -615,14 +624,14 @@ class Handler(BaseHTTPRequestHandler):
         if rest == "push/tests" and method == "GET":
             return self.send(200, PUSH_TESTS.listing(s["user"]))
         if rest == "tablet" and method == "GET":
-            return self.send(200, api_family_tablet())
+            return self.send(200, api_family_tablet(s["user"]))
         if rest == "password" and method == "POST":
             return self.family_password(s)
         if rest == "photos" or rest.startswith("photos/"):
             return self.family_photos(method, rest, s)
         body = self.json_body() if method == "POST" else {}
         if rest == "tablet/note" and method == "POST":
-            code, res = api_note(body, self.who(s))
+            code, res = api_note(body, self.who(s), s["user"])
             return self.send(code, res)
         if rest == "tablet/ring" and method == "POST":
             if env("ENABLE_MEET") != "1":
@@ -775,7 +784,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, qr.svg(link), "image/svg+xml",
                              {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
         if rest == "tablet/note" and method == "POST":
-            code, res = api_note(self.json_body(), self.who(session))
+            code, res = api_note(self.json_body(), self.who(session), session["user"])
             return self.send(code, res)
         if rest == "tablet/ring" and method == "POST":
             on = bool(self.json_body().get("on"))

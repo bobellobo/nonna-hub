@@ -51,7 +51,7 @@ Fully's menu names change between versions; look for these settings:
 Open the start URL once: the tablet is now **paired** (the key is remembered and removed from the address bar). You can check that the family note appears.
 
 ## 3. Test each button
-- **Family note:** the note from the dashboard shows at the top of the home screen. A long note shows its first three lines and a **Read more** button.
+- **Family note:** the note from the dashboard shows at the top of the home screen. A long note shows its first three lines and a **Read more** button. **OK, I've seen it** tells the person who wrote it.
 - **Video call:** opens the call full screen with the **front camera** and the microphone on, with no permission prompt (see above). The call screen has no camera-switch button, so the front camera can't be changed by accident. Under the video, a line says who is being called until someone joins (and, after a minute, that nobody has answered yet). The large red **Hang up** button brings back the home screen; it is the only hang-up button.
 - **Ringing:** in the family app (`<tablet link>/family/`), open **Call** and press the green **Call** button. The tablet rings within 5 seconds. In Fully Kiosk the ringtone always plays (with the JavaScript Interface on). In a normal browser it only plays if the screen was touched since the page loaded (a browser rule).
 - **Photos:** starts the slideshow full screen (or says "No photos yet" until the family sends some). The large **Home** button at the top left brings back the home screen.

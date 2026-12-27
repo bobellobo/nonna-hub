@@ -79,7 +79,15 @@
 
       <section class="panel card" id="page-note" hidden>
         <header class="panel-head"><h1 data-t="note_title"></h1></header>
+        <!-- What the tablet shows now, whoever wrote it, and whether the senior pressed OK on it -->
+        <div class="note-now" id="note-now" hidden>
+          <p class="note-by" id="note-by"></p>
+          <p class="note-text" id="note-text"></p>
+          <p id="note-seen" role="status"></p>
+        </div>
+        <p class="muted" id="note-none" data-t="note_none" hidden></p>
         <form id="note-form" novalidate autocomplete="off">
+          <h2 id="note-write"></h2>
           <label class="muted" id="note-help" for="note-input" data-t="note_help"></label>
           <textarea id="note-input" rows="5" maxlength="255" disabled></textarea>
           <p class="help" id="note-count"></p>

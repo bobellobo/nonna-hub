@@ -19,12 +19,15 @@ Faites-le sur chaque téléphone qui doit sonner. Pour un test complet, appuyez 
 Vous êtes prévenu quand :
 - 📞 la tablette appelle : touchez la notification, puis **Rejoindre** ;
 - ✅ la tablette a répondu à une sonnerie ;
-- 📵 elle a sonné sans réponse (3 minutes par défaut) : touchez la notification pour refaire sonner.
+- 📵 elle a sonné sans réponse (3 minutes par défaut) : touchez la notification pour refaire sonner ;
+- 👀 votre proche a appuyé sur **OK** pour votre message (vous seulement recevez celle-ci).
 
 Pour éviter une rafale d'alertes, le même appel relancé dans les 30 secondes n'est pas notifié deux fois.
 
 ## Écrire le message affiché sur la tablette
 Ouvrez **Message**, écrivez le texte (255 caractères max) et touchez **Afficher sur la tablette**. La tablette l'affiche en moins d'une minute, sous « Mot de » et votre nom. L'activité récente (page **Appel**) garde les derniers messages, avec leur auteur.
+
+Sur la tablette, votre proche peut toucher **OK, j'ai vu** à côté de votre nom (derrière **Lire la suite** pour un long message). C'est un accusé de réception : vous recevez une notification, et la page **Message** montre à toute la famille le message actuel, son auteur, et s'il a été vu. Un nouveau message redevient non vu.
 
 ## Envoyer des photos
 1. Ouvrez **Photos**, touchez **Envoyer des photos** et choisissez-en une ou plusieurs. Chaque photo est réduite sur votre téléphone avant l'envoi (rapide même en 4G) et sa position est retirée. La tablette l'affiche d'ici quelques minutes, des plus récentes aux plus anciennes, avec « De » et votre nom, ou votre mot. Une barre montre l'avancement de l'envoi ; gardez la page ouverte jusqu'à ce qu'elle indique combien de photos ont été envoyées. Si certaines ne l'ont pas été, elle dit pourquoi, avec un bouton **Réessayer** quand cela peut aider.

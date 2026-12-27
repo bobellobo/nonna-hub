@@ -9,7 +9,7 @@
 .family .help { margin: .3rem 0 0; }
 .family .panel { max-width: 640px; }
 .family .panel h2:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
-#page-photos h2:first-of-type { margin-top: 1.8rem; }
+#page-photos h2:first-of-type, #page-ring h2:first-of-type { margin-top: 1.8rem; }
 
 /* ---------------------------------------------------------------- menu */
 .family .navitem {
@@ -46,12 +46,13 @@
 .family .shots .meta { align-content: start; }
 .family .shots .meta .muted { font-family: var(--n-font); font-size: .88rem; text-transform: none; letter-spacing: 0; }
 
-/* Ruled rows: photos being sent, test notifications. */
+/* Ruled rows: recent activity, photos being sent, test notifications. */
 .rows { list-style: none; margin: 1rem 0 0; padding: 0; }
 .rows:empty { display: none; }
 .rows li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .55rem 0; border-bottom: 1px solid var(--ink); }
 .rows li:first-child { border-top: 1px solid var(--ink); }
 .rows li > span:last-child { font-weight: 700; text-align: right; }
+#activity li > span:last-child { font-weight: 400; white-space: nowrap; }
 .queue img { width: 3rem; height: 3rem; object-fit: cover; background: var(--n-surface-2); }
 .queue li > .what { flex: 1; text-align: left !important; }
 
@@ -59,7 +60,6 @@
 .family .services { margin: 1rem 0; border-width: 1px; }
 .services .inside { padding: .2rem 1rem 1rem; }
 .services .buttons { margin-top: .6rem; }
-#confirm-form input { flex: 1 1 10rem; min-width: 0; }
 #password-form { display: grid; gap: .4rem; padding-top: 1rem; }
 #password-form .btn { margin-top: .8rem; }
 #lang { min-width: 12rem; }

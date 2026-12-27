@@ -6,7 +6,7 @@ needs no image library: it only checks that what arrives is a sane JPEG, drops i
 
     <id>.jpg          the photo shown on the tablet
     thumbs/<id>.jpg   its thumbnail, for the family's lists
-    index.json        [{id, by (HA user ID), name, at (epoch s), w, h, bytes}], oldest first
+    index.json        [{id, by (account ID), name, at (epoch s), w, h, bytes}], oldest first
 
 Family sessions live in <DATA_DIR>/admin/family_sessions.json (SHA-256 of the cookie only), so an
 update that restarts the container doesn't log the family out. Stdlib only."""
@@ -29,9 +29,8 @@ MAX_PHOTO_BYTES = 4 * 1024 * 1024
 MAX_THUMB_BYTES = 256 * 1024
 MAX_SIDE, MAX_THUMB_SIDE = 4096, 640
 MAX_PHOTOS = 5000
-MIN_FREE = 500 * 1024 * 1024  # keep room for Home Assistant and the rest
+MIN_FREE = 500 * 1024 * 1024  # keep room for the rest of the server
 SESSION_DAYS = 90
-RECHECK = 600  # seconds between checks that the session's account still exists
 _lock = threading.Lock()
 
 
@@ -169,8 +168,8 @@ def file(photo_id, thumb=False):
 # ---------------------------------------------------------------- family sessions
 class Sessions:
     """Long sessions for family phones, kept on disk by hash. A session ends after SESSION_DAYS
-    without use, on logout, or once its account is gone (checked every RECHECK s) or
-    has a new password (opened before accounts.py's "since")."""
+    without use, on logout, or once its account is gone or has a new password (server.py,
+    family_session)."""
 
     def __init__(self, path=SESSIONS_FILE):
         self.path = path
@@ -201,12 +200,12 @@ class Sessions:
         with self.lock:
             self.items[self._key(token)] = {"user": user_id, "name": name, "admin": bool(admin),
                                             "expires": time.time() + SESSION_DAYS * 86400,
-                                            "checked": time.time(), "since": time.time()}
+                                            "since": time.time()}
             self._save()
         return token
 
-    def get(self, token, user_exists=None):
-        """The session for a cookie, or None. user_exists(user_id) -> True/False/None (unknown)."""
+    def get(self, token):
+        """The session for a cookie, or None."""
         if not token:
             return None
         key = self._key(token)
@@ -214,17 +213,6 @@ class Sessions:
             s = next((v for k, v in self.items.items() if hmac.compare_digest(k, key)), None)
             if s is None or s.get("expires", 0) <= time.time():
                 return None
-            due = time.time() - s.get("checked", 0) > RECHECK
-        if due and user_exists is not None:
-            exists = user_exists(s["user"])
-            with self.lock:
-                if exists is False:
-                    self.items.pop(key, None)
-                    self._save()
-                    return None
-                if exists:
-                    s["checked"] = time.time()
-        with self.lock:
             s["expires"] = time.time() + SESSION_DAYS * 86400  # sliding
             if time.time() - self.saved > 3600:
                 self._save()

@@ -22,7 +22,7 @@
   const PAGE_FILES = ["./", "app.js", "i18n.js", "nonna.css", "styles.css"]; // what an update may change
   const SETTINGS_CACHE_KEY = "nonna.settings";
 
-  let config = { lang: "en", seniorName: "", meetUrl: "", ownPhotos: "", cookieDomain: "", careUrl: "", showCall: true, showPhotos: true };
+  let config = { lang: "en", seniorName: "", meetUrl: "", ownPhotos: "", cookieDomain: "", showCall: true, showPhotos: true };
   let settingsApplied = ""; // the dashboard's settings this page was drawn with (JSON)
   let t = window.NONNA_I18N.en;
 
@@ -115,18 +115,17 @@
     if (state === "offline") offlineTimer = setTimeout(refreshNote, OFFLINE_RETRY_MS);
   }
 
-  // A family member landing here by mistake (Home Assistant's address without its port, say)
-  // sees where Home Assistant is. Nothing secret: the same address is in their invitation.
+  // A family member landing here by mistake (their app's address without "/family/", say) sees
+  // where that app is. Nothing secret: the same address is in their invitation.
   function showFamilyHint() {
     const el = $("unpaired-family");
-    el.textContent = "";
-    el.hidden = !config.careUrl;
-    if (!config.careUrl) return;
     const n = config.seniorName;
-    el.append(format(t.unpairedFamily, { whose: n ? n + "'s" : "the", of: n ? " de " + n : "" }) + " ");
-    const code = document.createElement("strong");
-    code.textContent = config.careUrl;
-    el.append(code);
+    el.textContent = format(t.unpairedFamily, { whose: n ? n + "'s" : "the", of: n ? " de " + n : "" }) + " ";
+    const link = document.createElement("a");
+    link.href = "/family/";
+    link.textContent = location.host + "/family/";
+    el.append(link);
+    el.hidden = false;
   }
 
   // --- Modal ---------------------------------------------------------------
@@ -150,7 +149,7 @@
     $("modal").className = "modal-backdrop";
   }
 
-  // --- Family note (Home Assistant input_text via the hub) -----------------
+  // --- Family note ---------------------------------------------------------
   function showNote(text) {
     const el = $("latest-message");
     el.textContent = text;
@@ -169,10 +168,8 @@
       }
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
-      const note = (data.state || "").trim();
-      if (note === "unknown" || note === "unavailable") {
-        // Home Assistant is starting: keep what is shown.
-      } else if (note) {
+      const note = (data.note || "").trim();
+      if (note) {
         showNote(note);
         storage((s) => s.setItem(NOTE_CACHE_KEY, note));
       } else {
@@ -191,12 +188,11 @@
     $("modal").classList.add("is-note"); // its text follows the note size; closeModal resets it
   }
 
-  // --- Incoming calls (the family "rings" the tablet from Home Assistant) ---
-  // The hub exposes input_boolean.nonnahub_incoming_call. While it is on, a full-screen
-  // "Answer" screen rings, on top of whatever is shown (photos, a dialog).
-  // Answering opens the call; the call-started webhook then clears the flag in Home Assistant.
-  // "Not now" only hides this ring (identified by last_changed).
-  let ringing = null;      // last_changed of the ring being shown
+  // --- Incoming calls (the family "rings" the tablet from their app) --------
+  // While api/incoming says so, a full-screen "Answer" screen rings, on top of whatever is shown
+  // (photos, a dialog). Answering opens the call, which stops the ring on the server.
+  // "Not now" only hides this ring (identified by its id).
+  let ringing = null;      // id of the ring being shown
   let dismissedRing = null;
   let ringAudio = null;
   let audioUnlocked = false;
@@ -263,8 +259,8 @@
       const res = await fetch("api/incoming", { cache: "no-store", credentials: "same-origin" });
       if (!res.ok) return; // unpaired or offline: the note check already says so
       const data = await res.json();
-      const id = data.last_changed || "on";
-      if (data.state === "on" && !call && id !== dismissedRing) {
+      const id = data.id || 1;
+      if (data.ringing && !call && id !== dismissedRing) {
         if (ringing !== id) startRinging(id);
       } else if (ringing) {
         stopRinging();
@@ -275,7 +271,7 @@
   }
 
   function answerRing() {
-    dismissedRing = ringing; // don't ring again after hanging up if HA hasn't cleared it yet
+    dismissedRing = ringing; // don't ring again after hanging up if the server still says so
     stopRinging();
     closeModal(); // e.g. the family note: the call takes the whole screen
     closePicker();
@@ -369,7 +365,7 @@
       const res = await fetch("api/contacts", { cache: "no-store", credentials: "same-origin", signal: ctrl.signal });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const list = await res.json();
-      if (Array.isArray(list)) contacts = { at: Date.now(), list: list.filter((c) => c && c.entity_id && c.name) };
+      if (Array.isArray(list)) contacts = { at: Date.now(), list: list.filter((c) => c && c.id && c.name) };
     } catch (e) {
       // Keep the last list (or none): never block the call on this.
     } finally {
@@ -471,7 +467,7 @@
     openPicker(list);
   }
 
-  // person: a contact ({entity_id, name}) or nothing (everyone); answering: the family rang.
+  // person: a contact ({id, name}) or nothing (everyone); answering: the family rang.
   async function openVideoCall(person, answering) {
     if (!config.meetUrl || call) return;
     let meet;
@@ -485,15 +481,7 @@
       keepalive: true,
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(person ? { person: person.entity_id } : {})
-    }).catch(() => {});
-    // The family app's own alerts (admin/alerts.py), told separately: one failing never stops the other.
-    fetch("api/alert", {
-      method: "POST",
-      keepalive: true,
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ person: person ? person.entity_id : null, answered: !!answering })
+      body: JSON.stringify({ person: person ? person.id : null, answered: !!answering })
     }).catch(() => {});
 
     const c = { api: null, timer: null, waitTimer: null, others: 0, seen: false, who: person ? person.name : "" };

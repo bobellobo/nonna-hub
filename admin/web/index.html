@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Login: a Home Assistant admin account -->
+  <!-- Login: an administrator's account -->
   <div class="login-wrap" id="login" hidden>
     <form class="panel card login" id="login-form" novalidate>
       <div class="brand light">
@@ -24,10 +24,6 @@
       <input type="text" id="lg-user" autocomplete="username" autocapitalize="none" spellcheck="false" required>
       <label class="flabel" for="lg-pass" data-t="password"></label>
       <input type="password" id="lg-pass" autocomplete="current-password" required>
-      <div id="lg-code-wrap" hidden>
-        <label class="flabel" for="lg-code" data-t="mfa_code"></label>
-        <input type="text" id="lg-code" inputmode="numeric" autocomplete="one-time-code">
-      </div>
       <p class="form-error" id="lg-error" role="alert"></p>
       <p class="login-ok" id="lg-ok" role="status" hidden></p>
       <button type="submit" class="btn" id="lg-submit" data-t="login"></button>
@@ -114,7 +110,6 @@
 
         <ul class="people" id="people"></ul>
         <section class="preview" id="preview"></section>
-        <div id="loose"></div>
         <input type="file" id="photo-input" accept="image/*" hidden>
       </section>
 
@@ -208,7 +203,6 @@
             <h2><label for="set-ring" data-t="set_ring"></label></h2>
             <select id="set-ring"></select>
             <p class="help" data-t="set_ring_help"></p>
-            <p class="warnline" id="set-ring-note"></p>
           </div>
 
           <div class="buttons"><button type="submit" class="btn" id="settings-save" data-t="settings_save"></button></div>

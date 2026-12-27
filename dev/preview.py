@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """NonnaHub preview: the real tablet page and admin dashboard with made-up answers.
 
-For working on the interface without a NonnaHub stack (no Docker, Home Assistant or
-Jitsi). Serves client/ at /, admin/web/ at /admin/ and the family's app at /family/,
+For working on the interface without a NonnaHub stack (no Docker or Jitsi). Serves client/ at /, admin/web/ at /admin/ and the family's app at /family/,
 exactly as the hub and the admin container do, and answers the same API paths with sample data.
 Every state is chosen in the URL:
 
@@ -42,6 +41,7 @@ PREVIEW = Path(__file__).resolve().parent / "preview"
 sys.path.insert(0, str(ROOT / "admin"))
 import family  # noqa: E402  (validation helpers only: slug, passwords, names; no network)
 import qr  # noqa: E402
+import tablet  # noqa: E402  (NOTE_MAX only)
 
 # Same CSP as admin/server.py, so a page change that breaks it shows up here too; only
 # frame-ancestors is relaxed to 'self' (and X-Frame-Options left out) so /__preview/frame.html
@@ -53,8 +53,6 @@ FAMILY_FILES = {"": "family/index.html", "style.css": "style.css", "favicon.svg"
                 **{n: "family/" + n for n in ("family.js", "photos.js", "family.css", "sw.js", "manifest.webmanifest", "icon-192.png",
                                               "icon-512.png", "apple-touch-icon.png", "badge.png")}}
 TABLET_KEY = "preview-not-a-secret"
-SAMPLE_CARE = "https://care.example.org/"
-RING_SINCE = "2026-12-04T10:00:00.000000+00:00"
 
 # ---------------------------------------------------------------- sample data
 NOTES = {"en": "Luca is coming for lunch on Sunday at noon. Love you!",
@@ -67,22 +65,20 @@ LONG_NOTES = {
 }
 
 
-def person(pid, name, username, *, admin=False, you=False, photo=True, phones=(), app_phones=0, on_tablet=True,
-           login="own"):
-    return {"id": pid, "name": name, "username": username, "admin": admin, "you": you, "ha_owner": you, "login": login,
+def person(pid, name, username, *, admin=False, you=False, photo=True, phones=(), on_tablet=True):
+    return {"id": pid, "name": name, "username": username, "admin": admin, "you": you,
             "photo": pid.encode().hex().ljust(12, "0")[:12] if photo else None,
-            "phones": [{"entity": "device_tracker." + re.sub(r"[^a-z0-9]+", "_", p.lower()).strip("_"), "name": p}
-                       for p in phones],
-            "app_phones": app_phones, "on_tablet": on_tablet}
+            "phones": [{"id": re.sub(r"[^a-z0-9]+", "-", f"{pid} {p}".lower()), "name": p} for p in phones],
+            "on_tablet": on_tablet}
 
 
 def sample_people():
     return [
-        person("marie", "Marie Rossi", "marie", admin=True, you=True, phones=["Pixel 8"], app_phones=1),
-        person("luca", "Luca Rossi", "luca", phones=["iPhone de Luca", "Old Galaxy S9"], login="waiting"),
-        person("sophie", "Sophie Martin", "sophie", admin=True, app_phones=1),
-        person("paul", "Paul", "paul", photo=False, phones=["Moto G"]),
-        person("jean", "Jean Bernard", "jean", photo=False, on_tablet=False, phones=["Jean's tablet"]),
+        person("marie", "Marie Rossi", "marie", admin=True, you=True, phones=["Android, Chrome", "Windows, Edge"]),
+        person("luca", "Luca Rossi", "luca", phones=["iPhone, Safari", "Android, Firefox"]),
+        person("sophie", "Sophie Martin", "sophie", admin=True, phones=["Android, Samsung"]),
+        person("paul", "Paul", "paul", photo=False, phones=["iPhone, Safari"]),
+        person("jean", "Jean Bernard", "jean", photo=False, on_tablet=False, phones=["iPad, Safari"]),
         person("nina", "Nina", "nina", photo=False),
     ]
 
@@ -118,29 +114,32 @@ TABLET = {
 }
 
 # Dashboard scenarios.
-DEFAULT_ADMIN = {"session": True, "people": "family", "tablet_ago": 35, "ha_token": "ok",
+DEFAULT_ADMIN = {"session": True, "people": "family", "tablet_ago": 35,
                  "photos": True, "meet": True, "ringing": False, "note": True, "link": True,
-                 "ring_minutes": 3, "tailscale": False, "photo_list": "family", "ha": True}
+                 "ring_minutes": 3, "tailscale": False, "photo_list": "family"}
 ADMIN = {
-    "hadown": {"ha": False},
     "default": {},
     "login": {"session": False},
     "fresh": {"people": "owner", "tablet_ago": None, "note": False, "photo_list": "none"},
     "tabletoff": {"tablet_ago": 3 * 3600 + 600},
-    "tokens": {"ha_token": "missing"},
     "nophotos": {"photos": False, "meet": False},
     "ringing": {"ringing": True},
     "nolink": {"link": False},
-    "oldha": {"ring_minutes": None},
     "tailscale": {"tailscale": True},
 }
 
 FAMILY_PHOTOS = [("s1", "Marie Rossi", 600, True), ("s2", "Luca", 5400, False), ("s3", "Sophie", 86400 * 2, False),
                ("s4", "Marie Rossi", 86400 * 6, True), ("s5", "Luca", 86400 * 9, False)]
 
-DEFAULT_FAMILY = {"session": True, "ringing": False, "meet": True, "ha": True, "photos": True, "list": "family", "upload": "ok", "confirm": False}
-FAMILY = {"confirm": {"confirm": True}, "default": {}, "login": {"session": False}, "ringing": {"ringing": True}, "nomeet": {"meet": False},
-          "hadown": {"ha": False}, "nophotos": {"photos": False}, "empty": {"list": "none"},
+# (kind, by, to, seconds ago): see admin/tablet.py
+ACTIVITY = [("answered", "", "", 1500), ("ring", "Marie Rossi", "", 1530), ("call", "", "Luca Rossi", 9000),
+            ("note", "Sophie Martin", "", 20000), ("no_answer", "", "", 90000), ("ring", "Luca Rossi", "", 90200),
+            ("call", "", "", 180000)]
+
+DEFAULT_FAMILY = {"session": True, "ringing": False, "meet": True, "up": True, "photos": True, "list": "family", "upload": "ok",
+                  "activity": True}
+FAMILY = {"default": {}, "login": {"session": False}, "ringing": {"ringing": True}, "nomeet": {"meet": False},
+          "down": {"up": False}, "quiet": {"activity": False}, "nophotos": {"photos": False}, "empty": {"list": "none"},
           "full": {"upload": "disk_full"}, "offline": {"upload": "offline"}}
 
 SCENARIO_HELP = {
@@ -149,8 +148,8 @@ SCENARIO_HELP = {
         "login": "Not logged in. Same test users as the dashboard",
         "ringing": "The tablet is ringing",
         "nomeet": "Video calls turned off: no ringing, no call link",
-        "hadown": "Home Assistant doesn't answer: no note, no ringing",
-        "confirm": "Logged in since before NonnaHub had its own accounts: Settings asks for the password once",
+        "down": "The server stops answering once the page is open: no message, no ringing",
+        "quiet": "Just installed: no recent activity",
         "nophotos": "Photos turned off: no Photos page",
         "empty": "No photos yet",
         "full": "Every photo is refused: the server is full",
@@ -165,7 +164,7 @@ SCENARIO_HELP = {
         "nofaces": "People to call, none with a photo",
         "manycontacts": "Eight people to call, one with a long name",
         "ringing": "The family is ringing the tablet",
-        "offline": "Home Assistant down (502): last note cached",
+        "offline": "The admin container is down (502): last note cached",
         "unpaired": "Tablet not paired (no key cookie): every call answers 401",
         "nophotos": "No photos sent from /family/ yet",
         "slideserror": "The family's photos can't be fetched",
@@ -181,15 +180,12 @@ SCENARIO_HELP = {
     },
     "admin": {
         "default": "Logged in, sample family, everything up",
-        "login": "Not logged in. Try user mfa (two-factor), password wrong, user user (not an admin), user throttle",
+        "login": "Not logged in. Try password wrong, user user (not an admin), user throttle",
         "fresh": "Just installed: only the owner, tablet never seen, no note",
         "tabletoff": "Tablet last seen three hours ago",
-        "hadown": "Home Assistant does not answer: Family still shows everyone",
-        "tokens": "No Home Assistant token",
         "nophotos": "Photos and video calls turned off",
         "ringing": "The tablet is ringing",
         "nolink": "No start link (hub address unknown)",
-        "oldha": "Home Assistant without the ring-duration setting (package not reloaded yet)",
         "tailscale": "Tailscale mode: adding a family member asks for a Tailscale invitation link",
     },
 }
@@ -215,7 +211,6 @@ ACTIONS = {
         "removed": "Family: remove Luca with his photo account",
         "test": "Family: send a test to every phone (one fails)",
         "pair": "Tablet: show the start link and QR code",
-        "login-mfa": "Login: an account with two-factor",
         "login-error": "Login: wrong password",
     },
 }
@@ -231,13 +226,13 @@ def contacts_for(kind):
     if kind == "none":
         return []
     if kind == "many":
-        return [{"id": f"p{i}", "entity_id": f"person.p{i}", "name": n,
+        return [{"id": f"p{i}", "name": n,
                  "photo": f"api/contacts/p{i}/photo" if i % 3 else None} for i, n in enumerate(MANY)]
     out = []
     for p in sample_people():
         if p["on_tablet"]:
             photo = f"api/contacts/{p['id']}/photo" if p["photo"] and kind != "nofaces" else None
-            out.append({"id": p["id"], "entity_id": "person." + p["id"], "name": p["name"], "photo": photo})
+            out.append({"id": p["id"], "name": p["name"], "photo": photo})
     return out
 
 
@@ -318,10 +313,9 @@ def tablet_api(h, method, path, sc, lang):
         return h.send(502, b"", "text/plain")
     if path == "/api/note" and method == "GET":
         note = {"default": NOTES[lang], "long": LONG_NOTES[lang], "": ""}[sc["note"]]
-        return h.json(200, {"entity_id": "input_text.nonna_latest_note", "state": note, "attributes": {}})
+        return h.json(200, {"note": note})
     if path == "/api/incoming" and method == "GET":
-        return h.json(200, {"entity_id": "input_boolean.nonnahub_incoming_call",
-                            "state": "on" if sc["ringing"] else "off", "last_changed": RING_SINCE})
+        return h.json(200, {"ringing": sc["ringing"], "id": 1})
     if path == "/api/slides" and method == "GET":
         if sc["slides"] == "error":
             return h.send(502, b"", "text/plain")
@@ -338,13 +332,11 @@ def tablet_api(h, method, path, sc, lang):
     m = re.fullmatch(r"/api/contacts/([\w-]+)/photo", path)
     if m and method == "GET":
         return h.send(200, avatar(m.group(1)), "image/png")
-    if path in ("/api/hello", "/api/alert") and method == "POST":
+    if path in ("/api/hello", "/api/call-started") and method == "POST":
         return h.send(204, b"", "text/plain")
     if path == "/api/settings" and method == "GET":
         return h.json(200, {"seniorName": "", "lang": sc["tablet_lang"], "showCall": sc["show_call"],
                             "showPhotos": True, "noteSize": sc["note_size"]})
-    if path == "/api/call-started" and method == "POST":
-        return h.send(200, b"", "text/plain")
     return h.json(404, {"error": "not found"})
 
 
@@ -356,39 +348,26 @@ def admin_people(sc):
     return people
 
 
-def loose_phones(sc):
-    return [] if sc["people"] == "owner" else [{"entity": "device_tracker.galaxy_tab_a", "name": "Galaxy Tab A"}]
-
-
 def admin_status(sc, lang):
-    services = [{"name": "hub", "ok": True, "code": 200, "ms": 3},
-                {"name": "homeassistant", "ok": True, "code": 200, "ms": 14}]
+    services = [{"name": "hub", "ok": True, "code": 200, "ms": 3}]
     if sc["meet"]:
         services.append({"name": "meet", "ok": True, "code": 200, "ms": 6})
-    if sc["ha_token"] == "missing":
-        ha = {"token": "missing"}
-    else:
-        people = admin_people(sc)
-        ha = {"token": "ok", "version": "2026.11.3", "note": NOTES[lang] if sc["note"] else "",
-              "ringing": "on" if sc["ringing"] else "off", "people": len(people),
-              "phones": sum(len(p["phones"]) for p in people) + len(loose_phones(sc)),
-              "on_tablet": sum(1 for p in people if p["on_tablet"]),
-              "with_photo": sum(1 for p in people if p["on_tablet"] and p["photo"])}
+    people = admin_people(sc)
+    shown = [p for p in people if p["on_tablet"]]
     if not sc["photos"]:
         photos = {"enabled": False}
     else:
         n = 0 if sc["photo_list"] == "none" else len(SLIDES)
         photos = {"enabled": True, "count": n, "latest": time.time() - 3600 if n else None}
     ago = sc["tablet_ago"]
-    return {"services": services, "ha": ha, "photos": photos,
+    return {"services": services, "photos": photos, "note": NOTES[lang] if sc["note"] else "", "ringing": sc["ringing"],
+            "family": {"people": len(people), "phones": sum(len(p["phones"]) for p in people),
+                       "on_tablet": len(shown), "with_photo": sum(1 for p in shown if p["photo"])},
             "tablet": {"last_seen": time.time() - ago if ago is not None else None, "ago": ago}}
 
 
-def admin_family(sc, lang, senior):
-    people = admin_people(sc)
-    if not sc["ha"]:
-        people = [{**p, "phones": []} for p in people]
-    return {"ha": sc["ha"], "people": people, "loose_phones": loose_phones(sc) if sc["ha"] else [], "photos": {"enabled": sc["photos"]}}
+def admin_family(sc):
+    return {"people": admin_people(sc), "photos": {"enabled": sc["photos"]}}
 
 
 def find_person(sc, pid):
@@ -400,7 +379,6 @@ def find_person(sc, pid):
 
 def admin_api(h, method, rest, sc, lang, senior):
     origin = h.origin()
-    care = SAMPLE_CARE  # what a public-mode install would show
     send = h.origin() + "/family/#photos" if sc["photos"] else ""
     if method != "GET" and h.headers.get("X-NonnaHub") != "1":
         return h.json(404, {"error": "not found"})
@@ -408,17 +386,13 @@ def admin_api(h, method, rest, sc, lang, senior):
     if rest == "session" and method == "GET":
         user = "Marie Rossi" if sc["session"] and not logged_out else None
         return h.json(200, {"user": user, "lang": lang, "senior": senior, "photos": sc["photos"],
-                            "meet": sc["meet"], "hub": origin + "/", "care": care, "tailscale": sc["tailscale"]})
+                            "meet": sc["meet"], "hub": origin + "/", "tailscale": sc["tailscale"]})
     if rest == "login" and method == "POST":
         b = h.body_json()
-        user, password, code = str(b.get("username", "")).strip().casefold(), str(b.get("password", "")), b.get("code")
+        user, password = str(b.get("username", "")).strip().casefold(), str(b.get("password", ""))
         time.sleep(0.4)
         if not user or not password or password == "wrong":
             return h.json(401, {"error": "invalid_auth"})
-        if user == "mfa" and not code:
-            return h.json(401, {"error": "mfa_required"})
-        if user == "mfa" and code != "123456":
-            return h.json(401, {"error": "invalid_code"})
         if user == "user":
             return h.json(403, {"error": "not_admin"})
         if user == "throttle":
@@ -439,16 +413,12 @@ def admin_api(h, method, rest, sc, lang, senior):
             return h.send(200, scene(int(m.group(1)), w // 6, hh // 6), "image/png")
         if m.group(2) == "delete" and method == "POST":
             return h.json(200, {"ok": True})
-    if rest == "health" and method == "GET":
-        return h.json(200, {"ha": "ok", "ha_token": "preview"})
-    if sc["ha_token"] == "missing" and rest not in ("status",):
-        return h.json(503, {"error": "ha_token_missing"})
 
     if rest == "status" and method == "GET":
         time.sleep(0.3)
         return h.json(200, admin_status(sc, lang))
     if rest == "family" and method == "GET":
-        return h.json(200, admin_family(sc, lang, senior))
+        return h.json(200, admin_family(sc))
     if rest == "family/suggest" and method == "POST":
         return h.json(200, {"username": family.slug(str(h.body_json().get("name", ""))),
                             "password": family.readable_password()})
@@ -479,21 +449,20 @@ def admin_api(h, method, rest, sc, lang, senior):
         time.sleep(0.8)
         if errors:
             return h.json(422, {"errors": errors})
-        return h.json(200, {"name": name, "username": username, "password": password, "person": True,
-                            "care": care, "senior": senior, "send": send})
+        return h.json(200, {"name": name, "username": username, "password": password,
+                            "senior": senior, "send": send})
     if rest == "family/order" and method == "POST":
         return h.json(200, {"ok": True})
     if rest == "family/phone-test" and method == "POST":
-        entity = str(h.body_json().get("entity", ""))
         time.sleep(0.7)
-        if not re.fullmatch(r"device_tracker\.[a-z0-9_]+", entity) or entity == "device_tracker.old_galaxy_s9":
-            return h.json(422, {"error": "phone_unknown"})
+        if h.body_json().get("id") == "luca-android-firefox":
+            return h.json(422, {"error": "phone_gone"})
         return h.json(200, {"ok": True})
     if rest == "tablet" and method == "GET":
         link = f"{origin}/?key={TABLET_KEY}" if sc["link"] else ""
         return h.json(200, {"link": link, "note": NOTES[lang] if sc["note"] else "",
-                            "ringing": "on" if sc["ringing"] else "off", "note_max": family.NOTE_MAX,
-                            "ago": sc["tablet_ago"], "ring_minutes": sc["ring_minutes"] or 3})
+                            "ringing": sc["ringing"], "note_max": tablet.NOTE_MAX,
+                            "ago": sc["tablet_ago"], "ring_minutes": sc["ring_minutes"]})
     if rest == "tablet/qr.svg" and method == "GET":
         if not sc["link"]:
             return h.json(404, {"error": "no_link"})
@@ -501,14 +470,14 @@ def admin_api(h, method, rest, sc, lang, senior):
                       {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
     if rest == "tablet/note" and method == "POST":
         note = " ".join(str(h.body_json().get("note", "")).split())
-        if len(note) > family.NOTE_MAX:
+        if len(note) > tablet.NOTE_MAX:
             return h.json(422, {"error": "note_long"})
         return h.json(200, {"note": note})
     if rest == "tablet/ring" and method == "POST":
-        return h.json(200, {"ringing": "on" if h.body_json().get("on") else "off"})
+        return h.json(200, {"ringing": bool(h.body_json().get("on"))})
     if rest == "settings" and method in ("GET", "POST"):
         values = {"senior_name": "", "tablet_lang": "", "show_call": True, "show_photos": True, "note_size": "normal"}
-        minutes = sc["ring_minutes"] if sc["meet"] else None
+        minutes = sc["ring_minutes"]
         if method == "POST":  # checked like admin/settings.py, then answered as saved (nothing is stored)
             b = h.body_json()
             name = " ".join(str(b.get("senior_name") or "").split())
@@ -548,7 +517,7 @@ def admin_api(h, method, rest, sc, lang, senior):
             if len(password) < 8 or " " in password:
                 return h.json(422, {"error": "password_invalid"})
             time.sleep(0.6)
-            return h.json(200, {"name": p["name"], "username": p["username"], "password": password, "care": care,
+            return h.json(200, {"name": p["name"], "username": p["username"], "password": password,
                                 "senior": senior, "send": send})
         if what == "role" and method == "POST":
             if p["you"]:
@@ -565,7 +534,7 @@ def admin_api(h, method, rest, sc, lang, senior):
             if p["you"]:
                 return h.json(403, {"error": "refused_self"})
             time.sleep(0.6)
-            return h.json(200, {"phones": len(p["phones"])})
+            return h.json(200, {"ok": True})
     return h.json(404, {"error": "not found"})
 
 
@@ -577,16 +546,14 @@ def family_api(h, method, rest, sc, lang, senior):
     log = h.cookies().get("pv_slog")  # "in" / "out": logged in or out from the page (like the dashboard's pv_out)
     logged_in = log == "in" or (sc["session"] and log != "out")
     if rest == "session" and method == "GET":
-        return h.json(200, {"user": "Marie Rossi" if logged_in else None, "lang": lang, "senior": senior, "push_key": "", "confirm": sc["confirm"],
+        return h.json(200, {"user": "Marie Rossi" if logged_in else None, "lang": lang, "senior": senior, "push_key": "",
                             "meet": sc["meet"], "photos": sc["photos"]})
     if rest == "login" and method == "POST":
         b = h.body_json()
-        user, password, code = str(b.get("username", "")).strip().casefold(), str(b.get("password", "")), b.get("code")
+        user, password = str(b.get("username", "")).strip().casefold(), str(b.get("password", ""))
         time.sleep(0.4)
         if not user or not password or password == "wrong":
             return h.json(401, {"error": "invalid_auth"})
-        if user == "mfa" and code != "123456":
-            return h.json(401, {"error": "invalid_code" if code else "mfa_required"})
         if user == "throttle":
             return h.json(429, {"error": "throttled", "wait": 30})
         return h.json(200, {"user": "Marie Rossi"}, {"Set-Cookie": "pv_slog=in; Path=/family"})
@@ -594,25 +561,27 @@ def family_api(h, method, rest, sc, lang, senior):
         return h.json(200, {"ok": True}, {"Set-Cookie": "pv_slog=out; Path=/family"})
     if not logged_in:
         return h.json(401, {"error": "login"})
-    if rest in ("password", "password/confirm") and method == "POST":
+    if rest == "password" and method == "POST":
         b = h.body_json()
         new = str(b.get("new", ""))
-        if rest == "password" and (len(new) < 8 or " " in new):
+        if len(new) < 8 or " " in new:
             return h.json(422, {"error": "password_invalid"})
         return h.json(403, {"error": "password_wrong"}) if b.get("password") in ("", "wrong") else h.json(200, {"ok": True})
-    if rest.startswith("tablet") and not sc["ha"]:
-        return h.json(503, {"error": "unreachable"})
+    if rest.startswith("tablet") and not sc["up"]:
+        return h.send(502, b"", "text/plain")
     if rest == "tablet" and method == "GET":
-        return h.json(200, {"note": NOTES[lang], "ringing": "on" if sc["ringing"] else "off", "note_max": family.NOTE_MAX,
+        return h.json(200, {"note": NOTES[lang], "ringing": sc["ringing"], "note_max": tablet.NOTE_MAX,
                             "ring_minutes": 3, "meet": sc["meet"],
-                            "meet_url": "https://meet.example.com/preview" if sc["meet"] else ""})
+                            "meet_url": "https://meet.example.com/preview" if sc["meet"] else "",
+                            "activity": [{"at": int(time.time()) - a, "kind": k, "by": by, "to": to}
+                                         for k, by, to, a in ACTIVITY if sc["activity"]]})
     if rest == "tablet/note" and method == "POST":
         note = " ".join(str(h.body_json().get("note", "")).split())
-        if len(note) > family.NOTE_MAX:
+        if len(note) > tablet.NOTE_MAX:
             return h.json(422, {"error": "note_long"})
         return h.json(200, {"note": note})
     if rest == "tablet/ring" and method == "POST":
-        return h.json(200, {"ringing": "on" if h.body_json().get("on") else "off"})
+        return h.json(200, {"ringing": bool(h.body_json().get("on"))})
     if not sc["photos"]:
         return h.json(403, {"error": "photos_off"})
     if rest == "photos" and method == "GET":
@@ -744,7 +713,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(200, {"lang": lang, "seniorName": name,
                                        "meetUrl": f"{o}/NonnaHub" if sc["meet"] else "",
                                        "ownPhotos": "1" if sc["photos"] else "0",
-                                       "cookieDomain": "", "careUrl": "https://nonna.example.ts.net:9444"})
+                                       "cookieDomain": ""})
             if path == "/external_api.js":  # Jitsi's IFrame API, faked: see dev/preview/external_api.js
                 if sc["jitsi"] == "missing":
                     return self.json(404, {"error": "not found"})

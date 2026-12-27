@@ -13,11 +13,10 @@
     ["nomeet", "picker"], ["noservices"], ["offline"], ["unpaired"],
   ];
   const ADMIN = [
-    ["login"], ["login", "login-mfa"], ["login", "login-error"],
+    ["login"], ["login", "login-error"],
     ["default", "", "status"], ["fresh", "", "status"], ["tabletoff", "", "status"],
-    ["tokens", "", "status"], ["nophotos", "", "status"], ["ringing", "", "status"],
-    ["default", "", "family"], ["fresh", "", "family"], ["nophotos", "", "family"], ["hadown", "", "family"],
-    ["tokens", "", "family"],
+    ["nophotos", "", "status"], ["ringing", "", "status"],
+    ["default", "", "family"], ["fresh", "", "family"], ["nophotos", "", "family"],
     ["default", "add"], ["default", "add-errors"], ["default", "added"], ["nophotos", "added"],
     ["default", "test"], ["default", "password"], ["default", "password-done"],
     ["default", "role"], ["default", "remove"], ["default", "removed"],
@@ -26,10 +25,10 @@
     ["default", "pair"],
   ];
   const FAMILY = [
-    ["login"], ["default"], ["default", "", "call"], ["ringing"], ["nomeet"], ["hadown"],
-    ["default", "", "note"], ["hadown", "", "note"],
+    ["login"], ["default"], ["default", "", "call"], ["ringing"], ["nomeet"], ["down"], ["quiet"],
+    ["default", "", "note"], ["down", "", "note"],
     ["default", "", "photos"], ["empty", "", "photos"], ["nophotos"], ["full", "", "photos"], ["offline", "", "photos"],
-    ["default", "", "settings"], ["confirm", "", "settings"],
+    ["default", "", "settings"],
   ];
 
   let help = null;

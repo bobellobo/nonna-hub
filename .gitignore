@@ -8,7 +8,7 @@ docker/caddy/generated/*
 *.pem
 *.key
 
-# Runtime data (photos, Home Assistant state) - back this up, never commit it
+# Runtime data (photos, accounts, settings) - back this up, never commit it
 data/
 
 # Python

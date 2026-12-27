@@ -1,4 +1,4 @@
-"""Web Push: notifications on the family's phones, without an app store or Home Assistant.
+"""Web Push: notifications on the family's phones, without an app store.
 
 A phone that opens <hub>/family/ and allows notifications gets a subscription: an address at its
 browser's push service (Google, Apple, Mozilla, Microsoft) and two keys. A notification is
@@ -259,6 +259,11 @@ def forget_user(user_id):
 def phones():
     with _lock:
         return list(_load()["phones"])
+
+
+def tag(p):
+    """A phone's ID for the dashboard: its endpoint lets anyone who has it push to it."""
+    return hashlib.sha256(p["endpoint"].encode()).hexdigest()[:16]
 
 
 def phone(user_id, endpoint):

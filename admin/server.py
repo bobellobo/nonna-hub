@@ -127,7 +127,8 @@ class State:
 S = State()
 FAMILY = photos.Sessions()
 PUSH_TESTS = push.Tests(log)
-ALERTS = alerts.Alerts(log, settings.senior, settings.ring_minutes, lambda: env("HUB_URL"))
+ALERTS = alerts.Alerts(log, settings.senior, settings.ring_minutes, settings.answered_to,
+                       lambda: env("HUB_URL"))
 
 
 def family_session(token):

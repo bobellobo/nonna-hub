@@ -18,7 +18,7 @@ Do this on every phone that should ring. For a full test, press **Video call** o
 
 You are notified when:
 - 📞 the tablet calls: tap the notification, then **Join the video call**;
-- ✅ the tablet answered your ring;
+- ✅ the tablet answered a ring;
 - 📵 it rang without an answer (3 minutes by default): tap the notification to ring again.
 
 To avoid a burst of alerts, the same call pressed again within 30 seconds isn't notified twice.
@@ -35,7 +35,7 @@ Open **Message**, write the text (255 characters max) and press **Show on the ta
 - **To call the tablet (ring it):**
   1. Open **Call** and press **Ring the tablet**.
   2. Press **Join the video call**.
-  3. The tablet rings and shows your name ("Luca is calling!") with a big **Answer** button. When your relative answers, you get a ✅ notification and they join you. After a few minutes without an answer (3 by default) it stops and you get a 📵 notification (only you, not the whole family).
+  3. The tablet rings and shows your name ("Luca is calling!") with a big **Answer** button. When your relative answers, the family gets a ✅ notification (or only you, if the administrator chose so) and they join you. After a few minutes without an answer (3 by default) it stops and you get a 📵 notification (only you, not the whole family).
 - **Recent activity**, on the same page, lists the latest calls, rings and messages, so everyone knows who has been in touch.
 - On a computer, any recent browser works. On a phone, use the browser or the Jitsi Meet app with the server address.
 

@@ -14,8 +14,9 @@ FILE = family.DATA_DIR / "settings.json"
 LANGS = ("en", "fr")
 NOTE_SIZES = ("normal", "large", "larger")
 RING_DEFAULT, RING_MAX = 3, 10  # minutes the tablet rings before it gives up
+ANSWERED_TO = ("everyone", "ringer")  # who gets the "answered" alert: the family, or only the person who rang
 DEFAULTS = {"senior_name": "", "tablet_lang": "", "show_call": True, "show_photos": True, "note_size": "normal",
-            "ring_minutes": RING_DEFAULT}
+            "ring_minutes": RING_DEFAULT, "answered_to": "everyone"}
 _lock = threading.Lock()
 
 
@@ -39,6 +40,8 @@ def load():
     minutes = data.get("ring_minutes")
     if type(minutes) is int and 1 <= minutes <= RING_MAX:
         out["ring_minutes"] = minutes
+    if data.get("answered_to") in ANSWERED_TO:
+        out["answered_to"] = data["answered_to"]
     return out
 
 
@@ -82,11 +85,20 @@ def validate(body):
             errors["ring_minutes"] = "invalid"
         else:
             values["ring_minutes"] = minutes
+    if "answered_to" in body:
+        if body["answered_to"] not in ANSWERED_TO:
+            errors["answered_to"] = "invalid"
+        else:
+            values["answered_to"] = body["answered_to"]
     return values, errors
 
 
 def ring_minutes():
     return load()["ring_minutes"]
+
+
+def answered_to():
+    return load()["answered_to"]
 
 
 def for_dashboard():

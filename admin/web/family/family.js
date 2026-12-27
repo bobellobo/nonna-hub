@@ -76,7 +76,7 @@
       activity: "Activité récente", act_call: "{senior} a appelé la famille", act_call_to: "{senior} a appelé {to}",
       act_ring: "{by} a fait sonner la tablette", act_ring_stopped: "{by} a arrêté la sonnerie", act_answered: "{senior} a répondu",
       act_no_answer: "Pas de réponse", act_note: "{by} a changé le message",
-      act_note_text: "Le mot de {by} : « {text} »", act_note_removed: "{by} a retiré le message",
+      act_note_text: "Mot de {by} : « {text} »", act_note_removed: "{by} a retiré le message",
       callout: "Ce téléphone ne sonne pas encore quand {senior} appelle.",
 
       note_title: "Message sur la tablette", note_help: "{senior} le voit sur l'écran d'accueil avec votre nom, d'ici une minute.",

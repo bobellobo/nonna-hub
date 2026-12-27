@@ -50,7 +50,7 @@ window.NONNA_I18N = {
     afternoon: "Bon après-midi{name} !",
     evening: "Bonsoir{name} !",
     noteTitle: "Le mot de la famille",
-    noteFrom: "Le mot de {who}",
+    noteFrom: "Mot de {who}",
     noteDefault: "Belle journée à vous !",
     noteMore: "Lire la suite",
     offline: "Pas de connexion. Pour joindre votre famille, prenez le téléphone.",

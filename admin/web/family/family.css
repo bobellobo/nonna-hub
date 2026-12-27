@@ -73,17 +73,25 @@
 .pick:focus-within { outline: 3px solid var(--n-focus); outline-offset: 3px; }
 .pick:has(input:disabled) { opacity: .45; box-shadow: none; transform: none; cursor: default; }
 .family .shots .meta { align-content: start; }
+.family .shots-text, .family .pager { font-family: var(--n-font); font-size: 1rem; text-transform: none; letter-spacing: 0; }
 .family .shots .meta .muted { font-family: var(--n-font); font-size: .88rem; text-transform: none; letter-spacing: 0; }
 
-/* Ruled rows: recent activity, photos being sent, test notifications. */
+/* Ruled rows: recent activity, test notifications. */
 .rows { list-style: none; margin: 1rem 0 0; padding: 0; }
 .rows:empty { display: none; }
 .rows li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .55rem 0; border-bottom: 1px solid var(--ink); }
 .rows li:first-child { border-top: 1px solid var(--ink); }
 .rows li > span:last-child { font-weight: 700; text-align: right; }
 #activity li > span:last-child { font-weight: 400; white-space: nowrap; }
-.queue img { width: 3rem; height: 3rem; object-fit: cover; background: var(--n-surface-2); }
-.queue li > .what { flex: 1; text-align: left !important; }
+.upload { margin: 1.2rem 0; }
+.upload p { margin: 0 0 .5rem; font-weight: 700; }
+.upload small { display: block; font-weight: 400; color: var(--n-muted); overflow-wrap: anywhere; }
+.upload progress {
+  display: block; width: 100%; height: 1.1rem; appearance: none; border: var(--bw) solid var(--ink); background: var(--n-surface-2);
+}
+.upload progress::-webkit-progress-bar { background: var(--n-surface-2); }
+.upload progress::-webkit-progress-value { background: var(--n-photos); transition: width .3s; }
+.upload progress::-moz-progress-bar { background: var(--n-photos); }
 
 .steps { margin: 0 0 1rem; padding-left: 1.4rem; display: grid; gap: .7rem; }
 .family .services { margin: 1rem 0; border-width: 1px; }

@@ -33,8 +33,6 @@
       photos_all: "Photos on the tablet", photos_none: "No photos yet: send the link above to the family.",
       send_title: "How the family sends photos",
       send_help: "Each family member opens this link on their phone and logs in with their own account (the one from their invitation message). Photos appear on {senior}'s tablet within a few minutes.",
-      photo_from: "From {name}", photo_delete: "Delete",
-      photo_delete_confirm: "Delete this photo from {senior}'s slideshow? This can't be undone.",
       status_sub: "Checked at {time}",
       services_ok: { one: "The service is running", other: "All {n} services are running" },
       services_bad: { one: "{n} service is not answering", other: "{n} services are not answering" },
@@ -136,8 +134,6 @@
       photos_all: "Photos disponibles", photos_none: "Pas encore de photos : utilisez le lien ci-dessus pour en ajouter.",
       send_title: "Comment envoyer des photos",
       send_help: "Chaque membre de la famille ouvre ce lien sur son téléphone et se connecte avec son propre compte. Les photos apparaissent sur la tablette de {senior} en quelques minutes.",
-      photo_from: "De {name}", photo_delete: "Supprimer",
-      photo_delete_confirm: "Supprimer cette photo du diaporama de {senior} ? C'est définitif.",
       status_sub: "Vérifié à {time}",
       services_ok: { one: "Le service fonctionne", other: "Les {n} services fonctionnent" },
       services_bad: { one: "{n} service ne répond pas", other: "{n} services ne répondent pas" },
@@ -1209,55 +1205,44 @@
     return Math.max(1, Math.round(bytes / 1e3)) + " kB";
   }
 
-  async function loadPhotos() {
+  // Asks the server; returns its answer, or null once the problem is shown.
+  async function photoApi(method, path, body) {
     $("photos-error").textContent = "";
-    $("photos-refresh").disabled = true;
     try {
-      const r = await api("GET", "photos");
+      const r = await api(method, path, body);
       if (!r.ok) throw new Error(errorText(r.data, r.status));
-      renderPhotos(r.data);
+      return r.data;
     } catch (e) {
       if (e.message !== "login") $("photos-error").textContent = e.message;
-    } finally {
-      $("photos-refresh").disabled = false;
+      return null;
     }
   }
 
+  let grid = null; // photogrid.js, made once
+
+  async function loadPhotos() {
+    grid = grid || window.photoGrid($("photos-grid"), {
+      fetch: async (n) => {
+        const d = await photoApi("GET", "photos?page=" + n);
+        if (d) renderPhotos(d);
+        return d;
+      },
+      remove: async (ids) => !!(await photoApi("POST", "photos/delete", { ids })),
+      lang: () => info.lang, senior: () => info.senior || "Nonna",
+      ago: (at) => ago(Math.max(0, Math.round(Date.now() / 1000 - at)))
+    });
+    $("photos-refresh").disabled = true;
+    await grid.load();
+    $("photos-refresh").disabled = false;
+  }
+
   function renderPhotos(d) {
-    const list = d.photos || [];
-    const sub = [plural("photos_count", list.length) + (list.length ? " \u00b7 " + size(d.bytes || 0) : "")];
+    const sub = [plural("photos_count", d.total) + (d.total ? " \u00b7 " + size(d.bytes || 0) : "")];
     if (d.free !== null && d.free !== undefined) sub.push(fmt(t.photos_free, { size: size(d.free) }));
     $("photos-sub").textContent = sub.join(" \u00b7 ");
     $("send-help").textContent = fmt(t.send_help, { senior: info.senior || "Nonna" });
     $("send-link").textContent = d.send_url || "";
-    $("photos-none").hidden = list.length > 0;
-    const grid = $("photos-grid");
-    grid.replaceChildren();
-    list.forEach((p) => {
-      const li = el("li");
-      const img = el("img");
-      img.alt = "";
-      img.loading = "lazy";
-      img.src = "api/photos/" + encodeURIComponent(p.id) + "/thumb";
-      const meta = el("div", "meta");
-      meta.append(el("strong", null, p.name ? fmt(t.photo_from, { name: p.name }) : "\u2014"),
-        el("span", "muted", ago(Math.max(0, Math.round(Date.now() / 1000 - p.at)))));
-      const b = el("button", "btn danger small", t.photo_delete);
-      b.type = "button";
-      b.onclick = async () => {
-        if (!confirm(fmt(t.photo_delete_confirm, { senior: info.senior || "Nonna" }))) return;
-        b.disabled = true;
-        const res = await api("POST", "photos/" + encodeURIComponent(p.id) + "/delete", {}).catch(() => null);
-        if (res && res.ok) loadPhotos();
-        else {
-          b.disabled = false;
-          $("photos-error").textContent = res ? errorText(res.data, res.status) : fmt(t.error, { e: "network" });
-        }
-      };
-      meta.append(b);
-      li.append(img, meta);
-      grid.append(li);
-    });
+    $("photos-none").hidden = d.total > 0;
   }
 
   // ------------------------------------------------------------------ start

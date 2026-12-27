@@ -98,11 +98,17 @@
           <span data-t="choose"></span>
           <input type="file" id="files" accept="image/*" multiple>
         </label>
-        <ul class="rows queue" id="queue" aria-live="polite"></ul>
+        <div class="upload" id="upload" hidden>
+          <p class="upload-now" id="upload-now"></p>
+          <progress id="upload-bar" max="1" value="0" aria-labelledby="upload-now"></progress>
+          <p class="okline" id="upload-ok" role="status"></p>
+          <div id="upload-bad" role="alert"></div>
+          <button type="button" class="btn small" id="upload-retry" data-t="retry" hidden></button>
+        </div>
         <h2 data-t="recent"></h2>
         <p class="form-error" id="photos-error" role="alert"></p>
         <p class="muted" id="photos-empty" data-t="none_yet" hidden></p>
-        <ul class="shots" id="grid"></ul>
+        <div id="grid"></div>
       </section>
 
       <section class="panel card" id="page-settings" hidden>
@@ -157,6 +163,7 @@
     </main>
   </div>
   <script src="photos.js"></script>
+  <script src="photogrid.js"></script>
   <script src="family.js"></script>
 </body>
 </html>

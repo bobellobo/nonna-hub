@@ -27,8 +27,8 @@ Pour éviter une rafale d'alertes, le même appel relancé dans les 30 secondes 
 Ouvrez **Message**, écrivez le texte (255 caractères max) et touchez **Afficher sur la tablette**. La tablette l'affiche en moins d'une minute.
 
 ## Envoyer des photos
-1. Ouvrez **Photos**, touchez **Envoyer des photos** et choisissez-en une ou plusieurs. Chaque photo est réduite sur votre téléphone avant l'envoi (rapide même en 4G) et sa position est retirée. La tablette l'affiche d'ici quelques minutes, des plus récentes aux plus anciennes, avec « De » et votre nom.
-2. La page liste les dernières photos ; les vôtres ont un bouton **Supprimer**. L'administrateur peut supprimer n'importe quelle photo depuis le tableau de bord d'administration (**Photos**).
+1. Ouvrez **Photos**, touchez **Envoyer des photos** et choisissez-en une ou plusieurs. Chaque photo est réduite sur votre téléphone avant l'envoi (rapide même en 4G) et sa position est retirée. La tablette l'affiche d'ici quelques minutes, des plus récentes aux plus anciennes, avec « De » et votre nom. Une barre montre l'avancement de l'envoi ; gardez la page ouverte jusqu'à ce qu'elle indique combien de photos ont été envoyées. Si certaines ne l'ont pas été, elle dit pourquoi, avec un bouton **Réessayer** quand cela peut aider.
+2. En dessous se trouvent toutes les photos de la tablette, des plus récentes aux plus anciennes, 12 par page. Pour en supprimer parmi les vôtres, touchez **Sélectionner**, touchez-les (sur plusieurs pages si besoin), puis **Supprimer**. L'administrateur peut supprimer n'importe quelle photo depuis le tableau de bord d'administration (**Photos**).
 
 ## Appels vidéo
 - **Quand la tablette vous appelle :** vous recevez la notification 📞 : touchez-la pour rejoindre l'appel. Quand votre proche appuie sur **Appel vidéo**, la tablette affiche les membres de la famille avec leur photo, et **Toute la famille**. Si votre proche vous choisit, seuls vos téléphones sont prévenus ; **Toute la famille** prévient tout le monde. Une personne dont le téléphone n'a pas encore les notifications ne peut pas être appelée seule : un appel vers elle prévient tout le monde.

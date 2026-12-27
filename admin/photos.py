@@ -127,32 +127,40 @@ def add(photo, thumb, user_id, name):
     return entry
 
 
-def listing(limit=None):
+def listing():
     """Newest first."""
-    items = _read_index()[::-1]
-    return items[:limit] if limit else items
+    return _read_index()[::-1]
+
+
+def page_of(items, number, size):
+    """One page of a list: (its items, its number, how many pages). A number outside gives the
+    nearest page (the last one may be gone after a removal)."""
+    pages = max(1, -(-len(items) // size))
+    number = min(max(1, number), pages)
+    return items[(number - 1) * size:number * size], number, pages
 
 
 def get(photo_id):
     return next((p for p in _read_index() if p["id"] == photo_id), None) if valid_id(photo_id) else None
 
 
-def remove(photo_id, user_id=None):
-    """Delete a photo (only the sender's own when user_id is given). False if not found/not theirs."""
-    if not valid_id(photo_id):
-        return False
+def remove(photo_ids, user_id=None):
+    """Delete photos (only the sender's own when user_id is given). Returns how many; the ones not
+    found or not theirs are skipped."""
+    wanted = {i for i in photo_ids if valid_id(i)}
     with _lock:
         items = _read_index()
-        entry = next((p for p in items if p["id"] == photo_id), None)
-        if entry is None or (user_id is not None and entry.get("by") != user_id):
-            return False
-        _write_index([p for p in items if p["id"] != photo_id])
-        for path in (PHOTOS_DIR / f"{photo_id}.jpg", PHOTOS_DIR / "thumbs" / f"{photo_id}.jpg"):
-            try:
-                path.unlink()
-            except FileNotFoundError:
-                pass
-    return True
+        gone = {p["id"] for p in items if p["id"] in wanted and (user_id is None or p.get("by") == user_id)}
+        if not gone:
+            return 0
+        _write_index([p for p in items if p["id"] not in gone])
+        for photo_id in gone:
+            for path in (PHOTOS_DIR / f"{photo_id}.jpg", PHOTOS_DIR / "thumbs" / f"{photo_id}.jpg"):
+                try:
+                    path.unlink()
+                except FileNotFoundError:
+                    pass
+    return len(gone)
 
 
 def file(photo_id, thumb=False):

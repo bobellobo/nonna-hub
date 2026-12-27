@@ -86,7 +86,7 @@ def sample_people():
 MANY = ["Marie", "Luca", "Sophie", "Paul", "Emma", "Hugo", "Chiara", "Léonard Delacroix-Fontaine"]
 
 # Tablet scenarios: what /config.json and /api/* answer. Unset keys take DEFAULT_TABLET's.
-DEFAULT_TABLET = {"note": "default", "contacts": "family", "ringing": False, "api": "ok",
+DEFAULT_TABLET = {"note": "default", "contacts": "family", "ringing": False, "ring_by": "Luca Rossi", "api": "ok",
                   "slides": "family", "meet": True, "photos": True, "jitsi": "ok", "cache": None,
                   "show_call": True, "note_size": "normal", "tablet_lang": ""}
 TABLET = {
@@ -98,6 +98,8 @@ TABLET = {
     "nofaces": {"contacts": "nofaces"},
     "manycontacts": {"contacts": "many"},
     "ringing": {"ringing": True},
+    "ringinglong": {"ringing": True, "ring_by": "Léonard Delacroix-Fontaine"},
+    "ringingnoname": {"ringing": True, "ring_by": ""},
     "offline": {"api": "down", "cache": "note"},
     "unpaired": {"api": "unpaired"},
     "nophotos": {"slides": "none"},
@@ -163,7 +165,9 @@ SCENARIO_HELP = {
         "nocontacts": "Nobody ticked: Video call calls everyone at once",
         "nofaces": "People to call, none with a photo",
         "manycontacts": "Eight people to call, one with a long name",
-        "ringing": "The family is ringing the tablet",
+        "ringing": "Luca is ringing the tablet",
+        "ringinglong": "Someone with a long name is ringing the tablet",
+        "ringingnoname": "Ringing without a name (the server not updated yet)",
         "offline": "The admin container is down (502): last note cached",
         "unpaired": "Tablet not paired (no key cookie): every call answers 401",
         "nophotos": "No photos sent from /family/ yet",
@@ -315,7 +319,7 @@ def tablet_api(h, method, path, sc, lang):
         note = {"default": NOTES[lang], "long": LONG_NOTES[lang], "": ""}[sc["note"]]
         return h.json(200, {"note": note})
     if path == "/api/incoming" and method == "GET":
-        return h.json(200, {"ringing": sc["ringing"], "id": 1})
+        return h.json(200, {"ringing": sc["ringing"], "id": 1, "by": sc["ring_by"] if sc["ringing"] else ""})
     if path == "/api/slides" and method == "GET":
         if sc["slides"] == "error":
             return h.send(502, b"", "text/plain")

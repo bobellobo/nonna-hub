@@ -7,7 +7,8 @@
   const TABLET = [
     ["default"], ["nonote"], ["stalenote"], ["longnote"], ["default", "messages"],
     ["default", "picker"], ["nofaces", "picker"], ["manycontacts", "picker"], ["nocontacts", "picker"],
-    ["default", "call"], ["callslow", "call"], ["callfail", "call-everyone"], ["ringing"],
+    ["default", "call"], ["callslow", "call"], ["callfail", "call-everyone"],
+    ["ringing"], ["ringinglong"], ["ringingnoname"],
     ["default", "photos"], ["nophotos", "photos"],
     ["slideserror", "photos"],
     ["nomeet", "picker"], ["noservices"], ["offline"], ["unpaired"],

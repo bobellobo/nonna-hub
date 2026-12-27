@@ -1,5 +1,5 @@
 """Ringing the tablet, and the alerts on the family's phones, through Web Push (push.py): the tablet
-is calling, it answered, or nobody answered a ring.
+is calling, it answered, or nobody answered a ring (this one only for the person who rang).
 
 The ring is in memory: a restart stops it. It stops when the tablet opens the call, when someone
 stops it, or after the ring duration (settings.py)."""
@@ -41,11 +41,18 @@ class Alerts:
         self.ring_no = 0     # the current ring; an older one is no longer watched
         self.ring_id = 0     # the same, for the tablet: still different after a restart
         self.until = 0.0     # ringing until then (monotonic)
+        self.ring_by = ""    # the name of who rings, for the tablet's screen
         self.calls = {}      # who was called -> when (monotonic)
 
     # -- what happens
     def ringing(self):
         return time.monotonic() < self.until
+
+    def incoming(self):
+        """What the tablet asks every few seconds: is it ringing, which ring, who is calling."""
+        with self.lock:
+            on = self.ringing()
+            return {"ringing": on, "id": self.ring_id, "by": self.ring_by if on else ""}
 
     def call(self, person, answered):
         """The tablet opened the video call: to answer a ring, or to call someone (an account ID;
@@ -69,8 +76,8 @@ class Alerts:
         self._record("call", to=account["name"] if account else "")
         self._background(self._alert, "call", who)
 
-    def ring(self, on, by=""):
-        """Make the tablet ring, or stop it. by: the name of who does it."""
+    def ring(self, on, person, by):
+        """Make the tablet ring, or stop it. person, by: the account ID and the name of who does it."""
         minutes = self.ring_minutes()
         with self.lock:
             before = self.ringing()
@@ -78,10 +85,11 @@ class Alerts:
             number = self.ring_no
             self.ring_id = int(time.time() * 1000)
             self.until = time.monotonic() + minutes * 60 if on else 0.0
+            self.ring_by = by if on else ""
         if on != before:
             self._record("ring" if on else "ring_stopped", by=by)
         if on:
-            self._background(self._watch, number, minutes)
+            self._background(self._watch, number, minutes, person)
 
     def received(self, user_id, alert_id):
         """The phone says an alert arrived. False: not an alert of ours."""
@@ -108,14 +116,15 @@ class Alerts:
         except OSError as e:  # a full disk must not stop an alert
             self.log(f"activity not saved: {type(e).__name__}")
 
-    def _watch(self, number, minutes):
-        """The ring duration is over and this ring is still the current one: nobody answered."""
+    def _watch(self, number, minutes, person):
+        """The ring duration is over and this ring is still the current one: nobody answered. Only
+        the person who rang is told; the others see it in the recent activity."""
         time.sleep(minutes * 60 + self.late)
         with self.lock:
             if number != self.ring_no:
                 return  # answered, stopped or rung again meanwhile
         self._record("no_answer")
-        self._alert("no_answer", None, minutes)
+        self._alert("no_answer", person, minutes)
 
     def _phones(self, person):
         """Which phones to alert, and whether that is everyone. Phones of people who left are
@@ -128,6 +137,8 @@ class Alerts:
     def _alert(self, kind, person, minutes=0):
         at = int(time.time())
         phones, everyone = self._phones(person)
+        if kind == "no_answer" and everyone:
+            return self.log("alert 'no_answer' not sent: who rang has no phone with notifications on")
         if not phones:
             return self.log(f"alert '{kind}': no phone with the family app's notifications on")
         key = "call_all" if kind == "call" and everyone else kind

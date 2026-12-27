@@ -35,7 +35,7 @@ Open **Message**, write the text (255 characters max) and press **Show on the ta
 - **To call the tablet (ring it):**
   1. Open **Call** and press **Ring the tablet**.
   2. Press **Join the video call**.
-  3. The tablet rings and shows a big **Answer** button. When your relative answers, you get a ✅ notification and they join you. After a few minutes without an answer (3 by default) it stops and you get a 📵 notification.
+  3. The tablet rings and shows your name ("Luca is calling!") with a big **Answer** button. When your relative answers, you get a ✅ notification and they join you. After a few minutes without an answer (3 by default) it stops and you get a 📵 notification (only you, not the whole family).
 - **Recent activity**, on the same page, lists the latest calls, rings and messages, so everyone knows who has been in touch.
 - On a computer, any recent browser works. On a phone, use the browser or the Jitsi Meet app with the server address.
 

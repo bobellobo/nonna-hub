@@ -234,8 +234,9 @@
     if (ringAudio) ringAudio.pause();
   }
 
-  function startRinging(id) {
+  function startRinging(id, by) {
     ringing = id;
+    $("ring-title").textContent = by ? format(t.ringTitleOne, { who: by }) : t.ringTitle;
     $("ring-screen").hidden = false;
     // Fully Kiosk (with its JavaScript interface on) can wake the screen.
     try {
@@ -261,7 +262,7 @@
       const data = await res.json();
       const id = data.id || 1;
       if (data.ringing && !call && id !== dismissedRing) {
-        if (ringing !== id) startRinging(id);
+        if (ringing !== id) startRinging(id, data.by);
       } else if (ringing) {
         stopRinging();
       }

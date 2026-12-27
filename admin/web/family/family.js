@@ -13,7 +13,7 @@
       throttled: "Too many attempts. Try again in {s} seconds.",
       offline: "No answer from the server: check your connection and try again.", error: "Something went wrong ({e}).",
 
-      ring_on: "Call", ring_again: "Call again", ring_off: "Stop", join_key: "Join", join: "Join the video call",
+      ring_on: "Call {senior}", ring_retry: "Call {senior} again", ring_off: "Stop", join_key: "Join", join: "Join the video call",
       ring_help: "The tablet rings for up to {min} min. Join the video call to talk as soon as {senior} answers.",
       ringing: "The tablet is ringing…", answered: "{senior} answered: join the call.", no_answer: "No answer",
       call_now: "{senior} is in the video call.", meet_off: "Video calls are turned off.",
@@ -64,7 +64,7 @@
       throttled: "Trop de tentatives. Réessayez dans {s} secondes.",
       offline: "Le serveur ne répond pas : vérifiez votre connexion et réessayez.", error: "Une erreur s'est produite ({e}).",
 
-      ring_on: "Appeler", ring_again: "Rappeler", ring_off: "Arrêter", join_key: "Rejoindre", join: "Rejoindre l'appel vidéo",
+      ring_on: "Appeler {senior}", ring_retry: "Rappeler {senior}", ring_off: "Arrêter", join_key: "Rejoindre", join: "Rejoindre l'appel vidéo",
       ring_help: "La tablette sonne pendant {min} min au plus. Rejoignez l'appel vidéo pour parler dès que {senior} répond.",
       ringing: "La tablette sonne…", answered: "{senior} a répondu : rejoignez l'appel.", no_answer: "Pas de réponse",
       call_now: "{senior} est dans l'appel vidéo.", meet_off: "Les appels vidéo sont désactivés.",
@@ -300,16 +300,12 @@
     const ringing = !!tablet && tablet.ringing;
     const joining = ["ringing", "answered", "call_now"].includes(ringState); // joining is then the thing to do
     const link = (tablet && tablet.meet_url) || "";
-    const name = fmt("{senior}");
     $("call").dataset.state = ringState;
-    $("call-face").textContent = Array.from(name)[0].toUpperCase();
-    $("call-name").textContent = name;
     $("ring-state").textContent = ringState ? fmt(t[ringState]) : "";
     $("ring-help").textContent = tablet && !["answered", "call_now"].includes(ringState) ? fmt(t.ring_help, { min: tablet.ring_minutes }) : "";
-    $("ring-on").hidden = ringing;
+    $("ring-on").hidden = ringing || (joining && !!link); // back once the call was joined
     $("ring-on").disabled = !tablet;
-    $("ring-on").className = "key " + (joining ? "again" : "go");
-    $("ring-on-text").textContent = ringState ? t.ring_again : t.ring_on;
+    $("ring-on-text").textContent = fmt(ringState ? t.ring_retry : t.ring_on);
     $("ring-off").hidden = !ringing;
     $("ring-off").disabled = false;
     [["join", joining], ["join-quiet", !joining]].forEach(([id, shown]) => {

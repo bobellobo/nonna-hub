@@ -33,7 +33,7 @@ Open **Message**, write the text (255 characters max) and press **Show on the ta
 ## Video calls
 - **When the tablet calls you:** you get the 📞 notification: tap it to join. When your relative presses **Video call**, the tablet shows the family members with their photo, plus **Everyone**. If they pick you, only your phones get the notification; **Everyone** alerts the whole family. Someone whose phone has no notifications yet can't be reached alone, so a call to them alerts everyone.
 - **To call the tablet (ring it):**
-  1. Open **Call** and press the green **Call** button.
+  1. Open **Call** and press the green **Call** button with your relative's name.
   2. Press **Join** to open the video call and wait there. **Stop** ends the ringing.
   3. The tablet rings and shows your name ("Luca is calling!") with a big **Answer** button. When your relative answers, the family gets a ✅ notification (or only you, if the administrator chose so) and they join you. After a few minutes without an answer (3 by default) it stops and you get a 📵 notification (only you, not the whole family).
 - **Recent activity**, on the same page, lists the latest calls, rings and messages, so everyone knows who has been in touch.

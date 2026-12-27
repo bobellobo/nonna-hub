@@ -17,7 +17,7 @@ The administrator creates an account for each family member (in the admin dashbo
 Do this on every phone that should ring. For a full test, press **Video call** on the tablet.
 
 You are notified when:
-- 📞 the tablet calls: tap the notification, then **Join the video call**;
+- 📞 the tablet calls: tap the notification, then **Join**;
 - ✅ the tablet answered a ring;
 - 📵 it rang without an answer (3 minutes by default): tap the notification to ring again.
 
@@ -33,8 +33,8 @@ Open **Message**, write the text (255 characters max) and press **Show on the ta
 ## Video calls
 - **When the tablet calls you:** you get the 📞 notification: tap it to join. When your relative presses **Video call**, the tablet shows the family members with their photo, plus **Everyone**. If they pick you, only your phones get the notification; **Everyone** alerts the whole family. Someone whose phone has no notifications yet can't be reached alone, so a call to them alerts everyone.
 - **To call the tablet (ring it):**
-  1. Open **Call** and press **Ring the tablet**.
-  2. Press **Join the video call**.
+  1. Open **Call** and press the green **Call** button.
+  2. Press **Join** to open the video call and wait there. **Stop** ends the ringing.
   3. The tablet rings and shows your name ("Luca is calling!") with a big **Answer** button. When your relative answers, the family gets a ✅ notification (or only you, if the administrator chose so) and they join you. After a few minutes without an answer (3 by default) it stops and you get a 📵 notification (only you, not the whole family).
 - **Recent activity**, on the same page, lists the latest calls, rings and messages, so everyone knows who has been in touch.
 - On a computer, any recent browser works. On a phone, use the browser or the Jitsi Meet app with the server address.

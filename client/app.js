@@ -624,7 +624,7 @@
     grid.style.gridAutoRows = scroll ? Math.floor(h) + "px" : "";
     grid.style.alignContent = scroll ? "start" : ""; // centred, the first row would be cut off
     grid.style.setProperty("--face", Math.floor(Math.min(best.w * 0.62, h * 0.58)) + "px");
-    grid.style.setProperty("--name", Math.max(1.05, Math.min(1.9, h / rem * 0.12)).toFixed(2) + "rem");
+    grid.style.setProperty("--name", Math.max(1.05, Math.min(1.9, h / rem * 0.12, best.w / rem * 0.13)).toFixed(2) + "rem");
   }
 
   function closePicker() {

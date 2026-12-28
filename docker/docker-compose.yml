@@ -56,7 +56,7 @@ services:
       ENABLE_MEET: ${ENABLE_MEET:-0}
       TABLET_KEY: ${TABLET_KEY:?run INSTALL to generate .env}
       HUB_URL: ${HUB_URL:-}
-      TABLET_MEET_URL: ${TABLET_MEET_URL:-}  # "Join the video call" on the family's page
+      TABLET_MEET_URL: ${TABLET_MEET_URL:-}  # the video call in the family's app
     volumes:
       - ../admin:/app:ro
       - ${DATA_DIR:-../data}/admin:/data
@@ -90,6 +90,7 @@ services:
       JVB_ADVERTISE_IPS: ${JVB_ADVERTISE_IPS:-}
     volumes:
       - jitsi-web:/config
+      - ./jitsi/custom-interface_config.js:/config/custom-interface_config.js:ro
     networks:
       nonna:
         aliases: [meet.jitsi]

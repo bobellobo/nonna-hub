@@ -22,6 +22,7 @@ import sys
 import threading
 import time
 import traceback
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -75,6 +76,17 @@ MAX_PHOTO = 8 * 1024 * 1024
 CSP = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 env = family.env
+
+
+def family_csp():
+    """The family's page also runs the video call, in a frame from the meet. address (client/meetcall.js)."""
+    meet = urllib.parse.urlsplit(env("TABLET_MEET_URL")) if env("ENABLE_MEET") == "1" else None
+    if not meet or meet.scheme != "https" or not re.fullmatch(r"[A-Za-z0-9.:-]+", meet.netloc):
+        return CSP
+    origin = f"https://{meet.netloc}"
+    return CSP.replace("script-src 'self'", f"script-src 'self' {origin}") + f"; frame-src {origin}"
+
+
 ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")  # account IDs
 
 
@@ -613,7 +625,7 @@ class Handler(BaseHTTPRequestHandler):
     def family_page(self, method, rest):
         if method == "GET" and rest in FAMILY_FILES:
             name, ctype = FAMILY_FILES[rest]
-            headers = {"Content-Security-Policy": CSP, "X-Frame-Options": "DENY"}
+            headers = {"Content-Security-Policy": family_csp(), "X-Frame-Options": "DENY"}
             return self.send(200, (WEB_DIR / name).read_bytes(), ctype, headers)
         if not rest.startswith("api/"):
             return self.send(404, {"error": "not found"})

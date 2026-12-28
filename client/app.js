@@ -469,7 +469,7 @@
 
   // --- Video call (Jitsi embedded in this page, see meetcall.js) ------------
   // The tablet never leaves the hub: when the call ends (our Hang up button, Jitsi closing, the
-  // others gone for a minute, or the time limit) the home screen is simply shown again. Jitsi's own
+  // others gone for 30 seconds, or the time limit) the home screen is simply shown again. Jitsi's own
   // toolbar has no hang-up: ours is the only one.
   // Under the call, a line says who is expected until someone joins.
   let call = null; // { run, others, waitTimer, who } while the call screen is open

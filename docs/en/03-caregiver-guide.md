@@ -42,7 +42,7 @@ On the tablet, your relative can press **OK, I've seen it** next to your name (a
   2. The video call opens at once, in the app and with your name: you wait there while the tablet rings. The first time, allow the camera and the microphone. **Hang up** also ends the ringing.
   3. The tablet rings and shows your name ("Luca is calling!") with a big **Answer** button. When your relative answers, the family gets a ✅ notification (or only you, if the administrator chose so) and they join you. After a few minutes without an answer (3 by default) it stops and you get a 📵 notification (only you, not the whole family).
 - **Recent activity**, on the same page, lists the latest calls, rings and messages, so everyone knows who has been in touch.
-- When everyone else has left, the call closes by itself after a minute. If nobody answers the tablet, it closes too, and the page offers to call again.
+- When everyone else has left, the call closes by itself after 30 seconds. If nobody answers the tablet, it closes too, and the page offers to call again.
 - On a computer or a phone, any recent browser works: there is nothing else to install. If the video call doesn't work in the app, use **Open it in a separate page**, under the buttons of the **Call** page.
 
 > NonnaHub is a convenience tool, **not a medical alarm**: the tablet has no emergency button. In an emergency your relative should use the telephone (**112** in Europe). Notifications depend on the internet connection, the server and your phone's notifications.

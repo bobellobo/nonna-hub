@@ -19,6 +19,7 @@
     <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 3.5h3.5l2 5-2.4 1.6a11.5 11.5 0 0 0 5.8 5.8l1.6-2.4 5 2V19a2 2 0 0 1-2.2 2A17 17 0 0 1 3 5.7 2 2 0 0 1 5 3.5z"/></symbol>
     <symbol id="i-hangup" viewBox="0 0 24 24"><path d="M2.5 14.5c5.3-4.7 13.7-4.7 19 0l-2.3 2.8-3.6-1.6v-2.6a12 12 0 0 0-7.2 0v2.6l-3.6 1.6z"/></symbol>
     <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5l9.5 17h-19z"/><path d="M12 10v4.5"/><path d="M12 17.5v.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.4l3.1 3.1 5.9-6.6"/></symbol>
     <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M11 18h2"/></symbol>
   </svg>
 
@@ -37,26 +38,36 @@
   </p>
 
   <section class="note" aria-live="polite">
-    <div class="note-head">
+    <div class="note-body">
       <h2 class="note-title" id="note-title"></h2>
-      <button class="btn quiet note-more" id="note-more" type="button" data-i18n="noteMore" hidden></button>
-      <button class="btn go note-ok" id="note-ok" type="button" data-i18n="noteOk" hidden></button>
-      <span class="note-seen" id="note-seen" data-i18n="noteSeen" hidden></span>
+      <p class="note-text" id="latest-message"></p>
     </div>
-    <p class="note-text" id="latest-message"></p>
+    <div class="note-actions" id="note-actions" hidden>
+      <span class="note-seen" id="note-seen" hidden>
+        <svg class="icon-svg"><use href="#i-check"/></svg><span data-i18n="noteSeen"></span>
+      </span>
+      <button class="btn quiet note-more" id="note-more" type="button" data-i18n="noteMore" hidden></button>
+      <button class="btn go note-ok" id="note-ok" type="button" hidden>
+        <svg class="icon-svg"><use href="#i-check"/></svg><span data-i18n="noteOk"></span>
+      </button>
+    </div>
   </section>
 
   <main class="grid" id="grid">
     <button class="tile btn-call" id="tile-call" type="button">
       <svg class="icon-svg tile-icon"><use href="#i-video"/></svg>
-      <span class="tile-title" data-i18n="callTitle"></span>
-      <span class="sub" data-i18n="callSub"></span>
+      <span class="tile-text">
+        <span class="tile-title" data-i18n="callTitle"></span>
+        <span class="sub" data-i18n="callSub"></span>
+      </span>
     </button>
 
     <button class="tile btn-photos" id="tile-photos" type="button">
       <svg class="icon-svg tile-icon"><use href="#i-photo"/></svg>
-      <span class="tile-title" data-i18n="photosTitle"></span>
-      <span class="sub" data-i18n="photosSub"></span>
+      <span class="tile-text">
+        <span class="tile-title" data-i18n="photosTitle"></span>
+        <span class="sub" data-i18n="photosSub"></span>
+      </span>
     </button>
   </main>
 

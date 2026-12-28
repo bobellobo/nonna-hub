@@ -1,7 +1,7 @@
 /* Tablet page. Tokens and shared components come from nonna.css (loaded first).
    Everything is sized in rem and the root size follows the screen, so a 7" and a 10" tablet,
    landscape or portrait, show the same screen: the note, then Video call and Photos side by side,
-   always visible without scrolling. */
+   always visible without scrolling. A phone held upright has its own layout: see the end. */
 
 html {
   font-size: clamp(16px, calc(0.55vw + 0.85vh + 6px), 24px);
@@ -74,37 +74,50 @@ body {
 
 .offline .icon-svg { width: 1.6em; height: 1.6em; }
 
-/* ---- the family note: at most three lines here, the whole note from "Read more" */
+/* ---- the family note: at most three lines here, the whole note from "Read more".
+   What to press sits beside it, centred on the note's height (under it on a phone). */
 .note {
   flex: none;
-  padding: var(--n-s3) var(--n-s5) var(--n-s4);
+  display: flex;
+  align-items: center;
+  gap: var(--n-s5);
+  padding: var(--n-s4) var(--n-s5);
   border-radius: var(--n-r-lg);
   background: var(--n-note-bg);
   border: 2px solid var(--n-note-line);
 }
 
-.note-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--n-s4);
-  min-height: 2.4rem;
-}
+.note-body { flex: 1; min-width: 0; }
 
 .note-title {
   margin: 0;
   font-size: var(--n-fs-lg);
   font-weight: 800;
   color: var(--n-note-ink);
-  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.note-more { flex: none; min-height: 2.6rem; font-size: var(--n-fs-md); background: var(--n-surface); }
+.note-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--n-s2);
+}
 
-/* Tells the family the note was seen; a tick in its place afterwards. */
-.note-ok { flex: none; min-height: 3.2rem; padding: 0 var(--n-s5); font-size: var(--n-fs-lg); font-weight: 800; }
-.note-seen { flex: none; font-size: var(--n-fs-md); font-weight: 700; color: var(--n-ok); }
+.note-more { min-height: 3.2rem; padding: 0 var(--n-s5); font-size: var(--n-fs-lg); font-weight: 700; background: var(--n-surface); }
+
+/* Tells the family the note was seen; "Seen" in its place afterwards. */
+.note-ok { min-height: 3.6rem; padding: 0 var(--n-s5); font-size: var(--n-fs-lg); font-weight: 800; }
+.note-ok .icon-svg, .note-seen .icon-svg, .modal-btn .icon-svg { width: 1.35em; height: 1.35em; stroke-width: 2.2; }
+.note-seen {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--n-s2);
+  font-size: var(--n-fs-lg);
+  font-weight: 700;
+  color: var(--n-ok);
+}
 
 .note-text {
   margin: var(--n-s1) 0 0;
@@ -164,19 +177,12 @@ button.tile:active {
 }
 
 .tile-icon { width: 3.2rem; height: 3.2rem; stroke-width: 1.8; }
+.tile-text { display: flex; flex-direction: column; align-items: center; gap: var(--n-s2); }
 .tile-title { font-size: var(--n-fs-2xl); font-weight: 800; line-height: 1.1; }
 .tile .sub { font-size: var(--n-fs-lg); font-weight: 600; }
 
 .btn-call { background: var(--n-call); }
 .btn-photos { background: var(--n-photos); }
-
-/* Phones (a family member trying the page): one column, scrolls. */
-@media (max-width: 600px) {
-  body { height: auto; min-height: 100dvh; overflow: auto; padding: var(--n-s3); }
-  .greeting { font-size: var(--n-fs-xl); }
-  .grid, .grid[data-main] { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: minmax(8rem, auto); }
-  .grid .tile { grid-column: auto !important; }
-}
 
 /* ---- full-screen layers share this */
 .pick-screen, .ring-screen, .calling-screen, .call-screen, .photos-screen, .unpaired-screen {
@@ -511,4 +517,72 @@ button.tile:active {
   flex-wrap: wrap;
 }
 
-.modal-actions .btn { flex: 1; min-width: 11rem; }
+.modal-actions .btn { flex: 1 1 auto; min-width: 11rem; padding-inline: var(--n-s4); }
+
+/* ---- narrow and upright (tablet too): what to press goes under the note, which keeps its width. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .note { flex-direction: column; align-items: stretch; gap: var(--n-s3); }
+  .note-body { flex: none; }
+}
+
+/* ---- phones held upright: one column. The two buttons share the height left under the note;
+   the page scrolls only when there isn't enough (small phone with the offline line, very large
+   note). Last in the file, so it wins over the rules above. */
+@media (max-width: 600px) {
+  body {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: hidden auto;
+    gap: var(--n-s3);
+    padding: var(--n-s3);
+  }
+
+  .top { flex-direction: column; align-items: stretch; gap: var(--n-s1); padding: var(--n-s3) var(--n-s4); }
+  .greeting { font-size: var(--n-fs-xl); overflow-wrap: anywhere; }
+  .clock { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--n-s3); text-align: left; }
+
+  .offline { padding: var(--n-s3) var(--n-s4); font-size: 1.1rem; }
+
+  .note { flex-direction: column; align-items: stretch; gap: var(--n-s3); padding: var(--n-s3) var(--n-s4) var(--n-s4); }
+  .note-body { flex: none; }
+  .note-actions { align-items: stretch; }
+  .note-seen { justify-content: center; }
+
+  .grid, .grid[data-main] { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: minmax(6rem, 1fr); gap: var(--n-s3); }
+  .grid .tile { grid-column: auto !important; }
+
+  .pick-screen { gap: var(--n-s3); padding: var(--n-s3); }
+  .pick-head { flex-direction: column; align-items: flex-start; gap: var(--n-s3); }
+  .pick-head h2 { align-self: center; font-size: var(--n-fs-xl); line-height: 1.2; text-align: center; }
+  .pick-head .pick-back { min-height: 3.5rem; padding: 0 var(--n-s5) 0 var(--n-s4); }
+  .pick-grid { gap: var(--n-s3); }
+  .pick-tile { gap: var(--n-s1); padding: var(--n-s2); }
+  .pick-face { flex: none; } /* stays round beside a name on two lines */
+
+  .ring-screen { padding: var(--n-s5); }
+  .ring-answer { gap: var(--n-s3); padding-inline: var(--n-s4); font-size: 2.2rem; }
+  .ring-screen h2, .calling-screen h2, .unpaired-screen h2 { font-size: 2.2rem; line-height: 1.25; }
+  .unpaired-screen { padding: var(--n-s5); }
+
+  .call-bar { flex-direction: column; align-items: stretch; gap: var(--n-s3); padding: var(--n-s3); }
+  .call-status, .call-hangup { flex: none; }
+  .call-status { text-align: center; }
+
+  .slide-from { left: var(--n-s3); bottom: var(--n-s3); max-width: calc(100% - 2 * var(--n-s3)); font-size: var(--n-fs-lg); }
+  .photos-home { top: var(--n-s3); left: var(--n-s3); }
+
+  /* Only the text scrolls: the buttons are always in sight, the main one first. */
+  .modal-backdrop { padding: var(--n-s3); }
+  .modal { display: flex; flex-direction: column; overflow: hidden; padding: var(--n-s5); }
+  .modal h2 { flex: none; font-size: 1.75rem; }
+  .modal p { min-height: 0; overflow-y: auto; margin-bottom: var(--n-s4); }
+  .modal-actions { flex: none; flex-direction: column-reverse; flex-wrap: nowrap; gap: var(--n-s3); }
+  .modal-actions .btn { flex: none; min-height: 4rem; padding: 0 var(--n-s4); }
+}
+
+/* Short screens (small phone, phone on its side): icon beside the words, so both buttons fit. */
+@media (max-width: 600px) and (max-height: 760px), (max-height: 480px) {
+  button.tile { flex-direction: row; gap: var(--n-s5); }
+  .tile-text { align-items: flex-start; gap: var(--n-s1); text-align: left; }
+}

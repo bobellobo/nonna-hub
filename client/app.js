@@ -143,7 +143,8 @@
       const el = document.createElement("button");
       el.type = "button";
       el.className = "btn big modal-btn " + (btn.go ? "go" : "quiet");
-      el.textContent = btn.label;
+      if (btn.icon) el.append(icon(btn.icon));
+      el.append(btn.label);
       el.onclick = () => btn.onClick(el);
       actions.appendChild(el);
     });
@@ -166,13 +167,18 @@
 
   function fitNote() {
     const el = $("latest-message");
-    // Three lines at most on the home screen; the whole note from "Read more".
+    const toConfirm = !!note.id && !note.seen;
+    // Measured with OK or "Seen" in place: beside the note, they take some of its width.
     $("note-more").hidden = true;
+    $("note-ok").hidden = !toConfirm;
+    $("note-seen").hidden = !note.id || !note.seen;
+    $("note-actions").hidden = !note.id;
+    // Three lines at most on the home screen; the whole note from "Read more".
     const cut = el.scrollHeight > el.clientHeight + 2;
     $("note-more").hidden = !cut;
     // OK is for a note read in full: when it is cut, it waits behind "Read more".
-    $("note-ok").hidden = cut || !note.id || note.seen;
-    $("note-seen").hidden = !note.id || !note.seen;
+    $("note-ok").hidden = cut || !toConfirm;
+    $("note-actions").hidden = !note.id && !cut;
   }
 
   // "OK, I've seen it": tells the family. button: the one pressed, here or in "Read more"; id: the note it was for.
@@ -229,7 +235,7 @@
   function openNote() {
     const id = note.id;
     const buttons = [{ label: t.close, onClick: closeModal }];
-    if (id && !note.seen) buttons.push({ label: t.noteOk, go: true, onClick: (b) => confirmNote(b, id) });
+    if (id && !note.seen) buttons.push({ label: t.noteOk, icon: "check", go: true, onClick: (b) => confirmNote(b, id) });
     openModal($("note-title").textContent, $("latest-message").textContent, buttons);
     $("modal").classList.add("is-note"); // its text follows the note size; closeModal resets it
   }

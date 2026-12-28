@@ -1,6 +1,6 @@
 // Service worker of the family's app (/family/): shows notifications, even with the app closed.
 // The message is made by admin/alerts.py: {title, body, id, at, kind, silent}, and for the tablet's
-// call {call: its ID, meet: the video call's address, answer, decline: the buttons' texts}
+// call {call: its ID, answer, decline: the buttons' texts}
 // (kind: call, sent again and again while it rings, then call_answered or call_missed with the same
 // id, which replaces it; answered, no_answer, note_seen). No offline cache: the page needs
 // the server anyway, and an old copy must never outlive an update.
@@ -20,7 +20,7 @@ self.addEventListener("push", (e) => {
     badge: "badge.png",
     tag: m.id || "nonnahub",
     silent: !!m.silent,
-    data: { kind: m.kind || "", call: m.call || "", meet: m.meet || "" }
+    data: { kind: m.kind || "", call: m.call || "" }
   };
   if (ringing) {
     options.renotify = true; // sounds again each time, although it replaces the last one
@@ -29,10 +29,14 @@ self.addEventListener("push", (e) => {
     // Android and computers; an iPhone shows no buttons: a tap opens the app.
     options.actions = [{ action: "answer", title: m.answer || "✓" }, { action: "decline", title: m.decline || "✕" }];
   }
-  const shown = self.registration.showNotification(m.title || "NonnaHub", options);
+  const windows = self.clients.matchAll({ type: "window", includeUncontrolled: true }).catch(() => []);
+  // "Answered" makes no sound over the app on screen: whoever rang is already in the video call.
+  const shown = windows.then((all) => {
+    if (m.kind === "answered" && all.some((c) => c.visibilityState === "visible")) options.silent = true;
+    return self.registration.showNotification(m.title || "NonnaHub", options);
+  });
   // The app, if it is open: it shows the call at once, or stops showing it.
-  const app = self.clients.matchAll({ type: "window", includeUncontrolled: true })
-    .then((all) => all.forEach((c) => c.postMessage("refresh")));
+  const app = windows.then((all) => all.forEach((c) => c.postMessage("refresh")));
   // Tells the server it arrived, so the page can show how long it took.
   const told = m.id ? fetch("api/push/received", {
     method: "POST", credentials: "same-origin",
@@ -62,15 +66,17 @@ self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const d = e.notification.data || {};
   if (e.action === "decline") return e.waitUntil(reply("decline", d.call));
-  if (e.action === "answer" && d.meet) return e.waitUntil(Promise.all([self.clients.openWindow(d.meet), reply("answer", d.call)]));
-  // A ringing call opens the app, which shows it with Answer and Decline; one already answered, the
-  // app on its Join button. Not the call itself: a home-screen app on an iPhone
-  // can't be relied on to open another site from a notification.
+  // Answer opens the app straight in the video call. Answered from here too, before the app has
+  // loaded: answering twice does nothing more.
+  const answer = e.action === "answer" && d.call ? "answer=" + d.call : "";
+  if (answer) e.waitUntil(reply("answer", d.call));
+  // A tap elsewhere on a ringing call opens the app, which shows it with Answer and Decline; on one
+  // already answered, the app on its Join button: nobody's camera starts by surprise.
   const kind = d.kind;
   const call = kind === "call_answered" || kind === "answered";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((all) => {
     const open = all.find((c) => new URL(c.url).pathname.startsWith("/family/"));
-    const page = call ? "call" : ["call", "call_missed", "no_answer"].includes(kind) ? "ring" : kind === "note_seen" ? "note" : "";
+    const page = answer || (call ? "call" : ["call", "call_missed", "no_answer"].includes(kind) ? "ring" : kind === "note_seen" ? "note" : "");
     if (!open) return self.clients.openWindow("/family/" + (page ? "#" + page : ""));
     if (page) open.postMessage(page);
     return open.focus();

@@ -14,9 +14,13 @@
       offline: "No answer from the server: check your connection and try again.", error: "Something went wrong ({e}).",
 
       ring_on: "Call {senior}", ring_retry: "Call {senior} again", ring_off: "Stop", join_key: "Join", join: "Join the video call",
-      ring_help: "The tablet rings for up to {min} min. Join the video call to talk as soon as {senior} answers.",
+      ring_help: "The tablet rings for up to {min} min. The video call opens here, and {senior} appears after answering.",
       ringing: "The tablet is ringing…", answered: "{senior} answered: join the call.", no_answer: "No answer",
       call_now: "{senior} is in the video call.", meet_off: "Video calls are turned off.",
+      call_connecting: "Connecting…", call_allow: "If your browser asks, allow the camera and the microphone.", hang_up: "Hang up",
+      call_starting: "Calling {senior}…", call_coming: "{senior} is joining…", call_alone: "Nobody else is in the call yet.",
+      call_left: "The others have left. The call will end by itself.", call_failed: "The video call didn't open. Check your connection and try again.",
+      call_tab: "Trouble with the video call? Open it in a separate page.",
       activity: "Recent activity", act_call: "{senior} called the family", act_call_to: "{senior} called {to}",
       act_ring: "{by} rang the tablet", act_ring_stopped: "{by} stopped the ringing", act_answered: "{senior} answered",
       act_no_answer: "No answer", act_note: "{by} changed the message",
@@ -89,9 +93,13 @@
       offline: "Le serveur ne répond pas : vérifiez votre connexion et réessayez.", error: "Une erreur s'est produite ({e}).",
 
       ring_on: "Appeler {senior}", ring_retry: "Rappeler {senior}", ring_off: "Arrêter", join_key: "Rejoindre", join: "Rejoindre l'appel vidéo",
-      ring_help: "La tablette sonne pendant {min} min au plus. Rejoignez l'appel vidéo pour parler dès que {senior} répond.",
+      ring_help: "La tablette sonne pendant {min} min au plus. L'appel vidéo s'ouvre ici, et {senior} y apparaît après avoir répondu.",
       ringing: "La tablette sonne…", answered: "{senior} a répondu : rejoignez l'appel.", no_answer: "Pas de réponse",
       call_now: "{senior} est dans l'appel vidéo.", meet_off: "Les appels vidéo sont désactivés.",
+      call_connecting: "Connexion…", call_allow: "Si votre navigateur le demande, autorisez la caméra et le micro.", hang_up: "Raccrocher",
+      call_starting: "Appel de {senior}…", call_coming: "{senior} arrive…", call_alone: "Personne d'autre n'est encore dans l'appel.",
+      call_left: "Les autres sont partis. L'appel va se terminer tout seul.", call_failed: "L'appel vidéo ne s'est pas ouvert. Vérifiez votre connexion et réessayez.",
+      call_tab: "Un problème avec l'appel vidéo ? Ouvrez-le dans une page à part.",
       activity: "Activité récente", act_call: "{senior} a appelé la famille", act_call_to: "{senior} a appelé {to}",
       act_ring: "{by} a fait sonner la tablette", act_ring_stopped: "{by} a arrêté la sonnerie", act_answered: "{senior} a répondu",
       act_no_answer: "Pas de réponse", act_note: "{by} a changé le message",
@@ -180,6 +188,9 @@
   let incoming = "";       // the tablet's call shown over the page (its ID)
   let handled = "";        // the last one answered or declined here: not shown again
   let ringtone = null;     // the sound of that screen
+  let call = null;         // the video call on screen: {run, others, left, ring}, ring: "asked", then "on" when this page rang the tablet for it
+  let callError = "";      // why it didn't open, until the next try
+  let callWanted = false;  // to open once api/tablet has given its address
   let upload = null;       // the photos being sent, or how it went: {files, done, sent, ids, failed: [{file, why}], running}
   let noteTouched = false; // being written: a refresh must not replace it
 
@@ -275,6 +286,8 @@
     clearInterval(ringTimer);
     tabletTurn++;
     tablet = null;
+    callWanted = false;
+    callError = "";
     drawIncoming();
     ringState = "";
     noteTouched = false;
@@ -324,11 +337,10 @@
 
   function showPage() {
     const asked = location.hash.slice(1);
-    if (asked === "call") { // a call's notification (sw.js); not again when reopened
-      ringState = "call_now";
-      history.replaceState(null, "", "#ring");
-    }
-    const wanted = asked === "call" ? "ring" : asked;
+    const answered = /^answer=([\w-]+)$/.exec(asked); // Answer, pressed on the notification (sw.js)
+    if (asked === "call") ringState = "call_now"; // a call's notification
+    if (asked === "call" || answered) history.replaceState(null, "", "#ring"); // not again when reopened
+    const wanted = asked === "call" || answered ? "ring" : asked;
     const next = PAGES.includes(wanted) && usable(wanted) ? wanted : PAGES.find(usable);
     if (next !== page) window.scrollTo(0, 0);
     page = next;
@@ -339,7 +351,8 @@
       if (p === page) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     });
-    drawTablet();
+    if (answered) reply("answer", answered[1]);
+    else drawTablet();
     if (page === "photos") grid.load();
     if (page === "settings") loadResults();
   }
@@ -374,15 +387,17 @@
   // ------------------------------------------------------------------ the tablet is calling
   function drawIncoming() {
     const c = tablet && tablet.incoming && tablet.incoming.id !== handled ? tablet.incoming : null;
-    if (c) {
-      $("incoming-title").textContent = fmt(c.everyone ? t.in_call_all : t.in_call);
-      $("incoming-answer").href = tablet.meet_url;
+    if (c && call) { // already in the video call, where the tablet arrives once answered
+      reply("answer", c.id);
+      return;
     }
+    if (c) $("incoming-title").textContent = fmt(c.everyone ? t.in_call_all : t.in_call);
     if (incoming === (c ? c.id : "")) return;
     incoming = c ? c.id : "";
     $("incoming").hidden = !c;
-    $("app").inert = !!c;
+    $("app").inert = !!(c || call);
     if (c) {
+      if (tablet.meet_url) window.NonnaCall.load(tablet.meet_url).catch(() => null); // it then opens faster
       $("incoming-answer").focus({ preventScroll: true });
       playRingtone();
     } else if (ringtone) ringtone.pause();
@@ -395,15 +410,16 @@
     ringtone.play().then(() => { if (!incoming) ringtone.pause(); }).catch(() => { /* not yet */ });
   }
 
-  // what: "answer" (the link has opened the video call) or "decline". Tried again without a
-  // connection: the tablet waits for the answer.
-  async function reply(what) {
-    const id = handled = incoming;
+  // what: "answer" (the video call opens at once) or "decline"; id: the tablet's call. Tried again
+  // without a connection: the tablet waits for the answer.
+  async function reply(what, id) {
     if (!id) return;
+    handled = id;
     drawIncoming();
     if (what === "answer") {
+      if (location.hash !== "#ring") location.hash = "#ring"; // where hanging up leads
+      openCall();
       ringState = "call_now";
-      location.hash = "#ring";
     }
     drawTablet();
     if (worker) worker.getNotifications().then((all) => all.forEach((n) => { if (n.data && n.data.call === id) n.close(); })).catch(() => null);
@@ -419,13 +435,84 @@
       }
       await new Promise((r) => setTimeout(r, 1500));
     }
-    if (error && what === "answer") ringState = "";
+    if (error && what === "answer" && !(call && call.others)) {
+      closeCall();
+      ringState = "";
+    }
     await loadTablet();
     if (error && what === "answer") $("ring-error").textContent = error;
   }
 
+  // ------------------------------------------------------------------ the video call, in this page
+  // ring: this page rings the tablet for it, so it ends if nobody answers there.
+  function openCall(ring) {
+    if (call) return;
+    $("ring-error").textContent = callError = "";
+    callWanted = !(tablet && tablet.meet_url);
+    if (callWanted) return; // just started: loadTablet opens it
+    const c = call = { run: null, others: 0, left: false, ring: ring ? "asked" : "" };
+    $("call-connecting").hidden = false;
+    $("call-hangup").disabled = false;
+    $("call-screen").hidden = false;
+    $("app").inert = true;
+    $("call-hangup").focus({ preventScroll: true });
+    drawCall();
+    c.run = window.NonnaCall.open({
+      url: tablet.meet_url,
+      parent: $("call-frame"),
+      name: info.user || "",
+      lang,
+      buttons: ["microphone", "camera", "toggle-camera"], // the last one: phones only
+      onJoined: () => { $("call-connecting").hidden = true; },
+      onOthers: (n, left) => {
+        c.others = n;
+        c.left = left;
+        drawCall();
+        if (ringState === "ringing") loadTablet(); // probably the tablet: it no longer rings
+      },
+      onEnd: (failed) => { if (call === c) callEnded(failed); }
+    });
+  }
+
+  function closeCall() {
+    callWanted = false;
+    if (!call) return;
+    const c = call;
+    call = null;
+    if (c.run) c.run.close();
+    $("call-screen").hidden = true;
+    $("app").inert = !!incoming;
+  }
+
+  // Hung up, or it couldn't open. Nobody would be there any more to talk to a tablet still ringing.
+  async function callEnded(failed) {
+    const rang = call.ring, stop = rang && !call.others && ringState === "ringing";
+    closeCall();
+    if (rang && !stop && tablet) tablet.ringing = false; // answered; still ringing after all: the next refresh says so
+    if (rang ? !stop : ringState !== "ringing") ringState = "";
+    drawTablet();
+    if (failed) $("ring-error").textContent = callError = t.call_failed;
+    if (stop) await ring(false);
+  }
+
+  function drawCall() {
+    if (!call) return;
+    $("call-status").textContent = call.others ? "" : fmt(call.left ? t.call_left : ringState === "ringing" ? t.ringing
+      : call.ring === "asked" ? t.call_starting : ["answered", "call_now"].includes(ringState) ? t.call_coming : t.call_alone);
+    drawRingTime();
+  }
+
+  // The tablet rang for the call on screen, and nobody answered there.
+  function rangInVain() {
+    if (!call || call.ring !== "on" || call.others || call.left || tablet.ringing) return false;
+    const last = lastRing();
+    if (last && last.kind === "answered") return false;
+    return !!last && ["no_answer", "ring_stopped"].includes(last.kind) || Date.now() > settleUntil;
+  }
+
   function drawTablet() {
     drawIncoming();
+    drawCall();
     drawNote();
     const ringing = !!tablet && tablet.ringing;
     const joining = ["ringing", "answered", "call_now"].includes(ringState); // joining is then the thing to do
@@ -440,8 +527,9 @@
     $("ring-off").disabled = false;
     [["join", joining], ["join-quiet", !joining]].forEach(([id, shown]) => {
       $(id).hidden = !(link && shown);
-      if (link) $(id).href = link;
     });
+    $("call-tab").hidden = !link;
+    if (link) $("call-tab-link").href = window.NonnaCall.link(link, info.user);
     clearInterval(ringTimer);
     ringTimer = ringing ? setInterval(drawRingTime, 1000) : null;
     drawRingTime();
@@ -450,7 +538,9 @@
 
   function drawRingTime() {
     const s = Math.max(0, Math.floor((Date.now() - ringSince) / 1000));
-    $("ring-time").textContent = ringTimer ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : "";
+    const time = ringTimer ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : "";
+    $("ring-time").textContent = time;
+    $("call-time").textContent = call && !call.others && !call.left ? time : "";
   }
 
   // Calls, rings and messages, newest first.
@@ -469,8 +559,10 @@
 
   // How the last ring ended, from the recent activity. "No answer" is only recorded there a few
   // seconds after the ring: until then, a ring that is over counts as not answered.
+  const lastRing = () => (tablet.activity || []).find((x) => ["ring", "ring_stopped", "answered", "no_answer"].includes(x.kind));
+
   function ringOutcome() {
-    const last = (tablet.activity || []).find((x) => ["ring", "ring_stopped", "answered", "no_answer"].includes(x.kind));
+    const last = lastRing();
     return last && last.kind === "answered" ? "answered" : last && last.kind === "ring_stopped" ? "" : "no_answer";
   }
 
@@ -503,13 +595,15 @@
         setRinging(tablet.ringing, false);
         const last = (tablet.activity || [])[0];
         if (was && !tablet.incoming && was !== handled && last && last.kind === "call_answered") ringState = "call_now"; // by someone else: join them
+        if (callWanted) openCall();
+        if (rangInVain()) closeCall(); // the page behind says "No answer", with Call again
       } else error = errorText(r.data, r.status);
     } catch (e) {
       if (e.message === "login" || turn !== tabletTurn) return;
       error = t.offline;
     }
     drawTablet();
-    $("ring-error").textContent = error;
+    $("ring-error").textContent = error || callError;
     if (error) showNoteState(error, false);
     else if ($("note-state").classList.contains("badline")) showNoteState("", true);
     if (!document.hidden) tabletPoll = setTimeout(loadTablet, (tablet && (tablet.ringing || tablet.incoming)) || Date.now() < settleUntil ? 3000 : 20000);
@@ -539,14 +633,20 @@
     return error;
   }
 
+  // on: also opens the video call, so that the senior arrives in it by answering.
   async function ring(on) {
-    $("ring-error").textContent = "";
+    if (on) openCall(true);
+    const c = call;
     $("ring-on").disabled = $("ring-off").disabled = true;
     const error = await change("tablet/ring", { on }, (d) => {
       setRinging(d.ringing, true);
       if (d.answered) ringState = "call_now"; // the tablet was calling at the same moment
+      if (on && c) c.ring = d.answered ? "" : "on";
     });
+    if (on && error && c && c === call && !c.others) closeCall();
     if (error) $("ring-error").textContent = error;
+    else if (on && c && c !== call && ringState === "ringing") await ring(false); // hung up before the server answered
+    else drawCall();
   }
 
   async function saveNote(text) {
@@ -892,20 +992,23 @@
     window.addEventListener("hashchange", () => { if (!$("app").hidden) showPage(); });
     if ("serviceWorker" in navigator) { // a notification tapped while the app is open (sw.js)
       navigator.serviceWorker.addEventListener("message", (e) => {
-        if (["call", "ring", "note"].includes(e.data)) location.hash = "#" + e.data;
+        const answered = /^answer=([\w-]+)$/.exec(e.data);
+        if (answered && !$("app").hidden) return reply("answer", answered[1]);
+        // Not under a call: an iPhone may ask for the camera again when the address changes.
+        if (!call && (answered || ["call", "ring", "note"].includes(e.data))) location.hash = "#" + e.data;
         if (!$("app").hidden) loadTablet(); // "refresh" too: a call started or ended
       });
     }
-    $("incoming-answer").addEventListener("click", () => setTimeout(() => reply("answer"), 0)); // once the link has opened
-    $("incoming-decline").onclick = () => reply("decline");
+    $("incoming-answer").onclick = () => reply("answer", incoming);
+    $("incoming-decline").onclick = () => reply("decline", incoming);
     document.addEventListener("pointerdown", () => { if (incoming && ringtone && ringtone.paused) playRingtone(); }, { capture: true });
     $("ring-on").onclick = () => ring(true);
     $("ring-off").onclick = () => ring(false);
-    ["join", "join-quiet"].forEach((id) => $(id).addEventListener("click", () => {
-      if (ringState === "ringing") return; // still ringing: keep following it
-      ringState = "";
-      setTimeout(drawTablet, 0); // once the link has opened
-    }));
+    $("join").onclick = $("join-quiet").onclick = () => openCall();
+    $("call-hangup").onclick = () => {
+      $("call-hangup").disabled = true;
+      if (call) call.run.hangUp();
+    };
     $("note-form").addEventListener("submit", (ev) => { ev.preventDefault(); saveNote($("note-input").value); });
     $("note-clear").onclick = () => saveNote("");
     $("note-input").addEventListener("input", () => {

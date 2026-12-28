@@ -5,8 +5,6 @@
   const OFFLINE_RETRY_MS = 15 * 1000;
   const NOTE_CACHE_KEY = "nonna.latestNote";
   const NOTE_BY_CACHE_KEY = "nonna.latestNoteBy";
-  const CALL_LOAD_TIMEOUT_MS = 20 * 1000;
-  const CALL_MAX_MS = 2 * 60 * 60 * 1000;
   const CALL_NO_ANSWER_MS = 60 * 1000;
   const RING_POLL_MS = 5 * 1000;
   const CALL_POLL_MS = 1500;          // while the family's phones ring
@@ -23,7 +21,7 @@
   const SETTINGS_TIMEOUT_MS = 3000;
   const SETTINGS_REFRESH_MS = 2 * 60 * 1000;
   const UPDATE_CHECK_MS = 2 * 60 * 1000;
-  const PAGE_FILES = ["./", "app.js", "i18n.js", "nonna.css", "styles.css"]; // what an update may change
+  const PAGE_FILES = ["./", "app.js", "meetcall.js", "i18n.js", "nonna.css", "styles.css"]; // what an update may change
   const SETTINGS_CACHE_KEY = "nonna.settings";
 
   let config = { lang: "en", seniorName: "", meetUrl: "", ownPhotos: "", cookieDomain: "", showCall: true, showPhotos: true };
@@ -298,6 +296,7 @@
     ringBy = by || "";
     $("ring-title").textContent = by ? format(t.ringTitleOne, { who: by }) : t.ringTitle;
     $("ring-screen").hidden = false;
+    prepareCall();
     // Fully Kiosk (with its JavaScript interface on) can wake the screen.
     try {
       const f = window.fully;
@@ -398,6 +397,7 @@
     $("calling-retry").hidden = $("calling-home").hidden = true;
     $("calling-cancel").hidden = false;
     $("calling-screen").hidden = false;
+    prepareCall();
     startSound(true);
     try {
       const d = await callApi("", { person: person ? person.id : null });
@@ -467,76 +467,44 @@
     if (id) callApi("/cancel", { id }).catch(() => {}); // lost: the server stops by itself without news from here
   }
 
-  // --- Video call (Jitsi embedded in this page) ----------------------------
-  // The call runs in a full-screen frame through Jitsi's IFrame API, so the tablet never leaves
-  // the hub: when the call ends (our Hang up button, Jitsi closing, or the time limit) the home
-  // screen is simply shown again. Jitsi's own toolbar has no hang-up: ours is the only one.
+  // --- Video call (Jitsi embedded in this page, see meetcall.js) ------------
+  // The tablet never leaves the hub: when the call ends (our Hang up button, Jitsi closing, the
+  // others gone for a minute, or the time limit) the home screen is simply shown again. Jitsi's own
+  // toolbar has no hang-up: ours is the only one.
   // Under the call, a line says who is expected until someone joins.
-  let call = null; // { api, timer, others, waitTimer, who } while the call screen is open
-  let jitsiScript = null;
-
-  function loadJitsiApi(origin) {
-    if (window.JitsiMeetExternalAPI) return Promise.resolve();
-    if (!jitsiScript) {
-      jitsiScript = new Promise((resolve, reject) => {
-        const s = document.createElement("script");
-        s.src = origin + "/external_api.js";
-        s.onload = resolve;
-        s.onerror = () => {
-          s.remove();
-          jitsiScript = null; // allow a retry on the next press
-          reject(new Error("load"));
-        };
-        document.head.appendChild(s);
-      });
-    }
-    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), CALL_LOAD_TIMEOUT_MS));
-    return Promise.race([jitsiScript, timeout]);
-  }
+  let call = null; // { run, others, waitTimer, who } while the call screen is open
 
   function callStatus(text) {
     $("call-status").textContent = text || "";
   }
 
-  // Nobody else in the call: "Joining Luca…", then after a minute "not there yet".
-  function waitForOthers(c, left) {
+  // Nobody else in the call yet: "Joining Luca…", then after a minute "not there yet".
+  function waitForOthers(c) {
     clearTimeout(c.waitTimer);
-    if (left) {
-      callStatus(t.callAllLeft);
-      return;
-    }
-    callStatus(joiningText(c.who));
+    callStatus(c.who ? format(t.callJoiningOne, { who: c.who }) : t.callJoining);
     c.waitTimer = setTimeout(() => {
-      if (call === c && c.others === 0) callStatus(c.who ? format(t.callNoAnswerOne, { who: c.who }) : t.callNoAnswerAll);
+      callStatus(c.who ? format(t.callNoAnswerOne, { who: c.who }) : t.callNoAnswerAll);
     }, CALL_NO_ANSWER_MS);
   }
 
-  function joiningText(who) {
-    return who ? format(t.callJoiningOne, { who }) : t.callJoining;
-  }
-
-  function endCall() {
-    if (!call) return;
-    const c = call;
+  function callEnded(c, failed) {
+    if (call !== c) return;
     call = null;
-    clearTimeout(c.timer);
     clearTimeout(c.waitTimer);
-    if (c.api) {
-      try { c.api.dispose(); } catch (e) { /* frame already gone */ }
-    }
-    $("call-frame").replaceChildren();
     callStatus("");
     $("call-screen").hidden = true;
+    if (failed) openModal(t.callFailedTitle, t.callFailedBody, [{ label: t.ok, onClick: closeModal }]);
   }
 
   function hangUp() {
     if (!call) return;
-    const c = call;
     $("call-hangup").disabled = true;
-    if (!c.api) return endCall();
-    try { c.api.executeCommand("hangup"); } catch (e) { /* ignore */ }
-    // Jitsi normally answers with videoConferenceLeft; don't wait for it forever.
-    setTimeout(() => { if (call === c) endCall(); }, 3000);
+    call.run.hangUp();
+  }
+
+  // Fetched while a call rings, so that it opens faster; a failure is told when it opens.
+  function prepareCall() {
+    if (config.meetUrl) window.NonnaCall.load(config.meetUrl).catch(() => {});
   }
 
   // --- Who to call ----------------------------------------------------------
@@ -655,70 +623,30 @@
   }
 
   // who: the name of who is in the call or about to join it ("": not known).
-  async function openVideoCall(who) {
+  function openVideoCall(who) {
     if (!config.meetUrl || call) return;
-    let meet;
-    try { meet = new URL(config.meetUrl); } catch (e) { return; }
-    const room = decodeURIComponent(meet.pathname.replace(/^\/+/, ""));
-
-    const c = { api: null, timer: null, waitTimer: null, others: 0, seen: false, who: who || "" };
-    call = c;
+    const c = call = { run: null, others: 0, waitTimer: null, who: who || "" };
     $("call-connecting").hidden = false;
     $("call-hangup").disabled = false;
-    callStatus(joiningText(c.who));
     $("call-screen").hidden = false;
-
-    try {
-      await loadJitsiApi(meet.origin);
-    } catch (e) {
-      if (call !== c) return; // hung up while loading
-      endCall();
-      openModal(t.callFailedTitle, t.callFailedBody, [{ label: t.ok, onClick: closeModal }]);
-      return;
-    }
-    if (call !== c) return;
-
-    c.api = new window.JitsiMeetExternalAPI(meet.host, {
-      roomName: room,
-      parentNode: $("call-frame"),
-      width: "100%",
-      height: "100%",
+    waitForOthers(c);
+    c.run = window.NonnaCall.open({
+      url: config.meetUrl,
+      parent: $("call-frame"),
+      name: config.seniorName || "Nonna",
       lang: config.lang,
-      userInfo: { displayName: config.seniorName || "Nonna" },
-      configOverwrite: {
-        prejoinConfig: { enabled: false },
-        prejoinPageEnabled: false,
-        disableDeepLinking: true,
-        enableClosePage: false,
-        startWithAudioMuted: false,
-        startWithVideoMuted: false,
-        readOnlyName: true,
-        disableInviteFunctions: true,
-        toolbarButtons: ["microphone", "camera"]
-      }
+      buttons: ["microphone", "camera"],
+      onJoined: () => {
+        $("call-connecting").hidden = true;
+        if (!c.others) waitForOthers(c); // the minute counts from here
+      },
+      onOthers: (n, left) => {
+        c.others = n;
+        clearTimeout(c.waitTimer);
+        callStatus(left ? t.callAllLeft : "");
+      },
+      onEnd: (failed) => callEnded(c, failed)
     });
-    c.api.addListener("videoConferenceJoined", () => {
-      $("call-connecting").hidden = true;
-      let n = 0;
-      try { n = Math.max(0, (c.api.getNumberOfParticipants() || 1) - 1); } catch (e) { /* older API */ }
-      c.others = Math.max(c.others, n);
-      if (c.others === 0) waitForOthers(c);
-      else callStatus("");
-    });
-    c.api.addListener("participantJoined", () => {
-      c.others += 1;
-      c.seen = true;
-      clearTimeout(c.waitTimer);
-      callStatus("");
-    });
-    c.api.addListener("participantLeft", () => {
-      c.others = Math.max(0, c.others - 1);
-      if (c.others === 0) waitForOthers(c, c.seen);
-    });
-    c.api.addListener("videoConferenceLeft", endCall);
-    c.api.addListener("readyToClose", endCall);
-    // Never leave a forgotten call running (camera and microphone on) for hours.
-    c.timer = setTimeout(hangUp, CALL_MAX_MS);
   }
 
   // --- Photos: the family's own (sent from <hub>/family/), drawn by this page, with a Home button.

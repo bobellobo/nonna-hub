@@ -126,7 +126,7 @@ git pull
 Pour essayer une version plus récente d'un seul service, indiquez-la dans `docker/.env` (ex. `JITSI_VERSION=stable-11031`) puis lancez `./INSTALL.sh update`. Videz la valeur pour revenir à la version testée.
 
 ## Sauvegardes
-Tout ce qui compte est dans le dossier `data/` (comptes, photos, réglages). En attendant `INSTALL.sh backup` (voir la [feuille de route](../ROADMAP.md)), sauvegardez régulièrement `data/` et `docker/.env`.
+Tout ce qui compte est dans le dossier `data/` (comptes, photos, réglages). Sauvegardez régulièrement `data/` et `docker/.env`.
 
 ## Dépannage
 

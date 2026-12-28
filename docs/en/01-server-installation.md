@@ -126,7 +126,7 @@ git pull
 To try a newer version of a single service, set it in `docker/.env` (e.g. `JITSI_VERSION=stable-11031`) and run `./INSTALL.sh update`. Clear the value to go back to the tested version.
 
 ## Backups
-Everything important is in the `data/` folder (accounts, photos, settings). Until `INSTALL.sh backup` exists (see the [roadmap](../ROADMAP.md)), back up `data/` and `docker/.env` regularly.
+Everything important is in the `data/` folder (accounts, photos, settings). Back up `data/` and `docker/.env` regularly.
 
 ## Troubleshooting
 

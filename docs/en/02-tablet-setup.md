@@ -7,25 +7,26 @@ Goal: the tablet always shows NonnaHub full screen, starts by itself, and cannot
 Recommended: any Android tablet from the last few years (10" or larger) with a front camera, plus **[Fully Kiosk Browser](https://www.fully-kiosk.com)**. The kiosk lock-down features need the **Fully PLUS** licence (a one-time fee of a few euros per device). Everything else works in the free version.
 
 ## Which tablet?
-You don't need to buy a new one: an old tablet from a drawer often works. Video calls are the only demanding part.
+You don't need to buy a new one: an old tablet from a drawer is often enough for the note, ringing and photos. Video calls are the only demanding part.
 
 | You want | Minimum |
 |---|---|
 | Family note, ringing, photos | Android **7.1.1** or later, 2 GB of memory (RAM), a 7" screen or larger. Most tablets from 2016 onwards. |
-| The same, plus **video calls** | Android **9** or later (10 or later is better), **3 GB** of memory (2 GB at the very least), a front camera. In practice a mid-range tablet from 2018–2019 onwards. Older or slower tablets connect, but the picture stutters and the tablet heats up. |
+| The same, plus **video calls** | Android **10** or later (12 or later is better), **4 GB** of memory, a **mid-range processor** from 2020 or later, a front camera, an 8" screen or larger. Older or slower tablets connect, but the picture stutters or arrives late, and the tablet heats up. |
 
 Good to know:
+- **For video calls, the processor matters most:** the tablet sends its own picture while showing the other person's. Avoid entry-level models, even recent ones: their processors often have only small cores (Cortex-A53 or A55). Look for one that also has fast cores (Cortex-A7x), for example a Snapdragon 680 or 695, or a Helio G99.
 - **Below Android 7.1.1 it can't work at all:** the tablet doesn't recognise the free HTTPS certificates NonnaHub uses, so the page won't open.
-- **Fully Kiosk uses the "Android System WebView" app to show the page.** Update it from the Play Store. On an old Android version it stops getting updates, and one day video calls may refuse it: that is why Android 10 or later is the comfortable choice.
+- **Fully Kiosk uses the "Android System WebView" app to show the page.** Update it from the Play Store. On an old Android version it stops getting updates, and one day video calls may refuse it: that is why Android 12 or later is the comfortable choice.
 - **Amazon Fire tablets** (Fire OS 7 or later) are supported by Fully Kiosk and are a cheap option.
 - **iPad:** Fully Kiosk doesn't exist there. Safari with Guided Access shows the page, but the tablet can't wake up or ring on its own when the family calls. Not tested.
-- **Old phones** work too, but the screen is small for reading.
+- **Old phones** work too, but the screen is small for reading, and entry-level ones can be too slow for video calls.
 - **The battery:** the tablet stays plugged in day and night, and an old battery can swell. If the tablet has a charging limit (e.g. Samsung's "Protect battery"), turn it on.
-- **Wi-Fi:** an ordinary home connection is enough (a video call uses 1–2 Mbit/s each way).
+- **Wi-Fi:** an ordinary home connection is enough (a video call uses 1–2 Mbit/s each way). Prefer the 5 GHz network if the tablet has a good signal there.
 
-**Quick test of a tablet:** open the start URL (if the page appears, the certificate is fine), then make a 5-minute video call and check the picture, the heat and the battery.
+**Quick test of a tablet:** open the start URL (if the page appears, the certificate is fine), then make a 5-minute video call and check the picture, the delay, the heat and the battery.
 
-These figures come from what the page and the video calls need; they have not yet been checked on a range of real tablets.
+These figures come from what the page and the video calls need; they have not yet been checked on a range of real tablets. The test call above tells you more than a spec sheet.
 
 ## 1. Prepare the tablet
 1. Reset it or create a dedicated account, then install system updates.

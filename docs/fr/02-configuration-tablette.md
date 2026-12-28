@@ -7,25 +7,26 @@ Objectif : la tablette affiche toujours NonnaHub en plein écran, démarre toute
 Recommandé : une tablette Android récente (10" ou plus) avec caméra frontale, plus **[Fully Kiosk Browser](https://www.fully-kiosk.com)**. Le verrouillage en mode kiosque nécessite la licence **Fully PLUS** (quelques euros, une seule fois par appareil). Tout le reste fonctionne avec la version gratuite.
 
 ## Quelle tablette ?
-Inutile d'en acheter une neuve : une vieille tablette qui dort dans un tiroir fait souvent l'affaire. Seuls les appels vidéo sont exigeants.
+Inutile d'en acheter une neuve : une vieille tablette qui dort dans un tiroir suffit souvent pour le mot, la sonnerie et les photos. Seuls les appels vidéo sont exigeants.
 
 | Vous voulez | Minimum |
 |---|---|
 | Le mot de la famille, la sonnerie, les photos | Android **7.1.1** ou plus récent, 2 Go de mémoire (RAM), un écran de 7" ou plus. La plupart des tablettes sorties depuis 2016. |
-| Tout cela, plus les **appels vidéo** | Android **9** ou plus récent (10 ou plus, c'est mieux), **3 Go** de mémoire (2 Go au strict minimum), une caméra frontale. En pratique, une tablette milieu de gamme sortie à partir de 2018–2019. Une tablette plus ancienne ou plus lente se connecte, mais l'image saccade et la tablette chauffe. |
+| Tout cela, plus les **appels vidéo** | Android **10** ou plus récent (12 ou plus, c'est mieux), **4 Go** de mémoire, un **processeur de milieu de gamme** sorti en 2020 ou après, une caméra frontale, un écran de 8" ou plus. Une tablette plus ancienne ou plus lente se connecte, mais l'image saccade ou arrive en retard, et la tablette chauffe. |
 
 Bon à savoir :
+- **Pour les appels vidéo, c'est le processeur qui compte le plus :** la tablette envoie sa propre image tout en affichant celle de l'autre personne. Évitez l'entrée de gamme, même récente : ces processeurs n'ont souvent que de petits cœurs (Cortex-A53 ou A55). Cherchez-en un qui a aussi des cœurs rapides (Cortex-A7x), par exemple un Snapdragon 680 ou 695, ou un Helio G99.
 - **En dessous d'Android 7.1.1, impossible :** la tablette ne reconnaît pas les certificats HTTPS gratuits qu'utilise NonnaHub, et la page ne s'ouvre pas.
-- **Fully Kiosk affiche la page grâce à l'appli « Android System WebView ».** Mettez-la à jour depuis le Play Store. Sur une vieille version d'Android, elle ne reçoit plus de mises à jour et, un jour, les appels vidéo risquent de la refuser : c'est pourquoi Android 10 ou plus est le choix confortable.
+- **Fully Kiosk affiche la page grâce à l'appli « Android System WebView ».** Mettez-la à jour depuis le Play Store. Sur une vieille version d'Android, elle ne reçoit plus de mises à jour et, un jour, les appels vidéo risquent de la refuser : c'est pourquoi Android 12 ou plus est le choix confortable.
 - **Les tablettes Amazon Fire** (Fire OS 7 ou plus récent) sont prises en charge par Fully Kiosk et ne coûtent pas cher.
 - **iPad :** Fully Kiosk n'existe pas sur iPad. Safari avec l'Accès guidé affiche la page, mais la tablette ne peut ni se réveiller ni sonner toute seule quand la famille appelle. Non testé.
-- **Un vieux téléphone** fonctionne aussi, mais l'écran est petit pour lire.
+- **Un vieux téléphone** fonctionne aussi, mais l'écran est petit pour lire, et un modèle d'entrée de gamme peut être trop lent pour les appels vidéo.
 - **La batterie :** la tablette reste branchée jour et nuit, et une vieille batterie peut gonfler. Si la tablette propose une limite de charge (par ex. « Protéger la batterie » chez Samsung), activez-la.
-- **Wi-Fi :** une connexion ordinaire suffit (un appel vidéo utilise 1 à 2 Mbit/s dans chaque sens).
+- **Wi-Fi :** une connexion ordinaire suffit (un appel vidéo utilise 1 à 2 Mbit/s dans chaque sens). Préférez le réseau 5 GHz si la tablette le capte bien.
 
-**Tester une tablette en 5 minutes :** ouvrez l'adresse de démarrage (si la page s'affiche, le certificat est reconnu), puis passez un appel vidéo de 5 minutes et regardez l'image, la chauffe et la batterie.
+**Tester une tablette en 5 minutes :** ouvrez l'adresse de démarrage (si la page s'affiche, le certificat est reconnu), puis passez un appel vidéo de 5 minutes et regardez l'image, le retard, la chauffe et la batterie.
 
-Ces chiffres viennent de ce dont la page et les appels vidéo ont besoin ; ils n'ont pas encore été vérifiés sur un éventail de vraies tablettes.
+Ces chiffres viennent de ce dont la page et les appels vidéo ont besoin ; ils n'ont pas encore été vérifiés sur un éventail de vraies tablettes. L'appel d'essai ci-dessus vous en dira plus qu'une fiche technique.
 
 ## 1. Préparer la tablette
 1. Réinitialisez-la ou créez un compte dédié, puis faites les mises à jour système.

@@ -1,7 +1,8 @@
 // Preview only: a stand-in for Jitsi's IFrame API (external_api.js), enough for client/app.js.
 // It puts a placeholder call in the frame, says "joined" after a moment (never, for s=callslow),
 // then has one family member join a little later (never, for s=callalone), and says "left" on
-// hang-up.
+// hang-up. In the family's app, the tablet only joins once it doesn't ring any more, unless nobody
+// answered.
 (function () {
   "use strict";
   const JOIN_MS = __JOIN_MS__;
@@ -24,11 +25,18 @@
     if (JOIN_MS >= 0) {
       timers.push(setTimeout(() => fire("videoConferenceJoined"), JOIN_MS));
       if (PEER_MS >= 0) {
-        timers.push(setTimeout(() => {
+        const family = location.pathname.startsWith("/family/");
+        const join = async () => {
+          if (family) {
+            const d = await fetch("api/tablet").then((r) => r.json());
+            if (d.ringing) return timers.push(setTimeout(join, 1000));
+            if (d.activity[0] && d.activity[0].kind === "no_answer") return;
+          }
           peers = 1;
           frame.contentWindow.postMessage("preview-peer", "*");
           fire("participantJoined", { id: "peer", displayName: "Family" });
-        }, JOIN_MS + PEER_MS));
+        };
+        timers.push(setTimeout(join, JOIN_MS + PEER_MS));
       }
     }
 

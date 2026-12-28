@@ -216,6 +216,7 @@ class Alerts:
         def one(p):
             more = {"call": c["id"], "silent": kind != "call"}
             if kind == "call":
+                # meet: for phones whose sw.js is from before the call opened in the app
                 more.update(meet=self.meet_url(), **BUTTONS.get(p.get("lang"), BUTTONS["en"]))
             # one try for a call: the next alert comes soon
             return self._send(p, kind, key, values, c["at"], c["ids"][p["endpoint"]], more, 1 if kind == "call" else 2)

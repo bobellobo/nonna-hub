@@ -160,7 +160,7 @@ SCENARIO_HELP = {
         "default": "Logged in as Marie Rossi, five photos (two hers). No push key: notifications can't be used",
         "login": "Not logged in. Same test users as the dashboard",
         "ringing": "The tablet is ringing",
-        "answers": "Press Call: the tablet answers after 6 seconds (in the others nobody answers)",
+        "answers": "Press Call: the tablet answers after 6 seconds and joins the call (in the others nobody answers, and the call closes)",
         "incoming": "The tablet is calling the family: Answer or Decline (it calls again 15 seconds later)",
         "nomeet": "Video calls turned off: no ringing, no call link",
         "down": "The server stops answering once the page is open: no message, no ringing",
@@ -638,7 +638,7 @@ def family_api(h, method, rest, sc, lang, senior):
         return h.json(200, {"note": NOTES[lang], "note_seen": int(now) - 420 if sc["seen"] else 0,
                             "note_by": "Marie Rossi" if sc["mine"] else "Sophie Martin", "note_mine": sc["mine"], "ringing": ringing, "note_max": tablet.NOTE_MAX,
                             "ring_minutes": 3, "meet": sc["meet"],
-                            "meet_url": "https://meet.example.com/preview" if sc["meet"] else "",
+                            "meet_url": h.origin() + "/NonnaHub" if sc["meet"] else "",
                             "incoming": {"id": str(int(now) // 15), "everyone": True} if incoming else None,
                             "activity": [{"at": int(now) - a, "kind": k, "by": by, "to": to, **({"text": NOTES[lang]} if k == "note" else {})}
                                          for k, by, to, a in activity]})

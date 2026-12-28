@@ -68,6 +68,30 @@
 .incoming .key .key-dot { width: 5.6rem; height: 5.6rem; }
 @keyframes call-shake { 10%, 30% { transform: rotate(-12deg); } 20%, 40% { transform: rotate(12deg); } 50% { transform: none; } }
 
+.call-tab { font-size: .95rem; }
+
+/* The video call, over everything: Jitsi's frame, then a bar with who is expected and Hang up. */
+.call-screen {
+  position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: #0f172a; color: #fff;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.call-screen[hidden] { display: none; }
+.call-stage { position: relative; flex: 1; min-height: 0; }
+.call-frame, .call-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.call-connecting {
+  position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: .6rem; padding: 1.5rem;
+  background: #0f172a; text-align: center; font-size: 1.5rem; font-weight: 700; pointer-events: none;
+}
+.call-connecting[hidden] { display: none; }
+.call-connecting p { margin: 0; }
+.call-connecting .call-allow { font-size: 1.05rem; font-weight: 400; }
+.call-bar { flex: none; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .6rem 1.4rem; padding: .7rem 1rem; }
+.call-status { margin: 0; font-size: 1.1rem; font-weight: 600; text-align: center; }
+.call-status:not(:has(#call-status:not(:empty))) { display: none; }
+#call-time { font-variant-numeric: tabular-nums; }
+#call-hangup { min-width: 13rem; font-size: 1.15rem; }
+#call-hangup .icon-svg { width: 1.6rem; height: 1.6rem; }
+
 .callout {
   display: flex; align-items: center; justify-content: space-between; gap: .8rem 1rem; flex-wrap: wrap;
   margin: 0 0 1.4rem; padding: .8rem 1rem; background: var(--n-warn-bg); border: 1px solid var(--n-warn);

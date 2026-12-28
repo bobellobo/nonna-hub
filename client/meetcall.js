@@ -7,7 +7,7 @@
 
   const LOAD_TIMEOUT_MS = 20 * 1000;
   const MAX_MS = 2 * 60 * 60 * 1000;  // never leave a forgotten call running (camera and microphone on)
-  const ALONE_MS = 60 * 1000;         // everyone left: time to come back after a lost connection, then it ends
+  const ALONE_MS = 30 * 1000;         // everyone left: time to come back after a lost connection, then it ends
   const HANGUP_MS = 3000;
 
   const CONFIG = {

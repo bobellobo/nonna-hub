@@ -42,7 +42,7 @@ Sur la tablette, votre proche peut toucher **OK, j'ai vu** à côté de votre no
   2. L'appel vidéo s'ouvre aussitôt, dans l'appli et avec votre nom : vous y attendez pendant que la tablette sonne. La première fois, autorisez la caméra et le micro. **Raccrocher** arrête aussi la sonnerie.
   3. La tablette sonne et affiche votre nom (« Luca vous appelle ! ») avec un grand bouton **Répondre**. Quand votre proche répond, la famille reçoit une notification ✅ (ou vous seulement, si l'administrateur l'a choisi) et il vous rejoint. Sans réponse au bout de quelques minutes (3 par défaut), la sonnerie s'arrête et vous recevez une notification 📵 (vous seulement, pas toute la famille).
 - **Activité récente**, sur la même page, liste les derniers appels, sonneries et messages : chacun sait qui a donné des nouvelles.
-- Quand tous les autres sont partis, l'appel se ferme tout seul au bout d'une minute. Si personne ne répond sur la tablette, il se ferme aussi, et la page propose de rappeler.
+- Quand tous les autres sont partis, l'appel se ferme tout seul au bout de 30 secondes. Si personne ne répond sur la tablette, il se ferme aussi, et la page propose de rappeler.
 - Sur ordinateur comme sur téléphone, tout navigateur récent fonctionne : il n'y a rien d'autre à installer. Si l'appel vidéo ne marche pas dans l'appli, utilisez **Ouvrez-le dans une page à part**, sous les boutons de la page **Appel**.
 
 > NonnaHub est un outil de confort, **pas une téléalarme** : la tablette n'a pas de bouton d'urgence. En cas d'urgence, votre proche doit utiliser le téléphone (**112**, ou le 15 en France). Les notifications dépendent de la connexion internet, du serveur et des notifications de votre téléphone.

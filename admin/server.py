@@ -615,10 +615,10 @@ class Handler(BaseHTTPRequestHandler):
                                  {"error": e.code})
             log("photo received")
             return self.send(200, {"id": entry["id"]})
-        parts = rest.split("/")  # photos / <id> / thumb
+        parts = rest.split("/")  # photos / <id> / thumb or full
         if len(parts) == 3 and parts[0] == "photos" and photos.valid_id(parts[1]):
-            if parts[2] == "thumb" and method == "GET":
-                data = photos.file(parts[1], thumb=True)
+            if parts[2] in ("thumb", "full") and method == "GET":
+                data = photos.file(parts[1], thumb=parts[2] == "thumb")
                 if not data:
                     return self.send(404, {"error": "not found"})
                 return self.send(200, data, "image/jpeg", {"Cache-Control": "private, max-age=86400"})
@@ -800,9 +800,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, api_photos(self.page_asked()))
         if rest == "photos/delete" and method == "POST":
             return self.remove_photos()
-        m = re.fullmatch(r"photos/([0-9a-f-]{24})/thumb", rest)
+        m = re.fullmatch(r"photos/([0-9a-f-]{24})/(thumb|full)", rest)
         if m and method == "GET":
-            data = photos.file(m.group(1), thumb=True)
+            data = photos.file(m.group(1), thumb=m.group(2) == "thumb")
             if not data:
                 return self.send(404, {"error": "not found"})
             return self.send(200, data, "image/jpeg", {"Cache-Control": "private, max-age=86400"})

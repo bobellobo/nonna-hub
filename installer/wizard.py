@@ -71,7 +71,6 @@ SECRET_KEYS = [
 TEXTS = {
     "en": {
         "welcome": "NonnaHub setup. Press Enter to keep the value shown in [brackets].",
-        "lang": "Language of the tablet (fr/en)",
         "name": "First name or nickname shown on the tablet (e.g. Nonna)",
         "tz": "Time zone (e.g. Europe/Paris)",
         "mode_title": "How will the family reach NonnaHub?",
@@ -116,7 +115,6 @@ TEXTS = {
     },
     "fr": {
         "welcome": "Installation de NonnaHub. Appuyez sur Entrée pour garder la valeur entre [crochets].",
-        "lang": "Langue de la tablette (fr/en)",
         "name": "Prénom ou surnom affiché sur la tablette (ex. Nonna)",
         "tz": "Fuseau horaire (ex. Europe/Paris)",
         "mode_title": "Comment la famille accédera-t-elle à NonnaHub ?",

@@ -325,7 +325,7 @@ class Tests:
     """Test notifications of the /family/ page, some sent later so the phone can fall asleep
     first. Kept in memory: a restart forgets them, waiting ones included."""
 
-    DELAYS = (0, 60, 600, 1800)
+    DELAYS = (0, 1800)  # seconds
     WAITING = 5  # per user
     KEEP = 10    # per user, in the list
 

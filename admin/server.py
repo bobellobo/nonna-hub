@@ -15,7 +15,6 @@ cookie on Path=/family): an installable page to call the tablet, change its mess
 import base64
 import hmac
 import json
-import os
 import re
 import secrets
 import sys
@@ -900,7 +899,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    port = int(os.environ.get("ADMIN_PORT_INTERNAL", "8000"))
+    port = 8000  # only inside the container: the hub proxies to it
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     server.daemon_threads = True
     log(f"NonnaHub admin dashboard listening on port {port}")

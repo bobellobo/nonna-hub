@@ -124,17 +124,9 @@ TEXTS = {
         "pw_down": "The admin container does not answer. Check with: ./INSTALL.sh status",
         "pw_new": "New password for {name} (username {username}):",
         # forms
-        "run": "Run",
-        "run_again": "Run again",
-        "save": "Save",
         "saved": "Saved.",
-        "form_changed": "The situation changed meanwhile: check the questions again.",
-        "tz_unknown": "Unknown time zone: check the spelling (e.g. Europe/Paris).",
         "ba_intro": "The tablet's language, the name it greets, and this server's time zone (the tablet and the phones show their own time).",
-        "ba_name_help": "Shown on the tablet's home screen. Leave empty for no name.",
         "ac_intro": "How the family's phones and the tablet reach this server.",
-        "ac_domain_help": "Create DNS records for it and for its meet. sub-domain, pointing to this server.",
-        "ac_proxy_help": "Yes if this server already runs Caddy for other websites: NonnaHub then adds its sites to it.",
         "ts_ready": "Tailscale is ready on this server: {host} ({ip}).",
         "ts_missing": "Tailscale is not installed on this server (see https://tailscale.com/download/linux, then: sudo tailscale up).",
         "ts_install": "Install it now with Tailscale's official script? (uses sudo)",
@@ -149,22 +141,7 @@ TEXTS = {
                          "   Keep Tailscale on: the page below is only reachable through it.\n",
         "fa_message_ts_nolink": "First install the \"Tailscale\" app, open the invitation link I am sending you, and keep Tailscale on: the page below is only reachable through it.\n",
         "fa_invite": "Tailscale invitation link for them (Enter to skip; Tailscale admin console > Machines > ... of this server > Share...)",
-        "fa_invite_help": "NonnaHub is only reachable through Tailscale: the link goes into the message to send them.",
         "fe_intro": "What the tablet offers, and where NonnaHub keeps its data.",
-        "fe_photos_help": "The family sends photos from their phones (a web page, no app); the tablet shows them as a slideshow.",
-        "fe_meet_help": "Jitsi video calls between the family and the tablet.",
-        "fe_data_help": "Photos, accounts and settings. Back this folder up.",
-        "sv_intro": "Downloads NonnaHub's programs (a few minutes the first time), starts them, and checks that each one answers.",
-        "sv_run": "Download and start",
-        "px_intro": "Starts the bundled Caddy, which serves every link (over HTTPS with a domain or Tailscale), then checks each link.",
-        "px_intro_host": "Gives NonnaHub's config to the Caddy already running on this server and reloads it, then checks each link.",
-        "px_run": "Set up the links",
-        "am_create": "Create the account",
-        "am_all_set": "There is already an administrator account.",
-        "fa_password_help": "Easy to read aloud. They can change it in the family app.",
-        "fa_add_submit": "Add this person",
-        "done": "done",
-        "todo": "to do",
         "status_title": "NonnaHub setup",
         "redo": "Do or redo a step: ./INSTALL.sh step <name>",
     },
@@ -261,17 +238,9 @@ TEXTS = {
         "pw_which": "Plusieurs comptes s'appellent {name} : utilisez le nom d'utilisateur.",
         "pw_down": "Le conteneur admin ne répond pas. Vérifiez avec : ./INSTALL.sh status",
         "pw_new": "Nouveau mot de passe de {name} (nom d'utilisateur {username}) :",
-        "run": "Lancer",
-        "run_again": "Relancer",
-        "save": "Enregistrer",
         "saved": "Enregistré.",
-        "form_changed": "La situation a changé entre-temps : vérifiez à nouveau les questions.",
-        "tz_unknown": "Fuseau horaire inconnu : vérifiez l'orthographe (ex. Europe/Paris).",
         "ba_intro": "La langue de la tablette, le prénom qu'elle accueille, et le fuseau horaire de ce serveur (la tablette et les téléphones affichent leur propre heure).",
-        "ba_name_help": "Affiché sur l'écran d'accueil de la tablette. Laissez vide pour ne pas afficher de prénom.",
         "ac_intro": "Comment les téléphones de la famille et la tablette joignent ce serveur.",
-        "ac_domain_help": "Créez des enregistrements DNS pour ce domaine et son sous-domaine meet., vers ce serveur.",
-        "ac_proxy_help": "Oui si ce serveur fait déjà tourner Caddy pour d'autres sites : NonnaHub y ajoute alors les siens.",
         "ts_ready": "Tailscale est prêt sur ce serveur : {host} ({ip}).",
         "ts_missing": "Tailscale n'est pas installé sur ce serveur (voir https://tailscale.com/download/linux, puis : sudo tailscale up).",
         "ts_install": "L'installer maintenant avec le script officiel de Tailscale ? (utilise sudo)",
@@ -286,22 +255,7 @@ TEXTS = {
                          "   Laissez Tailscale activé : la page ci-dessous n'est joignable que par lui.\n",
         "fa_message_ts_nolink": "Installez d'abord l'application « Tailscale », ouvrez le lien d'invitation que je vous envoie, et laissez Tailscale activé : la page ci-dessous n'est joignable que par lui.\n",
         "fa_invite": "Lien d'invitation Tailscale pour cette personne (Entrée pour passer ; console d'administration Tailscale > Machines > ... de ce serveur > Share...)",
-        "fa_invite_help": "NonnaHub n'est joignable que par Tailscale : le lien est ajouté au message à lui envoyer.",
         "fe_intro": "Ce que propose la tablette, et où NonnaHub range ses données.",
-        "fe_photos_help": "La famille envoie des photos depuis son téléphone (une page web, sans appli) ; la tablette les montre en diaporama.",
-        "fe_meet_help": "Appels vidéo Jitsi entre la famille et la tablette.",
-        "fe_data_help": "Photos, comptes et réglages. Sauvegardez ce dossier.",
-        "sv_intro": "Télécharge les programmes de NonnaHub (quelques minutes la première fois), les démarre, et vérifie que chacun répond.",
-        "sv_run": "Télécharger et démarrer",
-        "px_intro": "Démarre le Caddy fourni, qui sert tous les liens (en HTTPS avec un domaine ou Tailscale), puis vérifie chaque lien.",
-        "px_intro_host": "Donne la config de NonnaHub au Caddy qui tourne déjà sur ce serveur et le recharge, puis vérifie chaque lien.",
-        "px_run": "Mettre en place les liens",
-        "am_create": "Créer le compte",
-        "am_all_set": "Il y a déjà un compte administrateur.",
-        "fa_password_help": "Facile à lire à voix haute. Il pourra être changé dans l'appli de la famille.",
-        "fa_add_submit": "Ajouter cette personne",
-        "done": "fait",
-        "todo": "à faire",
         "status_title": "Installation NonnaHub",
         "redo": "Faire ou refaire une étape : ./INSTALL.sh step <nom>",
     },
@@ -320,7 +274,7 @@ class TerminalUI:
 
     def field_error(self, name, text):
         """An answer was refused while applying (e.g. a wrong password): the step asks again.
-        name "" = not about one field (nothing to ask again); "*" = the form changed."""
+        name "" = not about one field (nothing to ask again)."""
         self.errors[name] = text
         if text:
             self.warn(text)
@@ -492,11 +446,12 @@ class Step:
         raise NotImplementedError
 
     def form(self, v, values=None):
-        """The questions (installer/forms.py). No fields: the step is a single button."""
-        return Form(submit=texts(v)["run"])
+        """The questions (installer/forms.py). No fields: nothing to ask."""
+        return Form()
 
     def validate(self, v, values, name):
-        """Check one answer beyond its format: None, or (ok|warn|bad, message[, {field: value}])."""
+        """Check one answer beyond its format: None, or (ok|warn|bad, message).
+        The terminal asks for it on fields with term_check, and on passwords."""
         return None
 
     def apply(self, v, values, ui):
@@ -546,17 +501,6 @@ def casefold(x):
     return x.strip().casefold()
 
 
-def timezones():
-    """Known time zone names; empty where Python has no time zone data."""
-    try:
-        import zoneinfo
-        names = zoneinfo.available_timezones()
-    except Exception:
-        return []
-    skip = ("Etc/", "SystemV/", "posix/", "right/", "US/", "Canada/", "Mexico/", "Brazil/", "Chile/")
-    return sorted(n for n in names if "/" in n and not n.startswith(skip))
-
-
 class ConfigStep(Step):
     missing = None
     hint = "apply_hint"
@@ -600,23 +544,13 @@ class BasicsStep(ConfigStep):
         wizard.use_language({"NONNA_LANG": lang})
         T, t = wizard.T, texts({"NONNA_LANG": lang})
         return Form([
-            Field("NONNA_LANG", "Language / Langue", "select", default=v.get("NONNA_LANG") or "fr",
-                  options=[("fr", "Français"), ("en", "English")], reload=True,
-                  term_label="Language / Langue (fr/en)", terminal="text"),
-            Field("welcome", "", "info", term_text="\n" + T["welcome"] + "\n", terminal="only"),
+            Field("NONNA_LANG", "Language / Langue (fr/en)", "choice", default=v.get("NONNA_LANG") or "fr",
+                  options=[("fr", "Français"), ("en", "English")], reload=True, typed=True),
+            Field("welcome", "\n" + T["welcome"] + "\n", "info"),
             Field("SENIOR_NAME", T["name"], default=v.get("SENIOR_NAME", ""), valid=wizard.is_safe_text,
-                  optional=True, help=t["ba_name_help"]),
-            Field("TZ", T["tz"], default=v.get("TZ") or wizard.default_timezone(), valid=wizard.is_timezone,
-                  suggestions=timezones(), live=True),
-        ], intro=t["ba_intro"], submit=t["save"])
-
-    def validate(self, v, values, name):
-        if name == "TZ":
-            known = timezones()
-            if known and values["TZ"] not in known:
-                return "warn", texts(values)["tz_unknown"]
-            return "ok", ""
-        return None
+                  optional=True),
+            Field("TZ", T["tz"], default=v.get("TZ") or wizard.default_timezone(), valid=wizard.is_timezone),
+        ], intro=t["ba_intro"])
 
     def store(self, v, values):
         v["NONNA_LANG"] = values["NONNA_LANG"]
@@ -651,17 +585,17 @@ class AccessStep(ConfigStep):
                            ("tailscale", T["mode_tailscale"] + ("" if linux else " " + T["mode_tailscale_linux"]),
                             "" if linux else T["mode_tailscale_linux"])]),
             Field("BASE_DOMAIN", T["domain"], default=v.get("BASE_DOMAIN", ""), show_if=public,
-                  valid=wizard.is_domain, normalize=lower, live=True, term_check=True,
-                  confirm=T["dns_keep"], retry_default="", help=t["ac_domain_help"]),
+                  valid=wizard.is_domain, normalize=lower, term_check=True,
+                  confirm=T["dns_keep"], retry_default=""),
             Field("PROXY", T["proxy"], "yesno", default="1" if v.get("PROXY_MODE") == "host" else "0",
-                  show_if=public, help=t["ac_proxy_help"]),
-            Field("PUBLIC_IP", T["public_ip"], default=public_ip, show_if=public, valid=wizard.is_ip, live=True),
+                  show_if=public),
+            Field("PUBLIC_IP", T["public_ip"], default=public_ip, show_if=public, valid=wizard.is_ip),
             Field("TAILSCALE_HOST", T["ts_host"], default=v.get("TAILSCALE_HOST", ""), show_if=ts,
-                  valid=wizard.is_ts_host, normalize=lower, live=True,
+                  valid=wizard.is_ts_host, normalize=lower,
                   before=lambda vals, ui: self.tailscale_ready(v, ui)),
             Field("TS_IP", T["ts_ip"], default=lambda vals: (v.get("JVB_ADVERTISE_IPS") if v.get("NONNA_MODE") == "tailscale"
                   else "") or wizard.resolve(vals.get("TAILSCALE_HOST", "")), show_if=ts, valid=wizard.is_ip),
-        ], intro=t["ac_intro"], submit=t["save"])
+        ], intro=t["ac_intro"])
 
     @staticmethod
     def tailscale_ready(v, ui):
@@ -701,18 +635,8 @@ class AccessStep(ConfigStep):
                 return "warn", T["dns_none"].format(d=d)
             if state == "other":
                 here = wizard.local_ip()
-                return "warn", T["dns_other"].format(d=d, ip=ip, here=here), {"PUBLIC_IP": ip}
-            return "ok", T["dns_ok"].format(d=d, ip=ip), {"PUBLIC_IP": ip}
-        if name == "TAILSCALE_HOST":
-            ip = wizard.resolve(values["TAILSCALE_HOST"])
-            if not ip:
-                return "warn", T["dns_none"].format(d=values["TAILSCALE_HOST"])
-            return "ok", T["dns_ok"].format(d=values["TAILSCALE_HOST"], ip=ip), {"TS_IP": ip}
-        if name == "PUBLIC_IP" and values.get("BASE_DOMAIN"):
-            ip = wizard.resolve(values["BASE_DOMAIN"])
-            if ip and ip != values["PUBLIC_IP"]:
-                return "warn", T["dns_other"].format(d=values["BASE_DOMAIN"], ip=ip, here=values["PUBLIC_IP"])
-            return "ok", ""
+                return "warn", T["dns_other"].format(d=d, ip=ip, here=here)
+            return "ok", T["dns_ok"].format(d=d, ip=ip)
         return None
 
     def store(self, v, values):
@@ -739,13 +663,10 @@ class FeaturesStep(ConfigStep):
         wizard.use_language(v)
         T, t = wizard.T, texts(v)
         return Form([
-            Field("ENABLE_PHOTOS", T["photos"], "yesno", default=v.get("ENABLE_PHOTOS", "1"),
-                  help=t["fe_photos_help"]),
-            Field("ENABLE_MEET", T["meet"], "yesno", default=v.get("ENABLE_MEET", "1"),
-                  help=t["fe_meet_help"]),
-            Field("DATA_DIR", T["data_dir"], default=v.get("DATA_DIR") or "../data",
-                  help=t["fe_data_help"]),
-        ], intro=t["fe_intro"], submit=t["save"])
+            Field("ENABLE_PHOTOS", T["photos"], "yesno", default=v.get("ENABLE_PHOTOS", "1")),
+            Field("ENABLE_MEET", T["meet"], "yesno", default=v.get("ENABLE_MEET", "1")),
+            Field("DATA_DIR", T["data_dir"], default=v.get("DATA_DIR") or "../data"),
+        ], intro=t["fe_intro"])
 
     def store(self, v, values):
         v["ENABLE_PHOTOS"] = values["ENABLE_PHOTOS"]
@@ -836,10 +757,6 @@ class ServicesStep(Step):
         if "edge" in v.get("COMPOSE_PROFILES", "").split(",") and not container_running("nonna-edge"):
             reasons.append(t["sv_edge"])
         return not reasons, reasons
-
-    def form(self, v, values=None):
-        t = texts(v)
-        return Form(intro=t["sv_intro"], submit=t["sv_run"])
 
     def apply(self, v, values, ui):
         t = texts(v)
@@ -991,10 +908,6 @@ class ProxyStep(Step):
         reasons, _ = self.problems(v)
         return not reasons, reasons
 
-    def form(self, v, values=None):
-        t = texts(v)
-        return Form(intro=t["px_intro_host" if v.get("PROXY_MODE") == "host" else "px_intro"], submit=t["px_run"])
-
     def apply(self, v, values, ui):
         t = texts(v)
         if not wizard.access_complete(v):
@@ -1102,16 +1015,16 @@ class AccountStep(Step):
     def form(self, v, values=None):
         t = texts(v)
         if self.check(v)[0]:
-            return Form(intro=t["am_all_set"], submit=t["run_again"])
+            return Form()  # done: nothing to ask
         return Form([
             Field("name", t["am_name"], valid=is_name),
             Field("username", t["am_username"], default=lambda vals: slug(vals.get("name", "")),
-                  derive="name", valid=is_username, normalize=casefold),
+                  valid=is_username, normalize=casefold),
             Field("password", t["am_password"], "password", min_length=8, valid=lambda x: " " not in x,
                   invalid=t["am_password_short"]),
             Field("password2", t["am_password2"], "password", match="password",
                   invalid=t["am_password_mismatch"]),
-        ], intro=t["am_intro"], submit=t["am_create"])
+        ], intro=t["am_intro"])
 
     def run(self, v, ui):
         accounts = account_list()
@@ -1178,44 +1091,24 @@ class FamilyStep(Step):
 
     def form(self, v, values=None):
         t = texts(v)
-        missing = self.prerequisites(v)
-        if missing:
-            return Form(intro=t["fa_needs"].format(", ".join(missing)))
-        names = sorted({a["name"] for a in account_list() or [] if not a["admin"]}, key=str.casefold)
         typed = {"name": "*"}
         fields = [
-            Field("current", t["fa_current"] + " " + (", ".join(names) if names else t["fa_nobody"].strip()),
-                  "info"),
             Field("name", t["fa_name"], valid=is_name),
-            Field("username", t["fa_username"], default=lambda vals: slug(vals.get("name", "")), derive="name",
-                  valid=is_username, normalize=casefold, show_if=typed, live=True, term_check=True),
+            Field("username", t["fa_username"], default=lambda vals: slug(vals.get("name", "")),
+                  valid=is_username, normalize=casefold, show_if=typed, term_check=True),
             Field("password", t["fa_password"], default=lambda vals: readable_password(),
-                  valid=lambda x: len(x) >= 8 and " " not in x, show_if=typed, help=t["fa_password_help"]),
+                  valid=lambda x: len(x) >= 8 and " " not in x, show_if=typed),
         ]
         if v.get("NONNA_MODE") == "tailscale":
             fields.append(Field("ts_invite", t["fa_invite"], optional=True, show_if=typed,
-                                valid=lambda x: bool(re.fullmatch(r"https://\S+", x)), help=t["fa_invite_help"]))
-        return Form(fields, intro=t["fa_intro"], submit=t["fa_add_submit"])
+                                valid=lambda x: bool(re.fullmatch(r"https://\S+", x))))
+        return Form(fields)
 
     def validate(self, v, values, name):
         t = texts(v)
         if name == "username":
             return ("bad", t["fa_username_taken"]) if values["username"] in self.taken(v) else ("ok", "")
         return None
-
-    def apply(self, v, values, ui):
-        """Add the person given in values (if any). The terminal goes through run() instead."""
-        t = texts(v)
-        missing = self.prerequisites(v)
-        if missing:
-            ui.warn(t["fa_needs"].format(", ".join(missing)))
-            return False
-        if (values.get("name") or "").strip() and not self.add_person(v, values, ui):
-            return False
-        done, reasons = self.check(v)
-        for r in reasons:
-            ui.warn(r)
-        return done
 
     def run(self, v, ui):
         """The terminal: the people already there, then "add someone?" until the answer is no."""

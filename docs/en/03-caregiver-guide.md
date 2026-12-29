@@ -2,7 +2,7 @@
 
 *[Version française](../fr/03-guide-aidants.md)*
 
-Everything the family does goes through one web page, the **family app** (`<tablet link>/family/`): call the tablet, change the message it shows, send photos and get its calls. There is nothing to install from an app store. Video calls open in the browser (or the Jitsi Meet app).
+Everything the family does goes through one web page, the **family app** (`<tablet link>/family/`): call the tablet, change the message it shows, send photos and get its calls. There is nothing to install from an app store. Video calls open in the same page.
 
 Its menu leads to **Call**, **Message**, **Photos** and **Settings** (notifications, language, light or dark theme, password).
 
@@ -12,14 +12,14 @@ The administrator creates an account for each family member (in the admin dashbo
 ## Receive the calls on your phone (do this first)
 1. Open the link from the administrator's message on your phone and log in. The phone stays logged in for 90 days after your last visit; a new password logs it out.
 2. Add the page to your home screen (browser menu, **Add to Home screen**) and open it from there. **On an iPhone this is required** for notifications (iOS 16.4 or later), and you log in once more there.
-3. In **Settings**, press **Turn on notifications** and allow them. Then **Send a test**.
+3. In **Settings**, press **Turn on notifications** and allow them. Then **Send a test**: now, or in 30 minutes, to try it on a phone that is asleep.
 
 Do this on every phone that should ring. For a full test, press **Video call** on the tablet.
 
 You are notified when:
-- 📞 the tablet calls: the phone is alerted again every 20 seconds until someone answers (for 3 minutes by default). Press **Answer**, or tap the notification to open the app and answer there;
+- 📞 the tablet calls: the phone is alerted again every 20 seconds until someone answers (for 3 minutes by default). Press **Answer**, or tap the notification to open the app and answer there (on an iPhone the notification has no buttons: tap it). When someone else answers, it says who;
 - 📵 you missed its call: tap the notification to call back;
-- ✅ the tablet answered a ring;
+- ✅ the tablet answered a ring (if the administrator chose so, only the person who rang gets this one);
 - 📵 you rang the tablet and nobody answered (3 minutes by default): tap the notification to ring again;
 - 👀 your relative pressed **OK** on your message (only you get this one).
 
@@ -36,7 +36,7 @@ On the tablet, your relative can press **OK, I've seen it** next to your name (a
 3. Below are all the photos on the tablet, newest first, 12 per page. Tap one to see it larger; if it is yours, you can change its note there (save it empty to remove it) or delete it. To delete several of yours at once, press **Select**, tap them (on several pages if you like), then **Delete**. The administrator can delete any photo from the admin dashboard (**Photos**).
 
 ## Video calls
-- **When the tablet calls you:** your phone is alerted again and again, and the app shows a full screen with **Answer** and **Decline**. Your relative sees "Calling…" and only enters the video call once someone has answered. When they press **Video call**, the tablet shows the family members with their photo, plus **Everyone**. If they pick you, only your phones ring; **Everyone** rings the whole family, and the first to answer takes the call (the others stop ringing and can still join). **Decline** tells the tablet that you can't talk right now; in a call to everyone, it only stops your own phones. Someone whose phone has no notifications yet can't be reached alone, so a call to them rings everyone.
+- **When the tablet calls you:** your phone is alerted again and again, and the app shows a full screen with **Answer** and **Decline**. Your relative sees who is being called and only enters the video call once someone has answered. When they press **Video call**, the tablet shows the family members with their photo, plus **Everyone**. If they pick you, only your phones ring; **Everyone** rings the whole family, and the first to answer takes the call (the others stop ringing and can still join). **Decline** tells the tablet that you can't talk right now; in a call to everyone, it only stops your own phones. Someone whose phone has no notifications yet can't be reached alone, so a call to them rings everyone.
 - **To call the tablet (ring it):**
   1. Open **Call** and press the green **Call** button with your relative's name.
   2. The video call opens at once, in the app and with your name: you wait there while the tablet rings. The first time, allow the camera and the microphone. **Hang up** also ends the ringing.

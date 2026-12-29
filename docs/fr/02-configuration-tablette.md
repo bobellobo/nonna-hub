@@ -4,7 +4,7 @@
 
 Objectif : la tablette affiche toujours NonnaHub en plein écran, démarre toute seule, et ne peut pas être « cassée » par un appui malencontreux.
 
-Recommandé : une tablette Android récente (10" ou plus) avec caméra frontale, plus **[Fully Kiosk Browser](https://www.fully-kiosk.com)**. Le verrouillage en mode kiosque nécessite la licence **Fully PLUS** (quelques euros, une seule fois par appareil). Tout le reste fonctionne avec la version gratuite.
+Recommandé : une tablette Android récente (10" ou plus) avec caméra frontale, plus **[Fully Kiosk Browser](https://www.fully-kiosk.com)**. Les réglages marqués PLUS ci-dessous (le verrouillage en mode kiosque, et celui qui permet à la tablette de jouer sa sonnerie et de rallumer son écran) nécessitent la licence **Fully PLUS** (quelques euros, une seule fois par appareil). Tout le reste fonctionne avec la version gratuite.
 
 ## Quelle tablette ?
 Inutile d'en acheter une neuve : une vieille tablette qui dort dans un tiroir suffit souvent pour le mot, la sonnerie et les photos. Seuls les appels vidéo sont exigeants.
@@ -49,13 +49,13 @@ Les noms des menus de Fully changent selon les versions ; cherchez ces réglages
 | Device Management | Launch on boot | ON |
 | Kiosk Mode (PLUS) | Enable kiosk mode + PIN | ON, avec un code PIN connu de la famille |
 
-Ouvrez une fois l'adresse de démarrage : la tablette est maintenant **associée** (la clé est mémorisée puis retirée de la barre d'adresse). Vérifiez que le message de la famille s'affiche.
+Ouvrez une fois l'adresse de démarrage : la tablette est maintenant **associée** (la clé est mémorisée puis retirée de la barre d'adresse). Vérifiez que le mot de la famille s'affiche.
 
 ## 3. Tester chaque bouton
-- **Mot de la famille :** le mot écrit dans le tableau de bord s'affiche en haut de l'accueil. Un mot long montre ses trois premières lignes et un bouton **Lire la suite**. **OK, j'ai vu** prévient la personne qui l'a écrit.
-- **Appel vidéo :** fait sonner les téléphones de la famille et affiche « Appel en cours… » avec une tonalité et un grand bouton rouge **Raccrocher**. Dès que quelqu'un répond, l'appel s'ouvre en plein écran avec la **caméra avant** et le micro actifs, sans demande d'autorisation (voir plus haut). Si personne ne répond (au bout de 3 minutes par défaut), la tablette le dit et propose **Rappeler**. L'écran d'appel n'a pas de bouton pour changer de caméra : la caméra avant ne peut pas être changée par erreur. Le bouton rouge **Raccrocher** ramène à l'accueil ; c'est le seul bouton pour raccrocher.
+- **Mot de la famille :** le mot écrit dans l'appli de la famille ou le tableau de bord s'affiche en haut de l'accueil. Un mot long montre ses trois premières lignes et un bouton **Lire la suite**. **OK, j'ai vu** prévient la personne qui l'a écrit.
+- **Appel vidéo :** montre qui appeler ; choisissez une personne, ou **Toute la famille**. Les téléphones sonnent, et la tablette dit qui elle appelle, avec une tonalité et un grand bouton rouge **Raccrocher**. Dès que quelqu'un répond, l'appel s'ouvre en plein écran avec la **caméra avant** et le micro actifs, sans demande d'autorisation (voir plus haut). Si personne ne répond (au bout de 3 minutes par défaut), la tablette le dit et propose **Rappeler**. L'écran d'appel n'a pas de bouton pour changer de caméra : la caméra avant ne peut pas être changée par erreur. Le bouton rouge **Raccrocher** ramène à l'accueil ; c'est le seul bouton pour raccrocher.
 - **Sonnerie :** dans l'appli de la famille (`<lien de la tablette>/family/`), ouvrez **Appel** et touchez le bouton vert **Appeler**. La tablette sonne en moins de 5 secondes. Dans Fully Kiosk la sonnerie est toujours audible (avec la JavaScript Interface activée). Dans un navigateur normal, elle ne l'est que si l'écran a été touché depuis le chargement de la page (règle des navigateurs).
-- **Photos :** lance le diaporama en plein écran (ou affiche « Pas encore de photos » tant que la famille n'en a pas envoyé). Le grand bouton **Accueil**, en haut à gauche, ramène à l'accueil. Leur défilement (automatique, avec flèches, en cadre photo) se choisit dans le tableau de bord d'administration, **Réglages** ; la tablette applique un changement, ou une mise à jour de NonnaHub, une fois revenue à l'accueil.
+- **Photos :** lance le diaporama en plein écran (ou affiche « Pas encore de photos » tant que la famille n'en a pas envoyé). Le grand bouton **Accueil**, en haut à gauche, ramène à l'accueil. Chaque photo affiche son mot, ou qui l'a envoyée. Leur défilement (automatique, avec flèches, en cadre photo) se choisit dans le tableau de bord d'administration, **Réglages** ; la tablette applique un changement, ou une mise à jour de NonnaHub, une fois revenue à l'accueil.
 
 ## Sans Fully Kiosk
 Dans Chrome, ouvrez l'adresse de démarrage puis **⋮ > Ajouter à l'écran d'accueil**, et utilisez l'**épinglage d'application** d'Android (Paramètres > Sécurité > Épingler l'application) pour verrouiller la tablette dessus. C'est moins robuste : pas de retour automatique à l'accueil ni de démarrage automatique.

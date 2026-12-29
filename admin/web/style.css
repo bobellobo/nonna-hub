@@ -166,6 +166,9 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
   font-family: var(--mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em;
 }
 .lang select { min-height: 36px; padding: .2rem .4rem; font-family: var(--mono); font-size: .85rem; }
+/* Language and theme: names on the left, menus of one width on the right. */
+.nav-foot .lang { justify-content: space-between; }
+.nav-foot .lang select { width: 8.5rem; min-width: 0; }
 .login .lang { justify-self: end; margin-top: .8rem; }
 .who { margin: 0; color: var(--n-muted); font-family: var(--mono); font-size: .78rem; overflow-wrap: anywhere; }
 

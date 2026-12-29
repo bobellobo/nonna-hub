@@ -1,15 +1,24 @@
 # Secrets & generated config (written by the installer)
 .env
-docker/.env
-docker/.env.*
-!docker/.env.example
+.env.*
+!.env.example
 docker/caddy/generated/*
 !docker/caddy/generated/.gitkeep
 *.pem
 *.key
 
-# Runtime data (photos, accounts, settings) - back this up, never commit it
+# This server's own changes to the stack
+docker-compose.override.yml
+
+# Runtime data (photos, accounts, settings) and copies of it - back this up, never commit it
 data/
+/data.*/
+/data-*/
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.bak
 
 # Python
 __pycache__/
@@ -20,6 +29,7 @@ Thumbs.db
 .vscode/
 .idea/
 .claude/settings.local.json
+CLAUDE.local.md
 
 # Dependencies & build outputs (if added later)
 node_modules/

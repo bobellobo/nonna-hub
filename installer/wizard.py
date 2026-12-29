@@ -678,7 +678,11 @@ def main(argv):
         derive(v)  # values added by newer releases (e.g. HUB_URL for the admin dashboard)
         if v != before:
             write_env(v)
-        render_caddyfile(v, build_urls(v))
+        if access_complete(v):
+            render_caddyfile(v, build_urls(v))
+        else:  # e.g. the removed lan mode: no links to build, so the Caddyfile stays as it was
+            use_language(v)
+            print("  ! " + T["miss_lan" if v.get("NONNA_MODE") == "lan" else "miss_access"])
         make_data_folders(v)
     elif cmd == "step" and len(argv) == 3:
         import steps

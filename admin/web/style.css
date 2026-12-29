@@ -4,8 +4,8 @@
 
    Look: between web brutalism and a blueprint. Light = a white drawing sheet on a faint blue grid,
    black ink, thick borders, square corners, hard offset shadows, DIN-like sans headings, mono labels,
-   blue underlined links, a vivid red highlighter. Dark = the same drawing as a blueprint: white ink
-   on a blue sheet, red accents. Everything is overridden here, for the dashboard only: the tablet keeps
+   blue underlined links, a vivid red highlighter. Dark = the same drawing at night: white ink
+   on a near-black navy sheet, the same blue and red. Everything is overridden here, for the dashboard only: the tablet keeps
    nonna.css as it is. No web fonts (the CSP allows 'self' only): system sans (DIN-like where there is one) and mono. */
 
 /* Same selector weight as nonna.css's dark block, and loaded after it, so these win. */
@@ -39,28 +39,27 @@
   --n-r-sm: 0; --n-r-md: 0; --n-r-lg: 0;
 }
 :root[data-theme="dark"] {
-  --ink: #f4f6fb;
-  --hl: #ff7a6b;
-  --hl-ink: #1b2d52;
-  --grid: rgba(255, 255, 255, .05);
-  --grid-major: rgba(255, 255, 255, .11);
-  --hard: 5px 5px 0 rgba(0, 0, 0, .35);
+  --ink: #ffffff;
+  --hl: #ff4433;            /* the light theme's red */
+  --hl-ink: #0a0f1c;
+  --grid: rgba(110, 150, 255, .07);
+  --grid-major: rgba(110, 150, 255, .15);
 
-  --n-bg: #213761;
-  --n-surface: #284270;
-  --n-surface-2: #243d68;
-  --n-text: #f4f6fb;
-  --n-muted: #c3cde3;
-  --n-line: #f4f6fb;
-  --n-accent: #ff7a6b;
-  --n-accent-text: #1b2d52;
-  --n-ok: #7dffb0;
-  --n-warn: #ffbf5e;
-  --n-bad: #ff6f61;
-  --n-ok-bg: #22504f;
-  --n-warn-bg: #4b4238;
-  --n-bad-bg: #533549;
-  --n-focus: #ff7a6b;
+  --n-bg: #0a0f1c;
+  --n-surface: #111a2e;
+  --n-surface-2: #1d2945;
+  --n-text: #ffffff;
+  --n-muted: #b9c5de;
+  --n-line: #ffffff;
+  --n-accent: #5f90ff;      /* the light theme's blue, bright enough for dark */
+  --n-accent-text: #0a0f1c;
+  --n-ok: #3ddc84;
+  --n-warn: #ffb52e;
+  --n-bad: #ff6250;
+  --n-ok-bg: #0c3423;
+  --n-warn-bg: #3b2a06;
+  --n-bad-bg: #421512;
+  --n-focus: #5f90ff;
 }
 
 html, body { height: 100%; }

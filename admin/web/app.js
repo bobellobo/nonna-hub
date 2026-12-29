@@ -90,6 +90,7 @@
       role_given: "{name} is now an administrator.", role_taken: "{name} is no longer an administrator.",
       refused_self: "Another administrator must do this for you.", refused_last_admin: "There must always be an administrator.",
       on_tablet: "Can be called from the tablet", on_tablet_title: "{senior} can call this person on their own, from the tablet's call screen",
+      off_tablet: "Not on the tablet",
       add_photo: "Add a photo", change_photo: "Change photo", uploading: "Sending…",
       photo_failed: "The photo could not be saved ({e}).", photo_type: "Use a JPEG or PNG picture.",
       tablet_sub: "What {senior}'s tablet shows, and how to set up a tablet.",
@@ -104,8 +105,8 @@
       pair_steps: "On the tablet, scan this QR code with the camera, or enter the link as Fully Kiosk's start page (Start URL). Opening it once is enough.",
       pair_secret: "This link lets anyone use the tablet page (send alerts, see the note and photos): only put it on {senior}'s tablet.",
       no_link: "No start link: the dashboard does not know the hub address or the tablet key. On the server, run: ./INSTALL.sh update",
-      test_phone: "Send a test", test_sent: "Sent: check the phone.", phone_gone: "This phone no longer accepts notifications: turn them on again in its family app (Settings).", phone_unreachable: "The notification service did not answer. Try again in a moment.",
-      move_up: "Move up", move_down: "Move down", more: "More", remove: "Remove", new_password: "New password",
+      test_phone: "Send a test: {phone}", test_sent: "Sent: check the phone.", phone_gone: "This phone no longer accepts notifications: turn them on again in its family app (Settings).", phone_unreachable: "The notification service did not answer. Try again in a moment.",
+      move_up: "Move up", move_down: "Move down", more: "Options for {name}", remove: "Remove", new_password: "New password",
       rename: "Rename", rename_title: "Rename {name}", rename_save: "Save the name",
       rename_help: "The name {senior} sees on the tablet. The username stays the same.",
       renamed: "Renamed: {name}.",
@@ -200,6 +201,7 @@
       role_given: "{name} fait maintenant partie des administrateurs.", role_taken: "{name} ne fait plus partie des administrateurs.",
       refused_self: "Un autre administrateur doit le faire pour vous.", refused_last_admin: "Il faut toujours un administrateur.",
       on_tablet: "Joignable depuis la tablette", on_tablet_title: "{senior} peut appeler cette personne seule, depuis l'écran d'appel de la tablette",
+      off_tablet: "Pas sur la tablette",
       add_photo: "Ajouter une photo", change_photo: "Changer la photo", uploading: "Envoi…",
       photo_failed: "La photo n'a pas pu être enregistrée ({e}).", photo_type: "Utilisez une image JPEG ou PNG.",
       tablet_sub: "Ce que montre la tablette de {senior}, et comment installer une tablette.",
@@ -214,8 +216,8 @@
       pair_steps: "Sur la tablette, scannez ce QR code avec l'appareil photo, ou saisissez le lien comme page de démarrage de Fully Kiosk (Start URL). \nCe lien d'activation n'est à utiliser qu'une seule fois.",
       pair_secret: "Ce lien permet à n'importe qui d'utiliser la page de la tablette (envoyer des alertes, voir le message de la famille et les photos) : ne le mettez que sur la tablette de {senior}.",
       no_link: "Pas de lien de démarrage : le tableau de bord ne connaît pas l'adresse du hub ou la clé de la tablette. Sur le serveur, lancez : ./INSTALL.sh update",
-      test_phone: "Envoyer un test", test_sent: "Envoyé : regardez le téléphone.", phone_gone: "Ce téléphone n'accepte plus les notifications : réactivez-les dans son appli de la famille (Réglages).", phone_unreachable: "Le service de notifications n'a pas répondu. Réessayez dans un instant.",
-      move_up: "Monter", move_down: "Descendre", more: "Plus", remove: "Retirer", new_password: "Nouveau mot de passe",
+      test_phone: "Envoyer un test : {phone}", test_sent: "Envoyé : regardez le téléphone.", phone_gone: "Ce téléphone n'accepte plus les notifications : réactivez-les dans son appli de la famille (Réglages).", phone_unreachable: "Le service de notifications n'a pas répondu. Réessayez dans un instant.",
+      move_up: "Monter", move_down: "Descendre", more: "Options pour {name}", remove: "Retirer", new_password: "Nouveau mot de passe",
       rename: "Renommer", rename_title: "Renommer {name}", rename_save: "Enregistrer le nom",
       rename_help: "Le nom que {senior} voit sur la tablette. Le nom d'utilisateur ne change pas.",
       renamed: "Nouveau nom : {name}.",
@@ -263,6 +265,7 @@
     photos: ["M3 5h18v14H3z", "M3 16l5-5 4 4 3-3 6 6", "M16 7.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"],
     up: ["M12 19V5", "M6 11l6-6 6 6"],
     down: ["M12 5v14", "M6 13l6 6 6-6"],
+    more: ["M12 5v.01", "M12 12v.01", "M12 19v.01"],
   };
 
   function icon(name) {
@@ -565,10 +568,10 @@
     box.append(row);
   }
 
-  // One card per person: who they are, their phones, then what can be done:
-  // photo, on the tablet or not, the order on the tablet (only for people on it), and behind
-  // "More" the rarer, riskier actions (new password, remove).
+  // One card per person: who they are and their phones; on the right the order on the tablet
+  // (only for people on it) and a menu with everything else.
   function renderFamily() {
+    closeMenu();
     const ul = $("people");
     ul.replaceChildren();
     const people = familyData.people || [];
@@ -580,74 +583,110 @@
       title.append(el("strong", "", p.name));
       if (p.admin) title.append(el("span", "badge", t.admin_badge));
       if (p.you) title.append(el("span", "badge", t.you));
+      if (!p.on_tablet) title.append(el("span", "badge", t.off_tablet));
       main.append(title);
       // The login name, unless it only repeats the name (e.g. both "sam").
       if (p.username && p.username.toLowerCase() !== p.name.toLowerCase()) main.append(el("div", "pmeta", p.username));
-      if (p.phones.length) main.append(phoneList(p.phones));
+      const phones = phoneList(p.phones);
+      if (p.phones.length) main.append(phones.list);
       else main.append(el("p", "warnline", t.no_phone));
-
-      const actions = el("div", "pactions");
-      const photoBtn = smallButton(p.photo ? t.change_photo : t.add_photo, () => {
-        photoTarget = { id: p.id, button: photoBtn };
-        $("photo-input").value = "";
-        $("photo-input").click();
-      });
-      actions.append(photoBtn);
-      {
-        const lab = el("label", "switch");
-        const cb = el("input");
-        cb.type = "checkbox";
-        cb.checked = p.on_tablet;
-        cb.onchange = async () => {
-          cb.disabled = true;
-          try {
-            const r = await api("POST", "family/" + encodeURIComponent(p.id) + "/tablet", { show: cb.checked });
-            if (!r.ok) throw new Error(errorText(r.data, r.status));
-            p.on_tablet = cb.checked;
-            renderFamily();
-          } catch (e) {
-            cb.checked = !cb.checked;
-            if (e.message !== "login") $("family-error").textContent = e.message;
-          } finally {
-            cb.disabled = false;
-          }
-        };
-        lab.title = t.on_tablet_title;
-        lab.append(cb, el("span", "", t.on_tablet));
-        actions.append(lab);
-        if (p.on_tablet) actions.append(orderButtons(people, i));
-      }
-      li.append(face(p, "avatar"), main, actions);
+      const note = el("p", "pnote"); // the photo being sent, or why it wasn't
+      note.setAttribute("role", "status");
+      main.append(note);
 
       const box = el("div", "actbox");
       box.hidden = true;
-      {
-        // Rename for everyone; the rest for others only, so there is always an administrator left.
-        const row = el("div", "more-row");
-        row.hidden = true;
-        row.append(smallButton(t.rename, () => openRename(p, box)));
-        if (p.you) {
-          row.append(el("p", "muted", fmt(t.self_help, { family: familyLink() })));
-        } else {
-          row.append(smallButton(t.new_password, () => openPassword(p, box)),
-            smallButton(p.admin ? t.role_take : t.role_give, () => openRole(p, box)));
-          const rm = smallButton(t.remove, () => openRemove(p, box));
-          rm.className = "btn danger small";
-          row.append(rm);
-        }
-        const more = smallButton(t.more + " ▾", () => {
-          row.hidden = !row.hidden;
-          more.setAttribute("aria-expanded", String(!row.hidden));
-          if (row.hidden) box.hidden = true;
-        });
-        more.setAttribute("aria-expanded", "false");
-        actions.append(more);
-        li.append(row);
-      }
-      li.append(box);
+      const actions = el("div", "pactions");
+      if (p.on_tablet) actions.append(orderButtons(people, i));
+      actions.append(personMenu(p, i, box, note, phones.tests));
+      li.append(face(p, "avatar"), main, actions, box);
       ul.append(li);
     });
     renderPreview();
+  }
+
+  // The card's menu, behind the three dots. Rename, new password, role and removal then open
+  // their form in the card (box).
+  let openMenu = null; // { button, menu }
+
+  function closeMenu() {
+    if (!openMenu) return;
+    openMenu.menu.hidden = true;
+    openMenu.button.setAttribute("aria-expanded", "false");
+    openMenu = null;
+  }
+
+  function personMenu(p, i, box, note, tests) {
+    const wrap = el("div", "menu-wrap");
+    const menu = el("div", "menu");
+    menu.id = "person-menu-" + i;
+    menu.hidden = true;
+    const button = smallButton("", () => {
+      const wasOpen = openMenu && openMenu.menu === menu;
+      closeMenu();
+      if (wasOpen) return;
+      menu.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+      openMenu = { button, menu };
+      menu.scrollIntoView({ block: "nearest" });
+    });
+    button.append(icon("more"));
+    button.classList.add("square");
+    button.title = button.ariaLabel = fmt(t.more, { name: p.name });
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-controls", menu.id);
+
+    const item = (what, text, onclick) => { // what: for dev/preview
+      const b = el("button", "menuitem", text);
+      b.type = "button";
+      b.dataset.do = what;
+      b.onclick = () => { closeMenu(); button.focus(); onclick(); };
+      menu.append(b);
+      return b;
+    };
+    menu.append(tabletSwitch(p));
+    item("photo", p.photo ? t.change_photo : t.add_photo, () => {
+      photoTarget = { id: p.id, note };
+      $("photo-input").value = "";
+      $("photo-input").click();
+    });
+    tests.forEach((test) => item("test", fmt(t.test_phone, { phone: test.name }), test.send));
+    // Rename for everyone; the rest for others only, so there is always an administrator left.
+    item("rename", t.rename, () => openRename(p, box));
+    if (p.you) {
+      menu.append(el("p", "menu-help", fmt(t.self_help, { family: familyLink() })));
+    } else {
+      item("password", t.new_password, () => openPassword(p, box));
+      item("role", p.admin ? t.role_take : t.role_give, () => openRole(p, box));
+      item("remove", t.remove, () => openRemove(p, box)).classList.add("danger");
+    }
+    wrap.append(button, menu);
+    return wrap;
+  }
+
+  // On the tablet's call screen, or not.
+  function tabletSwitch(p) {
+    const lab = el("label", "switch menuitem");
+    const cb = el("input");
+    cb.type = "checkbox";
+    cb.checked = p.on_tablet;
+    cb.onchange = async () => {
+      cb.disabled = true;
+      try {
+        const r = await api("POST", "family/" + encodeURIComponent(p.id) + "/tablet", { show: cb.checked });
+        if (!r.ok) throw new Error(errorText(r.data, r.status));
+        p.on_tablet = cb.checked;
+        renderFamily();
+      } catch (e) {
+        cb.checked = !cb.checked;
+        if (e.message !== "login") $("family-error").textContent = e.message;
+      } finally {
+        cb.disabled = false;
+      }
+    };
+    lab.title = t.on_tablet_title;
+    lab.append(cb, el("span", "", t.on_tablet));
+    return lab;
   }
 
   function smallButton(text, onclick) {
@@ -657,14 +696,20 @@
     return b;
   }
 
-  // Each phone with a "Send a test" button (a notification to that phone only).
+  // The person's phones, and for each the test the menu offers (a notification to that phone
+  // only), whose result shows under it.
   function phoneList(phones) {
-    const ul = el("ul", "phonelist");
-    phones.forEach((ph) => {
+    const list = el("ul", "phonelist");
+    const tests = phones.map((ph) => {
       const li = el("li");
       const note = el("span", "note");
-      const b = smallButton(t.test_phone, async () => {
-        b.disabled = true;
+      note.setAttribute("role", "status");
+      li.append(icon("phone"), el("span", "", ph.name), note);
+      list.append(li);
+      let sending = false;
+      const send = async () => {
+        if (sending) return;
+        sending = true;
         note.className = "note muted";
         note.textContent = t.uploading;
         try {
@@ -674,13 +719,12 @@
         } catch (e) {
           note.textContent = e.message === "login" ? "" : e.message;
         } finally {
-          b.disabled = false;
+          sending = false;
         }
-      });
-      li.append(icon("phone"), el("span", "", ph.name), b, note);
-      ul.append(li);
+      };
+      return { name: ph.name, send };
     });
-    return ul;
+    return { list, tests };
   }
 
   // Up / down: the order of the tiles on the tablet's call screen. Only people on the tablet
@@ -709,6 +753,8 @@
     const next = neighbour(1);
     const up = smallButton("", () => move(prev));
     const down = smallButton("", () => move(next));
+    up.classList.add("square");
+    down.classList.add("square");
     up.append(icon("up"));
     down.append(icon("down"));
     up.title = up.ariaLabel = t.move_up;
@@ -913,10 +959,8 @@
     const file = $("photo-input").files[0];
     const target = photoTarget;
     if (!file || !target) return;
-    const btn = target.button;
-    const label = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = t.uploading;
+    target.note.className = "pnote muted";
+    target.note.textContent = t.uploading;
     $("family-error").textContent = "";
     try {
       const blob = await cropToSquare(file);
@@ -925,9 +969,8 @@
       await loadFamily();
     } catch (e) {
       if (e.message !== "login") {
-        $("family-error").textContent = fmt(t.photo_failed, { e: t[e.message] || e.message });
-        btn.textContent = label;
-        btn.disabled = false;
+        target.note.className = "pnote badline";
+        target.note.textContent = fmt(t.photo_failed, { e: t[e.message] || e.message });
       }
     }
   }
@@ -1325,6 +1368,13 @@
     $("pair-hide").onclick = () => showPairing(false);
     $("settings-form").addEventListener("submit", saveSettings);
     $("set-photo-mode").addEventListener("change", renderPhotoMode);
+    // A card's menu closes with a click elsewhere, or Escape.
+    document.addEventListener("click", (e) => { if (openMenu && !openMenu.menu.parentNode.contains(e.target)) closeMenu(); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !openMenu) return;
+      openMenu.button.focus();
+      closeMenu();
+    });
     $("pair-copy").onclick = () => copyText($("pair-link"), $("pair-copy"));
     $("f-name").addEventListener("input", nameTyped);
     $("f-username").addEventListener("input", () => { usernameTouched = true; });

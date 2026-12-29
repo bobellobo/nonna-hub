@@ -240,6 +240,7 @@ ACTIONS = {
         "photos": "Press Photos (the family's photos with Home, or No photos yet)",
     },
     "admin": {
+        "menu": "Family: open Luca's menu (the three dots)",
         "add": "Family: open the add form",
         "add-errors": "Family: submit the add form with mistakes",
         "added": "Family: add someone (the message to send them)",

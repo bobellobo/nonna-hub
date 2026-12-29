@@ -19,7 +19,7 @@
     ["default", "", "status"], ["fresh", "", "status"], ["tabletoff", "", "status"],
     ["nophotos", "", "status"], ["ringing", "", "status"],
     ["default", "", "family"], ["fresh", "", "family"], ["nophotos", "", "family"],
-    ["default", "add"], ["default", "add-errors"], ["default", "added"], ["nophotos", "added"],
+    ["default", "menu"], ["default", "add"], ["default", "add-errors"], ["default", "added"], ["nophotos", "added"],
     ["default", "test"], ["default", "password"], ["default", "password-done"],
     ["default", "role"], ["default", "remove"], ["default", "removed"],
     ["default", "", "photos"], ["fresh", "", "photos"],

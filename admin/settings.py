@@ -17,11 +17,12 @@ RING_DEFAULT, RING_MAX = 3, 10  # minutes the tablet rings before it gives up
 ANSWERED_TO = ("everyone", "ringer")  # who gets the "answered" alert: the family, or only the person who rang
 PHOTO_MODES = ("auto", "arrows", "both", "frame")  # how the tablet plays the photos: see startSlides() in client/app.js
 PHOTO_TRANSITIONS = ("fade", "slide")
+PHOTO_ARROWS = ("small", "normal", "large")
 PHOTO_WAITS = (1, 2, 5, 10, 30)  # minutes without a press before "arrows" shows the next photo by itself
 DEFAULTS = {"senior_name": "", "tablet_lang": "", "show_call": True, "show_photos": True, "note_size": "normal",
             "ring_minutes": RING_DEFAULT, "answered_to": "everyone",
-            "photo_mode": "auto", "photo_transition": "fade", "photo_wait": 5, "photo_random": False}
-_CHOICES = {"photo_mode": PHOTO_MODES, "photo_transition": PHOTO_TRANSITIONS, "photo_wait": PHOTO_WAITS}
+            "photo_mode": "auto", "photo_transition": "fade", "photo_wait": 5, "photo_random": False, "photo_arrows": "normal"}
+_CHOICES = {"photo_arrows": PHOTO_ARROWS, "photo_mode": PHOTO_MODES, "photo_transition": PHOTO_TRANSITIONS, "photo_wait": PHOTO_WAITS}
 _lock = threading.Lock()
 
 
@@ -134,4 +135,4 @@ def for_tablet():
     return {"seniorName": s["senior_name"], "lang": s["tablet_lang"], "showCall": s["show_call"],
             "showPhotos": s["show_photos"], "noteSize": s["note_size"], "photoMode": s["photo_mode"],
             "photoTransition": s["photo_transition"], "photoWait": s["photo_wait"],
-            "photoRandom": s["photo_random"]}
+            "photoRandom": s["photo_random"], "photoArrows": s["photo_arrows"]}

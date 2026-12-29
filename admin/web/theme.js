@@ -1,18 +1,18 @@
-// The look of the dashboard and the family's app: light, dark, or the system's choice. Loaded in
+// The look of the dashboard and the family's app: light (the default), dark, or the system's choice. Loaded in
 // the <head>, before the page is drawn, so it never shows the wrong one first. <html data-theme>
 // always says which one is on (light or dark): style.css and /nonna.css only look at that.
 // This browser's choice, one for both pages.
 (function () {
   "use strict";
   const KEY = "nonnahub_theme";
-  const CHOICES = ["system", "light", "dark"];
+  const CHOICES = ["light", "dark", "system"];
   const dark = window.matchMedia("(prefers-color-scheme: dark)");
-  let choice = "system";
+  let choice = "light";
 
   function read() {
     let saved = null;
     try { saved = localStorage.getItem(KEY); } catch (e) { /* private mode */ }
-    choice = CHOICES.includes(saved) ? saved : "system";
+    choice = CHOICES.includes(saved) ? saved : "light";
   }
 
   function apply() {

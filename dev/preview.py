@@ -94,7 +94,7 @@ MANY = ["Marie", "Luca", "Sophie", "Paul", "Emma", "Hugo", "Chiara", "Léonard D
 DEFAULT_TABLET = {"note": "default", "contacts": "family", "ringing": False, "ring_by": "Luca Rossi", "api": "ok",
                   "slides": "family", "meet": True, "photos": True, "jitsi": "ok", "cache": None,
                   "show_call": True, "note_size": "normal", "tablet_lang": "", "seen": False, "call": "answered",
-                  "photo_mode": "auto", "photo_transition": "fade", "photo_random": False}
+                  "photo_mode": "auto", "photo_transition": "fade", "photo_random": False, "photo_arrows": "normal"}
 TABLET = {
     "default": {},
     "nonote": {"note": ""},
@@ -128,6 +128,8 @@ TABLET = {
     "photosarrowsslide": {"photo_mode": "arrows", "photo_transition": "slide"},
     "photosboth": {"photo_mode": "both", "photo_transition": "slide"},
     "photosframe": {"photo_mode": "frame"},
+    "photosarrowssmall": {"photo_mode": "arrows", "photo_arrows": "small"},
+    "photosarrowslarge": {"photo_mode": "arrows", "photo_arrows": "large"},
     "photosrandom": {"photo_random": True},
     "photosarrowsrandom": {"photo_mode": "arrows", "photo_transition": "slide", "photo_random": True},
 }
@@ -215,6 +217,8 @@ SCENARIO_HELP = {
         "photosboth": "Dashboard setting: photos playing by themselves, with arrows, slide",
         "photosrandom": "Dashboard setting: photos playing by themselves, in random order",
         "photosarrowsrandom": "Dashboard setting: photos with arrows, slide, in random order",
+        "photosarrowssmall": "Dashboard setting: photos with small arrows",
+        "photosarrowslarge": "Dashboard setting: photos with large arrows",
         "photosframe": "Dashboard setting: photo frame (random order, every 30 seconds, time and date)",
     },
     "admin": {
@@ -240,6 +244,7 @@ ACTIONS = {
         "photos": "Press Photos (the family's photos with Home, or No photos yet)",
     },
     "admin": {
+        "menu": "Family: open Luca's menu (the three dots)",
         "add": "Family: open the add form",
         "add-errors": "Family: submit the add form with mistakes",
         "added": "Family: add someone (the message to send them)",
@@ -387,7 +392,7 @@ def tablet_api(h, method, path, sc, lang):
         return h.send(204, b"", "text/plain")
     if path == "/api/settings" and method == "GET":
         return h.json(200, {"seniorName": "", "lang": sc["tablet_lang"], "showCall": sc["show_call"],
-                            "showPhotos": True, "photoRandom": sc["photo_random"], "noteSize": sc["note_size"], "photoMode": sc["photo_mode"],
+                            "showPhotos": True, "photoRandom": sc["photo_random"], "photoArrows": sc["photo_arrows"], "noteSize": sc["note_size"], "photoMode": sc["photo_mode"],
                             "photoTransition": sc["photo_transition"], "photoWait": 1})
     return h.json(404, {"error": "not found"})
 
@@ -537,7 +542,7 @@ def admin_api(h, method, rest, sc, lang, senior):
     if rest == "settings" and method in ("GET", "POST"):
         values = {"senior_name": "", "tablet_lang": "", "show_call": True, "show_photos": True, "note_size": "normal",
                   "answered_to": "everyone", "photo_mode": "auto", "photo_transition": "fade", "photo_wait": 5,
-                  "photo_random": False}
+                  "photo_random": False, "photo_arrows": "normal"}
         minutes = sc["ring_minutes"]
         if method == "POST":  # checked like admin/settings.py, then answered as saved (nothing is stored)
             b = h.body_json()
@@ -553,7 +558,7 @@ def admin_api(h, method, rest, sc, lang, senior):
                 return h.json(422, {"errors": {"answered_to": "invalid"}})
             values["answered_to"] = b.get("answered_to", "everyone")
             for k, allowed in (("photo_mode", settings.PHOTO_MODES), ("photo_transition", settings.PHOTO_TRANSITIONS),
-                               ("photo_wait", settings.PHOTO_WAITS)):
+                               ("photo_wait", settings.PHOTO_WAITS), ("photo_arrows", settings.PHOTO_ARROWS)):
                 if b.get(k, values[k]) not in allowed:
                     return h.json(422, {"errors": {k: "invalid"}})
                 values[k] = b.get(k, values[k])

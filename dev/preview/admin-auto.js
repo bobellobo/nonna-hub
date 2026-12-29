@@ -54,11 +54,10 @@
       .find((li) => li.querySelector(".ptitle strong").textContent === name));
   }
 
-  // New password and Remove sit behind the card's "More" button.
-  function more(li) {
-    const row = li.querySelector(".more-row");
-    if (row.hidden) li.querySelector(".pactions button[aria-expanded]").click();
-    return row;
+  // Most of a card's actions are in its three-dot menu (data-do on each).
+  function choose(li, what) {
+    if (li.querySelector(".menu").hidden) li.querySelector(".menu-wrap button[aria-expanded]").click();
+    li.querySelector('.menu [data-do="' + what + '"]').click();
   }
 
   async function addForm() {
@@ -91,20 +90,20 @@
       await pause(500);
       $("add-submit").click();
     },
-    // The buttons behind More: rename, new password, administrator, remove.
-    password: async () => { more(await row("Luca Rossi")).querySelectorAll("button")[1].click(); },
-    role: async () => { more(await row("Luca Rossi")).querySelectorAll("button")[2].click(); },
+    menu: async () => { (await row("Luca Rossi")).querySelector(".menu-wrap button").click(); },
+    password: async () => choose(await row("Luca Rossi"), "password"),
+    role: async () => choose(await row("Luca Rossi"), "role"),
     "password-done": async () => {
       const li = await row("Luca Rossi");
-      more(li).querySelectorAll("button")[1].click();
+      choose(li, "password");
       const input = await until(() => { const i = li.querySelector(".actbox input"); return i && i.value && i; });
       li.querySelector(".actbox .buttons button:not(.ghost)").click();
       return input;
     },
-    remove: async () => { more(await row("Luca Rossi")).querySelector(".danger").click(); },
+    remove: async () => choose(await row("Luca Rossi"), "remove"),
     removed: async () => {
       const li = await row("Luca Rossi");
-      more(li).querySelector(".danger").click();
+      choose(li, "remove");
       const box = await until(() => !li.querySelector(".actbox").hidden && li.querySelector(".actbox"));
       const cb = box.querySelector("input[type=checkbox]");
       if (cb) cb.checked = true;
@@ -112,7 +111,7 @@
     },
     test: async () => {
       await familyPage();
-      document.querySelectorAll(".phonelist button").forEach((b) => b.click());
+      document.querySelectorAll("#people [data-do=test]").forEach((b) => b.click());
     },
     pair: async () => {
       await show("tablet");

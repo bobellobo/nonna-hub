@@ -473,7 +473,12 @@ button.tile:active {
 
 .photos-home .icon-svg { width: 1.3em; height: 1.3em; }
 
-/* Previous and next: tall, at the edges, where the hands holding the tablet are. */
+/* Previous and next, never on the photo: it leaves them a strip on each side, or below it on an
+   upright screen. --arrow: their size (dashboard, Settings). */
+.photos-screen { --arrow: 5rem; --arrow-strip: calc(var(--arrow) + 2 * var(--n-s3)); }
+.photos-screen[data-arrows="small"] { --arrow: 3.75rem; }
+.photos-screen[data-arrows="large"] { --arrow: 6.5rem; }
+.photos-screen[data-arrows] .slides { left: var(--arrow-strip); right: var(--arrow-strip); }
 .photos-arrow {
   position: absolute;
   top: 50%;
@@ -481,22 +486,26 @@ button.tile:active {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 6rem;
-  height: 9rem;
+  width: var(--arrow);
+  height: calc(var(--arrow) * 1.6);
   max-height: 40vh;
   padding: 0;
   border: none;
   border-radius: var(--n-r-lg);
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.92);
   color: var(--n-text);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
   cursor: pointer;
 }
 .photos-arrow:active { background: #fff; }
-.photos-arrow .icon-svg { width: 4rem; height: 4rem; }
-.photos-prev { left: var(--n-s4); }
-.photos-next { right: var(--n-s4); }
+.photos-arrow .icon-svg { width: 65%; height: auto; aspect-ratio: 1; }
+.photos-prev { left: var(--n-s3); }
+.photos-next { right: var(--n-s3); }
 .photos-next .icon-svg { transform: scaleX(-1); }
+@media (orientation: portrait) {
+  .photos-screen[data-arrows] .slides { left: 0; right: 0; bottom: var(--arrow-strip); }
+  .photos-arrow { top: auto; bottom: var(--n-s3); transform: none; width: min(40%, calc(var(--arrow) * 2)); height: var(--arrow); }
+  .photos-arrow .icon-svg { width: auto; height: 65%; }
+}
 
 /* The photo frame's time and date. */
 .photos-clock {
@@ -617,10 +626,6 @@ button.tile:active {
   .call-status { text-align: center; }
 
   .slide-from { left: var(--n-s4); bottom: var(--n-s4); max-width: calc(100% - 2 * var(--n-s4)); font-size: var(--n-fs-lg); }
-  .photos-arrow { width: 4.5rem; height: 7rem; }
-  .photos-arrow .icon-svg { width: 3rem; height: 3rem; }
-  .photos-prev { left: var(--n-s2); }
-  .photos-next { right: var(--n-s2); }
   .photos-clock { padding: var(--n-s2) var(--n-s3); font-size: 1rem; }
   .photos-time { font-size: var(--n-fs-xl); }
 

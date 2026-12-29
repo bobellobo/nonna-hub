@@ -29,7 +29,7 @@
   const SETTINGS_CACHE_KEY = "nonna.settings";
 
   let config = { lang: "en", seniorName: "", meetUrl: "", ownPhotos: "", cookieDomain: "", showCall: true, showPhotos: true,
-    photoMode: "auto", photoTransition: "fade", photoWait: 5, photoRandom: false };
+    photoMode: "auto", photoTransition: "fade", photoWait: 5, photoRandom: false, photoArrows: "normal" };
   let settingsApplied = ""; // the dashboard's settings this page was drawn with (JSON)
   let t = window.NONNA_I18N.en;
 
@@ -714,6 +714,8 @@
   function showArrows() {
     const on = (slides.mode === "arrows" || slides.mode === "both") && slides.list.length > 1;
     $("photos-prev").hidden = $("photos-next").hidden = !on;
+    if (on) $("photos-screen").dataset.arrows = config.photoArrows; // the photo leaves them room
+    else delete $("photos-screen").dataset.arrows;
   }
 
   function shuffle(list) {
@@ -872,6 +874,7 @@
     config.showPhotos = s.showPhotos !== false;
     if (["auto", "arrows", "both", "frame"].includes(s.photoMode)) config.photoMode = s.photoMode;
     if (["fade", "slide"].includes(s.photoTransition)) config.photoTransition = s.photoTransition;
+    if (["small", "normal", "large"].includes(s.photoArrows)) config.photoArrows = s.photoArrows;
     config.photoRandom = s.photoRandom === true;
     if (s.photoWait > 0) config.photoWait = s.photoWait;
     if (["large", "larger"].includes(s.noteSize)) document.documentElement.dataset.noteSize = s.noteSize;

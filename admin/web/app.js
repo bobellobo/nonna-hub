@@ -16,11 +16,12 @@
       set_note_size: "Size of the family note", size_normal: "Normal", size_large: "Large", size_larger: "Very large",
       set_photo_mode: "How they play", photo_mode_auto: "Automatic", photo_mode_arrows: "Arrows", photo_mode_both: "Automatic, with arrows", photo_mode_frame: "Photo frame",
       photo_help_auto: "A new photo every 8 seconds. A touch shows the next one.",
-      photo_help_arrows: "A large arrow on each side shows the previous or the next photo. Without a press for a long time, the next one comes by itself.",
-      photo_help_both: "A new photo every 8 seconds, and a large arrow on each side. After a press, that photo stays for a minute, then they play again.",
+      photo_help_arrows: "Two arrows, beside the photo or below it on an upright tablet, show the previous or the next one. Without a press for a long time, the next one comes by itself.",
+      photo_help_both: "A new photo every 8 seconds, and two arrows, beside the photo or below it on an upright tablet. After a press, that photo stays for a minute, then they play again.",
       photo_help_frame: "A new photo every 30 seconds, in random order, with the time and date in a corner. For a tablet left on the photos.",
       photo_help_idle: "If Fully Kiosk returns to the home screen by itself (“Go back to Start URL on idle”), it also closes the photos: choose a longer time there, or turn it off.",
       set_photo_wait: "Next photo by itself after", set_photo_wait_help: "Counted from the last press on an arrow.",
+      set_photo_arrows: "Size of the arrows", photo_arrows_small: "Small", photo_arrows_normal: "Normal", photo_arrows_large: "Large",
       set_photo_random: "Random order", set_photo_random_help: "Otherwise the newest photo comes first.",
       set_photo_transition: "From one photo to the next", photo_transition_fade: "Fade", photo_transition_slide: "Slide",
       set_ring: "Ring duration", set_ring_help: "How long the tablet rings when the family calls it, and the family's phones when the tablet calls, before it stops and says that nobody answered.",
@@ -127,11 +128,12 @@
       set_note_size: "Taille du message de la famille", size_normal: "Normale", size_large: "Grande", size_larger: "Très grande",
       set_photo_mode: "Défilement des photos", photo_mode_auto: "Automatique", photo_mode_arrows: "Flèches", photo_mode_both: "Automatique, avec flèches", photo_mode_frame: "Cadre photo",
       photo_help_auto: "Une nouvelle photo toutes les 8 secondes. Toucher l'écran montre la suivante.",
-      photo_help_arrows: "Une grande flèche de chaque côté montre la photo précédente ou la suivante. Si personne n'y touche pendant longtemps, la suivante arrive toute seule.",
-      photo_help_both: "Une nouvelle photo toutes les 8 secondes, et une grande flèche de chaque côté. Après un appui, la photo reste une minute, puis le défilement reprend.",
+      photo_help_arrows: "Deux flèches, à côté de la photo ou en dessous sur une tablette à la verticale, montrent la précédente ou la suivante. Si personne n'y touche pendant longtemps, la suivante arrive toute seule.",
+      photo_help_both: "Une nouvelle photo toutes les 8 secondes, et deux flèches, à côté de la photo ou en dessous sur une tablette à la verticale. Après un appui, la photo reste une minute, puis le défilement reprend.",
       photo_help_frame: "Une nouvelle photo toutes les 30 secondes, dans le désordre, avec l'heure et la date dans un coin. Pour une tablette laissée sur les photos.",
       photo_help_idle: "Si Fully Kiosk revient tout seul à l'accueil (« Go back to Start URL on idle »), il ferme aussi les photos : choisissez-y une durée plus longue, ou désactivez ce réglage.",
       set_photo_wait: "Photo suivante toute seule après", set_photo_wait_help: "Compté depuis le dernier appui sur une flèche.",
+      set_photo_arrows: "Taille des flèches", photo_arrows_small: "Petite", photo_arrows_normal: "Normale", photo_arrows_large: "Grande",
       set_photo_random: "Dans le désordre", set_photo_random_help: "Sinon, la photo la plus récente passe en premier.",
       set_photo_transition: "Passage d'une photo à l'autre", photo_transition_fade: "Fondu", photo_transition_slide: "Glissement",
       set_ring: "Durée de la sonnerie", set_ring_help: "Le temps pendant lequel la tablette sonne quand la famille l'appelle, et les téléphones de la famille quand la tablette appelle. Passé ce délai, la sonnerie s'arrête et l'on est prévenu que personne n'a répondu.",
@@ -1212,7 +1214,7 @@
     size.replaceChildren(...["normal", "large", "larger"].map((s) => option(s, t["size_" + s])));
     size.value = v.note_size;
     $("set-photos-box").hidden = !d.photos;
-    [["mode", ["auto", "arrows", "both", "frame"]], ["transition", ["fade", "slide"]]].forEach(([k, choices]) => {
+    [["mode", ["auto", "arrows", "both", "frame"]], ["arrows", ["small", "normal", "large"]], ["transition", ["fade", "slide"]]].forEach(([k, choices]) => {
       const list = $("set-photo-" + k);
       list.replaceChildren(...choices.map((c) => option(c, t["photo_" + k + "_" + c])));
       list.value = v["photo_" + k];
@@ -1239,6 +1241,7 @@
     $("set-photo-mode-help").textContent = t["photo_help_" + mode] +
       (mode === "arrows" || mode === "frame" ? " " + t.photo_help_idle : "");
     $("set-photo-wait-box").hidden = mode !== "arrows";
+    $("set-photo-arrows-box").hidden = mode !== "arrows" && mode !== "both";
     $("set-photo-random-box").hidden = mode === "frame";
   }
 
@@ -1257,6 +1260,7 @@
       body.show_photos = $("set-photos").checked;
       body.photo_mode = $("set-photo-mode").value;
       body.photo_transition = $("set-photo-transition").value;
+      body.photo_arrows = $("set-photo-arrows").value;
       body.photo_random = $("set-photo-random").checked;
       body.photo_wait = Number($("set-photo-wait").value);
     }

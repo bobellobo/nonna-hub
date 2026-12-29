@@ -43,7 +43,7 @@ Fully's menu names change between versions; look for these settings:
 | Web Content | **Start URL** | The *tablet start URL* printed by the installer (`https://…/?key=…`); also on the admin dashboard, **Tablet** page, with a QR code to scan instead of typing it |
 | Web Content | Enable Webcam Access / Enable Microphone Access | ON |
 | Web Content | Autoplay videos | ON |
-| Web Auto Reload | **Go back to Start URL on idle** | e.g. 300 s (a safety net: brings the home screen back if something was left open; a slideshow also has its own Home button) |
+| Web Auto Reload | **Go back to Start URL on idle** | e.g. 300 s (a safety net: brings the home screen back if something was left open; a slideshow also has its own Home button). It closes the photos too: for the *Arrows* or *Photo frame* way of playing them, choose a longer time or turn it off |
 | Device Management | Keep screen on | ON |
 | Advanced Web Settings (PLUS) | Enable JavaScript Interface | ON (lets the tablet play the ringtone and wake its screen when the family rings) |
 | Device Management | Launch on boot | ON |
@@ -55,7 +55,7 @@ Open the start URL once: the tablet is now **paired** (the key is remembered and
 - **Family note:** the note from the dashboard shows at the top of the home screen. A long note shows its first three lines and a **Read more** button. **OK, I've seen it** tells the person who wrote it.
 - **Video call:** rings the family's phones and shows "Calling…" with a ringing tone and a large red **Hang up** button. Once someone answers, the call opens full screen with the **front camera** and the microphone on, with no permission prompt (see above). If nobody answers (after 3 minutes by default), the tablet says so and offers **Call again**. The call screen has no camera-switch button, so the front camera can't be changed by accident. The red **Hang up** button brings back the home screen; it is the only hang-up button.
 - **Ringing:** in the family app (`<tablet link>/family/`), open **Call** and press the green **Call** button. The tablet rings within 5 seconds. In Fully Kiosk the ringtone always plays (with the JavaScript Interface on). In a normal browser it only plays if the screen was touched since the page loaded (a browser rule).
-- **Photos:** starts the slideshow full screen (or says "No photos yet" until the family sends some). The large **Home** button at the top left brings back the home screen.
+- **Photos:** starts the slideshow full screen (or says "No photos yet" until the family sends some). The large **Home** button at the top left brings back the home screen. How they play (by themselves, with arrows, as a photo frame) is chosen in the admin dashboard, **Settings**; the tablet applies a change, and an update of NonnaHub, once it is back on the home screen.
 
 ## Without Fully Kiosk
 In Chrome, open the start URL, then **⋮ > Add to Home screen**, and use Android's **app pinning** (Settings > Security > App pinning) to lock the tablet to it. This is less robust: no automatic return to the home screen and no auto-start.

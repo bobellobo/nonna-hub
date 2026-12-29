@@ -15,9 +15,18 @@ LANGS = ("en", "fr")
 NOTE_SIZES = ("normal", "large", "larger")
 RING_DEFAULT, RING_MAX = 3, 10  # minutes the tablet rings before it gives up
 ANSWERED_TO = ("everyone", "ringer")  # who gets the "answered" alert: the family, or only the person who rang
+PHOTO_MODES = ("auto", "arrows", "both", "frame")  # how the tablet plays the photos: see startSlides() in client/app.js
+PHOTO_TRANSITIONS = ("fade", "slide")
+PHOTO_WAITS = (1, 2, 5, 10, 30)  # minutes without a press before "arrows" shows the next photo by itself
 DEFAULTS = {"senior_name": "", "tablet_lang": "", "show_call": True, "show_photos": True, "note_size": "normal",
-            "ring_minutes": RING_DEFAULT, "answered_to": "everyone"}
+            "ring_minutes": RING_DEFAULT, "answered_to": "everyone",
+            "photo_mode": "auto", "photo_transition": "fade", "photo_wait": 5, "photo_random": False}
+_CHOICES = {"photo_mode": PHOTO_MODES, "photo_transition": PHOTO_TRANSITIONS, "photo_wait": PHOTO_WAITS}
 _lock = threading.Lock()
+
+
+def _is_choice(value, allowed):
+    return type(value) is type(allowed[0]) and value in allowed
 
 
 def load():
@@ -32,7 +41,7 @@ def load():
         out["senior_name"] = name.strip()
     if data.get("tablet_lang") in LANGS:
         out["tablet_lang"] = data["tablet_lang"]
-    for key in ("show_call", "show_photos"):
+    for key in ("show_call", "show_photos", "photo_random"):
         if isinstance(data.get(key), bool):
             out[key] = data[key]
     if data.get("note_size") in NOTE_SIZES:
@@ -42,6 +51,9 @@ def load():
         out["ring_minutes"] = minutes
     if data.get("answered_to") in ANSWERED_TO:
         out["answered_to"] = data["answered_to"]
+    for key, allowed in _CHOICES.items():
+        if _is_choice(data.get(key), allowed):
+            out[key] = data[key]
     return out
 
 
@@ -68,7 +80,7 @@ def validate(body):
         if lang and lang not in LANGS:
             errors["tablet_lang"] = "invalid"
         values["tablet_lang"] = lang
-    for key in ("show_call", "show_photos"):
+    for key in ("show_call", "show_photos", "photo_random"):
         if key in body:
             values[key] = bool(body[key])
     if "note_size" in body:
@@ -90,6 +102,12 @@ def validate(body):
             errors["answered_to"] = "invalid"
         else:
             values["answered_to"] = body["answered_to"]
+    for key, allowed in _CHOICES.items():
+        if key in body:
+            if _is_choice(body[key], allowed):
+                values[key] = body[key]
+            else:
+                errors[key] = "invalid"
     return values, errors
 
 
@@ -106,6 +124,7 @@ def for_dashboard():
     values = load()
     return {"values": values, "setup": {"senior_name": env("SENIOR_NAME"), "lang": env("NONNA_LANG") or "en"},
             "meet": env("ENABLE_MEET") == "1", "photos": env("ENABLE_PHOTOS") == "1", "ring_max": RING_MAX,
+            "photo_waits": PHOTO_WAITS,
             "ring_minutes": values["ring_minutes"], "senior": senior()}
 
 
@@ -113,4 +132,6 @@ def for_tablet():
     """What the tablet applies on top of /config.json (no secrets)."""
     s = load()
     return {"seniorName": s["senior_name"], "lang": s["tablet_lang"], "showCall": s["show_call"],
-            "showPhotos": s["show_photos"], "noteSize": s["note_size"]}
+            "showPhotos": s["show_photos"], "noteSize": s["note_size"], "photoMode": s["photo_mode"],
+            "photoTransition": s["photo_transition"], "photoWait": s["photo_wait"],
+            "photoRandom": s["photo_random"]}

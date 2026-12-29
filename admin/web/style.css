@@ -9,7 +9,7 @@
    nonna.css as it is. No web fonts (the CSP allows 'self' only): system sans (DIN-like where there is one) and mono. */
 
 /* Same selector weight as nonna.css's dark block, and loaded after it, so these win. */
-:root:not([data-theme]) {
+:root[data-theme] {
   --title: Bahnschrift, "DIN Alternate", "DIN 2014", "Roboto Condensed", "Arial Narrow", "DejaVu Sans Condensed", "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
   --ink: #1a1a1a;
@@ -38,31 +38,29 @@
   --n-shadow-1: var(--hard);
   --n-r-sm: 0; --n-r-md: 0; --n-r-lg: 0;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --ink: #f4f6fb;
-    --hl: #ff7a6b;
-    --hl-ink: #1b2d52;
-    --grid: rgba(255, 255, 255, .05);
-    --grid-major: rgba(255, 255, 255, .11);
-    --hard: 5px 5px 0 rgba(0, 0, 0, .35);
+:root[data-theme="dark"] {
+  --ink: #f4f6fb;
+  --hl: #ff7a6b;
+  --hl-ink: #1b2d52;
+  --grid: rgba(255, 255, 255, .05);
+  --grid-major: rgba(255, 255, 255, .11);
+  --hard: 5px 5px 0 rgba(0, 0, 0, .35);
 
-    --n-bg: #213761;
-    --n-surface: #284270;
-    --n-surface-2: #243d68;
-    --n-text: #f4f6fb;
-    --n-muted: #c3cde3;
-    --n-line: #f4f6fb;
-    --n-accent: #ff7a6b;
-    --n-accent-text: #1b2d52;
-    --n-ok: #7dffb0;
-    --n-warn: #ffbf5e;
-    --n-bad: #ff6f61;
-    --n-ok-bg: #22504f;
-    --n-warn-bg: #4b4238;
-    --n-bad-bg: #533549;
-    --n-focus: #ff7a6b;
-  }
+  --n-bg: #213761;
+  --n-surface: #284270;
+  --n-surface-2: #243d68;
+  --n-text: #f4f6fb;
+  --n-muted: #c3cde3;
+  --n-line: #f4f6fb;
+  --n-accent: #ff7a6b;
+  --n-accent-text: #1b2d52;
+  --n-ok: #7dffb0;
+  --n-warn: #ffbf5e;
+  --n-bad: #ff6f61;
+  --n-ok-bg: #22504f;
+  --n-warn-bg: #4b4238;
+  --n-bad-bg: #533549;
+  --n-focus: #ff7a6b;
 }
 
 html, body { height: 100%; }
@@ -168,6 +166,9 @@ input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, sel
   font-family: var(--mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em;
 }
 .lang select { min-height: 36px; padding: .2rem .4rem; font-family: var(--mono); font-size: .85rem; }
+/* Language and theme: names on the left, menus of one width on the right. */
+.nav-foot .lang { justify-content: space-between; }
+.nav-foot .lang select { width: 8.5rem; min-width: 0; }
 .login .lang { justify-self: end; margin-top: .8rem; }
 .who { margin: 0; color: var(--n-muted); font-family: var(--mono); font-size: .78rem; overflow-wrap: anywhere; }
 

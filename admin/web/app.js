@@ -5,8 +5,8 @@
   // A text is a string, or {one, other} for a count (picked by plural(), with Intl.PluralRules).
   const TEXTS = {
     en: {
-      language: "Language",
-      settings: "Settings", settings_sub: "What the tablet shows. The tablet applies a change within two minutes.",
+      language: "Language", theme: "Theme", theme_system: "System", theme_light: "Light", theme_dark: "Dark",
+      settings: "Settings", settings_sub: "What the tablet shows. The tablet applies a change within two minutes, once it is on its home screen.",
       set_name: "Name shown on the tablet",
       set_name_help: "In the greeting (“Good morning {senior}!”), in video calls and in this dashboard. Leave empty for the name chosen at setup ({setup}).",
       set_lang: "Tablet language", set_lang_help: "This dashboard's own language is chosen in its Language menu, next to Log out.",
@@ -14,6 +14,15 @@
       set_buttons: "Buttons on the tablet", set_buttons_help: "Without the Video call button, the family can still ring the tablet.",
       set_call: "Video call", set_photos: "Photos", set_not_setup: "(not set up on this server)",
       set_note_size: "Size of the family note", size_normal: "Normal", size_large: "Large", size_larger: "Very large",
+      set_photo_mode: "Photos: how they play", photo_mode_auto: "Automatic", photo_mode_arrows: "Arrows", photo_mode_both: "Automatic, with arrows", photo_mode_frame: "Photo frame",
+      photo_help_auto: "A new photo every 8 seconds. A touch shows the next one.",
+      photo_help_arrows: "A large arrow on each side shows the previous or the next photo. Without a press for a long time, the next one comes by itself.",
+      photo_help_both: "A new photo every 8 seconds, and a large arrow on each side. After a press, that photo stays for a minute, then they play again.",
+      photo_help_frame: "A new photo every 30 seconds, in random order, with the time and date in a corner. For a tablet left on the photos.",
+      photo_help_idle: "If Fully Kiosk returns to the home screen by itself (“Go back to Start URL on idle”), it also closes the photos: choose a longer time there, or turn it off.",
+      set_photo_wait: "Next photo by itself after", set_photo_wait_help: "Counted from the last press on an arrow.",
+      set_photo_random: "Random order", set_photo_random_help: "Otherwise the newest photo comes first.",
+      set_photo_transition: "From one photo to the next", photo_transition_fade: "Fade", photo_transition_slide: "Slide",
       set_ring: "Ring duration", set_ring_help: "How long the tablet rings when the family calls it, and the family's phones when the tablet calls, before it stops and says that nobody answered.",
       set_answered: "When {senior} answers, notify", answered_everyone: "The whole family", answered_ringer: "Only the person who rang",
       set_answered_help: "The ✅ notification on the phones, when the tablet answers a ring.",
@@ -106,8 +115,8 @@
       password_set: "Set this password", password_done: "New password set for {name}",
     },
     fr: {
-      language: "Langue",
-      settings: "Réglages", settings_sub: "Ce que montre la tablette. La tablette s'actualise automatiquement toutes les 2 minutes.",
+      language: "Langue", theme: "Thème", theme_system: "Système", theme_light: "Clair", theme_dark: "Sombre",
+      settings: "Réglages", settings_sub: "Ce que montre la tablette. La tablette s'actualise automatiquement toutes les 2 minutes, quand elle est sur l'écran d'accueil.",
       set_name: "Nom affiché sur la tablette",
       set_name_help: "S'affiche dans le message d'accueil (« Bonjour {senior} ! »), dans les appels vidéo et dans ce tableau de bord. \nLaissez vide pour le nom choisi lors de l'installation ({setup}).",
       set_lang: "Langue de la tablette", set_lang_help: "La langue du tableau de bord se choisit dans le menu Langue en bas à gauche de l'écran.",
@@ -115,6 +124,15 @@
       set_buttons: "Boutons de la tablette", set_buttons_help: "Sans le bouton Appel vidéo, la famille peut toujours faire sonner la tablette.",
       set_call: "Appel vidéo", set_photos: "Photos", set_not_setup: "(non installé sur ce serveur)",
       set_note_size: "Taille du message de la famille", size_normal: "Normale", size_large: "Grande", size_larger: "Très grande",
+      set_photo_mode: "Défilement des photos", photo_mode_auto: "Automatique", photo_mode_arrows: "Flèches", photo_mode_both: "Automatique, avec flèches", photo_mode_frame: "Cadre photo",
+      photo_help_auto: "Une nouvelle photo toutes les 8 secondes. Toucher l'écran montre la suivante.",
+      photo_help_arrows: "Une grande flèche de chaque côté montre la photo précédente ou la suivante. Si personne n'y touche pendant longtemps, la suivante arrive toute seule.",
+      photo_help_both: "Une nouvelle photo toutes les 8 secondes, et une grande flèche de chaque côté. Après un appui, la photo reste une minute, puis le défilement reprend.",
+      photo_help_frame: "Une nouvelle photo toutes les 30 secondes, dans le désordre, avec l'heure et la date dans un coin. Pour une tablette laissée sur les photos.",
+      photo_help_idle: "Si Fully Kiosk revient tout seul à l'accueil (« Go back to Start URL on idle »), il ferme aussi les photos : choisissez-y une durée plus longue, ou désactivez ce réglage.",
+      set_photo_wait: "Photo suivante toute seule après", set_photo_wait_help: "Compté depuis le dernier appui sur une flèche.",
+      set_photo_random: "Dans le désordre", set_photo_random_help: "Sinon, la photo la plus récente passe en premier.",
+      set_photo_transition: "Passage d'une photo à l'autre", photo_transition_fade: "Fondu", photo_transition_slide: "Glissement",
       set_ring: "Durée de la sonnerie", set_ring_help: "Le temps pendant lequel la tablette sonne quand la famille l'appelle, et les téléphones de la famille quand la tablette appelle. Passé ce délai, la sonnerie s'arrête et l'on est prévenu que personne n'a répondu.",
       set_answered: "Quand {senior} répond, prévenir", answered_everyone: "Toute la famille", answered_ringer: "Seulement la personne qui a fait sonner",
       set_answered_help: "La notification ✅ sur les téléphones, quand la tablette répond à une sonnerie.",
@@ -335,6 +353,7 @@
     // Messages already shown were written in the old language: clear them.
     document.querySelectorAll('[role="status"], [role="alert"]').forEach((e) => { e.textContent = ""; });
     document.querySelectorAll(".lang-select").forEach((sel) => { sel.value = lang; });
+    if (window.NonnaTheme) NonnaTheme.menus({ system: t.theme_system, light: t.theme_light, dark: t.theme_dark });
     if (!$("app").hidden) startApp(); // redraw the open page in the new language
   }
 
@@ -1149,6 +1168,17 @@
     const size = $("set-note-size");
     size.replaceChildren(...["normal", "large", "larger"].map((s) => option(s, t["size_" + s])));
     size.value = v.note_size;
+    $("set-photos-box").hidden = !d.photos;
+    [["mode", ["auto", "arrows", "both", "frame"]], ["transition", ["fade", "slide"]]].forEach(([k, choices]) => {
+      const list = $("set-photo-" + k);
+      list.replaceChildren(...choices.map((c) => option(c, t["photo_" + k + "_" + c])));
+      list.value = v["photo_" + k];
+    });
+    const wait = $("set-photo-wait");
+    wait.replaceChildren(...(d.photo_waits || [5]).map((n) => option(n, plural("ring_min", n))));
+    wait.value = String(v.photo_wait);
+    $("set-photo-random").checked = v.photo_random;
+    renderPhotoMode();
     $("set-ring-box").hidden = !d.meet;
     const ring = $("set-ring");
     ring.replaceChildren();
@@ -1157,6 +1187,16 @@
     const answered = $("set-answered");
     answered.replaceChildren(...["everyone", "ringer"].map((s) => option(s, t["answered_" + s])));
     answered.value = v.answered_to;
+  }
+
+  // What the chosen way to play the photos does; the long wait is only for the arrows,
+  // and the photo frame is always in random order.
+  function renderPhotoMode() {
+    const mode = $("set-photo-mode").value;
+    $("set-photo-mode-help").textContent = t["photo_help_" + mode] +
+      (mode === "arrows" || mode === "frame" ? " " + t.photo_help_idle : "");
+    $("set-photo-wait-box").hidden = mode !== "arrows";
+    $("set-photo-random-box").hidden = mode === "frame";
   }
 
   async function saveSettings(ev) {
@@ -1170,7 +1210,13 @@
     };
     // A feature that isn't set up keeps its saved choice.
     if (d.meet) body.show_call = $("set-call").checked;
-    if (d.photos) body.show_photos = $("set-photos").checked;
+    if (d.photos) {
+      body.show_photos = $("set-photos").checked;
+      body.photo_mode = $("set-photo-mode").value;
+      body.photo_transition = $("set-photo-transition").value;
+      body.photo_random = $("set-photo-random").checked;
+      body.photo_wait = Number($("set-photo-wait").value);
+    }
     if (d.meet) {
       body.ring_minutes = Number($("set-ring").value);
       body.answered_to = $("set-answered").value;
@@ -1278,6 +1324,7 @@
     $("pair-show").onclick = () => showPairing(true);
     $("pair-hide").onclick = () => showPairing(false);
     $("settings-form").addEventListener("submit", saveSettings);
+    $("set-photo-mode").addEventListener("change", renderPhotoMode);
     $("pair-copy").onclick = () => copyText($("pair-link"), $("pair-copy"));
     $("f-name").addEventListener("input", nameTyped);
     $("f-username").addEventListener("input", () => { usernameTouched = true; });

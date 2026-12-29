@@ -444,12 +444,13 @@ button.tile:active {
 /* ---- photos: the slideshow fills the screen, Home stays on top of it */
 .photos-screen { z-index: 41; background: #000; }
 
-/* The family's photos: two layers that fade into each other, the whole photo always visible. */
+/* The family's photos: two layers, one replacing the other (animated by app.js), the
+   whole photo always visible. */
 .slides { position: absolute; inset: 0; overflow: hidden; cursor: pointer; }
 .slides[hidden] { display: none; }
 .slide {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: contain; opacity: 0; transition: opacity 1.2s ease;
+  object-fit: contain; opacity: 0;
 }
 .slide.on { opacity: 1; }
 .slide-from {
@@ -471,6 +472,40 @@ button.tile:active {
 }
 
 .photos-home .icon-svg { width: 1.3em; height: 1.3em; }
+
+/* Previous and next: tall, at the edges, where the hands holding the tablet are. */
+.photos-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 6rem;
+  height: 9rem;
+  max-height: 40vh;
+  padding: 0;
+  border: none;
+  border-radius: var(--n-r-lg);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--n-text);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.photos-arrow:active { background: #fff; }
+.photos-arrow .icon-svg { width: 4rem; height: 4rem; }
+.photos-prev { left: var(--n-s4); }
+.photos-next { right: var(--n-s4); }
+.photos-next .icon-svg { transform: scaleX(-1); }
+
+/* The photo frame's time and date. */
+.photos-clock {
+  position: absolute; top: var(--n-s4); right: var(--n-s4);
+  padding: var(--n-s2) var(--n-s4); border-radius: var(--n-r-md);
+  background: rgba(0, 0, 0, 0.55); color: #fff;
+  font-size: var(--n-fs-lg); font-weight: 700; line-height: 1.25; text-align: right;
+}
+.photos-time { font-size: var(--n-fs-2xl); font-weight: 800; }
 
 /* ---- not paired */
 .unpaired-screen {
@@ -582,12 +617,23 @@ button.tile:active {
   .call-status { text-align: center; }
 
   .slide-from { left: var(--n-s4); bottom: var(--n-s4); max-width: calc(100% - 2 * var(--n-s4)); font-size: var(--n-fs-lg); }
+  .photos-arrow { width: 4.5rem; height: 7rem; }
+  .photos-arrow .icon-svg { width: 3rem; height: 3rem; }
+  .photos-prev { left: var(--n-s2); }
+  .photos-next { right: var(--n-s2); }
+  .photos-clock { padding: var(--n-s2) var(--n-s3); font-size: 1rem; }
+  .photos-time { font-size: var(--n-fs-xl); }
 
   .modal-backdrop { padding: var(--n-s4); }
   .modal { padding: var(--n-s5); }
   .modal h2 { font-size: 1.75rem; }
   .modal-actions { flex-direction: column-reverse; flex-wrap: nowrap; gap: var(--n-s3); }
   .modal-actions .btn { flex: none; min-height: 4rem; }
+}
+
+/* ---- very narrow: the photo frame's clock goes under the Home button, not beside it */
+@media (max-width: 380px) {
+  .photos-clock { top: calc(72px + 2 * var(--n-s4)); right: auto; left: var(--n-s4); text-align: left; }
 }
 
 /* ---- very small phone: the ring screen without its icon, so both buttons show */

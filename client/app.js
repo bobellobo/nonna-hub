@@ -12,6 +12,10 @@
   const CALL_RESULT_MS = 60 * 1000;   // "nobody answered" stays that long, then the home screen
   const PHOTOS_CHECK_TIMEOUT_MS = 4 * 1000;
   const SLIDE_MS = 8 * 1000; // each of the family's photos stays this long
+  const SLIDE_HELD_MS = 60 * 1000;  // reached with an arrow while they play by themselves
+  const SLIDE_FRAME_MS = 30 * 1000; // photo frame
+  const SLIDE_FADE_MS = 1200;       // the two transitions
+  const SLIDE_MOVE_MS = 700;
   const SLIDES_REFRESH_MS = 5 * 60 * 1000; // photos sent while the slideshow runs join it
   const CONTACTS_TIMEOUT_MS = 2500;
   const CONTACTS_FRESH_MS = 60 * 1000;
@@ -24,7 +28,8 @@
   const PAGE_FILES = ["./", "app.js", "meetcall.js", "i18n.js", "nonna.css", "styles.css"]; // what an update may change
   const SETTINGS_CACHE_KEY = "nonna.settings";
 
-  let config = { lang: "en", seniorName: "", meetUrl: "", ownPhotos: "", cookieDomain: "", showCall: true, showPhotos: true };
+  let config = { lang: "en", seniorName: "", meetUrl: "", ownPhotos: "", cookieDomain: "", showCall: true, showPhotos: true,
+    photoMode: "auto", photoTransition: "fade", photoWait: 5, photoRandom: false };
   let settingsApplied = ""; // the dashboard's settings this page was drawn with (JSON)
   let t = window.NONNA_I18N.en;
 
@@ -91,6 +96,8 @@
     const h = now.getHours();
     $("clock").textContent = timeNow();
     $("date").textContent = now.toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "long" });
+    $("photos-time").textContent = $("clock").textContent;
+    $("photos-date").textContent = $("date").textContent;
     $("greeting").textContent = format(h < 12 ? t.morning : h < 18 ? t.afternoon : t.evening);
   }
 
@@ -681,25 +688,86 @@
     else openModal(t.noPhotosTitle, t.noPhotosBody, [{ label: t.ok, onClick: closeModal }]);
   }
 
-  // --- The family's photos: newest first, then round again; a touch shows the next one.
-  let slides = null; // { list, i, front, timer, refresh }
+  // --- The family's photos, played as chosen in the dashboard (photoMode):
+  //   auto    newest first, then round again; a touch shows the next one
+  //   arrows  previous / next buttons; without a press for photoWait minutes, the next one
+  //   both    plays like auto, with the arrows; the photo reached with one stays longer
+  //   frame   slowly, in random order, with the time and date; a touch shows the next one
+  // photoRandom: the others in random order too, instead of the newest first. Each round is in
+  // another order, except with the arrows: "previous" must bring back the photo just seen.
+  let slides = null; // { list, mode, random, reshuffle, i, shown, front, timer, refresh, busy, queued }
 
   function startSlides(list) {
-    slides = { list, i: -1, front: $("slide-a"), timer: null, refresh: setInterval(refreshSlides, SLIDES_REFRESH_MS) };
+    const mode = config.photoMode;
+    const random = mode === "frame" || config.photoRandom;
+    const reshuffle = random && mode !== "arrows" && mode !== "both";
+    slides = { list, mode, random, reshuffle, i: -1, shown: null, front: $("slide-a"), timer: null, busy: false, queued: 0,
+      refresh: setInterval(refreshSlides, SLIDES_REFRESH_MS) };
+    if (random) shuffle(list);
+    $("photos-clock").hidden = mode !== "frame";
+    showArrows();
     $("slides").hidden = false;
     $("photos-screen").hidden = false;
-    nextSlide();
+    showSlide(1);
   }
 
-  async function nextSlide() {
+  function showArrows() {
+    const on = (slides.mode === "arrows" || slides.mode === "both") && slides.list.length > 1;
+    $("photos-prev").hidden = $("photos-next").hidden = !on;
+  }
+
+  function shuffle(list) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+  }
+
+  // How long the photo stays; pressed: it was asked for with a touch.
+  function slideStay(s, pressed) {
+    if (s.mode === "arrows") return config.photoWait * 60 * 1000;
+    if (s.mode === "both" && pressed) return SLIDE_HELD_MS;
+    return s.mode === "frame" ? SLIDE_FRAME_MS : SLIDE_MS;
+  }
+
+  // One photo replaces the other; dir: 1 forwards, -1 back. Returns how long it takes.
+  function animateSlide(front, back, dir, first) {
+    back.classList.add("on");
+    front.classList.remove("on");
+    if (!back.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return 0;
+    if (config.photoTransition === "slide" && !first) {
+      const opts = { duration: SLIDE_MOVE_MS, easing: "ease-in-out" };
+      const at = (x) => ({ opacity: 1, transform: "translateX(" + x * 100 + "%)" });
+      back.animate([at(dir), at(0)], opts);
+      front.animate([at(0), at(-dir)], opts);
+      return SLIDE_MOVE_MS;
+    }
+    const opts = { duration: SLIDE_FADE_MS, easing: "ease" };
+    back.animate([{ opacity: 0 }, { opacity: 1 }], opts);
+    if (!first) front.animate([{ opacity: 1 }, { opacity: 0 }], opts);
+    return SLIDE_FADE_MS;
+  }
+
+  // dir: 1 the next photo, -1 the previous one; pressed: asked for with a touch.
+  async function showSlide(dir, pressed) {
     const s = slides;
-    if (!s || s.loading) return; // a touch while the next photo loads: that one is coming
+    if (!s) return;
+    if (s.busy) { // a photo is loading or moving: a touch counts once it is there
+      if (pressed) s.queued = dir;
+      return;
+    }
     clearTimeout(s.timer);
-    s.loading = true;
+    s.busy = true;
+    let moving = 0;
     // The next photo that loads; a broken one is skipped (at most one round of tries).
     for (let tries = 0; tries < s.list.length; tries++) {
-      s.i = (s.i + 1) % s.list.length;
+      if (s.reshuffle && s.i === s.list.length - 1) { // a new round, in another order
+        shuffle(s.list);
+        if (s.list[0].id === s.shown) s.list.push(s.list.shift());
+      }
+      s.i = (s.i + dir + s.list.length) % s.list.length;
       const p = s.list[s.i];
+      if (p.id === s.shown) break; // the only one: it stays
       const back = s.front === $("slide-a") ? $("slide-b") : $("slide-a");
       back.src = "api/slides/" + encodeURIComponent(p.id) + ".jpg";
       try {
@@ -709,15 +777,20 @@
         continue;
       }
       if (slides !== s) return; // closed meanwhile
-      back.classList.add("on");
-      s.front.classList.remove("on");
+      moving = animateSlide(s.front, back, dir, s.shown === null);
       s.front = back;
+      s.shown = p.id;
       // The sender's note on the photo; without one, who sent it.
       $("slide-from").textContent = p.note ? p.note : p.name ? format(t.photoFrom, { who: p.name }) : "";
       break;
     }
-    s.loading = false;
-    s.timer = setTimeout(nextSlide, SLIDE_MS);
+    s.timer = setTimeout(() => {
+      s.busy = false;
+      const queued = s.queued;
+      s.queued = 0;
+      if (queued) showSlide(queued, true);
+      else s.timer = setTimeout(() => showSlide(1), slideStay(s, pressed) - moving);
+    }, moving);
   }
 
   async function refreshSlides() {
@@ -727,11 +800,14 @@
     const current = s.list[s.i] && s.list[s.i].id;
     const known = new Set(s.list.map((p) => p.id));
     const fresh = list.filter((p) => !known.has(p.id));
-    // New photos come next; the rest keep their place.
-    s.list = list.filter((p) => known.has(p.id));
+    // New photos come next; the rest keep their place (or their random order).
+    const still = new Map(list.map((p) => [p.id, p]));
+    s.list = s.random ? s.list.filter((p) => still.has(p.id)).map((p) => still.get(p.id))
+      : list.filter((p) => known.has(p.id));
     const at = Math.max(0, s.list.findIndex((p) => p.id === current));
     s.list.splice(at + 1, 0, ...fresh);
     s.i = at;
+    showArrows();
   }
 
   function stopSlides() {
@@ -740,6 +816,7 @@
     clearInterval(slides.refresh);
     slides = null;
     ["slide-a", "slide-b"].forEach((id) => {
+      if ($(id).getAnimations) $(id).getAnimations().forEach((a) => a.cancel());
       $(id).classList.remove("on");
       $(id).removeAttribute("src");
     });
@@ -763,7 +840,8 @@
   }
 
   // --- Settings from the admin dashboard -----------------------------------
-  // On top of /config.json (the setup's values): name, language, buttons, note size. The last
+  // On top of /config.json (the setup's values): name, language, buttons, note size, how
+  // the photos play. The last
   // answer is kept, so a tablet that starts offline still looks the same.
   async function fetchSettings() {
     const ctrl = new AbortController();
@@ -792,6 +870,10 @@
     if (s.lang && window.NONNA_I18N[s.lang]) config.lang = s.lang;
     config.showCall = s.showCall !== false;
     config.showPhotos = s.showPhotos !== false;
+    if (["auto", "arrows", "both", "frame"].includes(s.photoMode)) config.photoMode = s.photoMode;
+    if (["fade", "slide"].includes(s.photoTransition)) config.photoTransition = s.photoTransition;
+    config.photoRandom = s.photoRandom === true;
+    if (s.photoWait > 0) config.photoWait = s.photoWait;
     if (["large", "larger"].includes(s.noteSize)) document.documentElement.dataset.noteSize = s.noteSize;
   }
 
@@ -863,7 +945,12 @@
     $("pick-back").onclick = closePicker;
     $("tile-photos").onclick = openPhotos;
     $("photos-home").onclick = closePhotos;
-    $("slides").onclick = () => { if (slides) nextSlide(); };
+    // With the arrows, a touch on the photo itself does nothing: a missed arrow must not move on.
+    $("slides").onclick = () => { if (slides && $("photos-next").hidden) showSlide(1, true); };
+    [["photos-prev", -1, t.photoPrev], ["photos-next", 1, t.photoNext]].forEach(([id, dir, label]) => {
+      $(id).onclick = () => showSlide(dir, true);
+      $(id).setAttribute("aria-label", label);
+    });
     $("call-hangup").onclick = hangUp;
     $("calling-cancel").onclick = cancelCalling;
     $("calling-home").onclick = closeCalling;

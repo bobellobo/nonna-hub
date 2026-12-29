@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,6 +12,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="NonnaHub">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <script src="theme.js"></script><!-- first: sets data-theme before anything is drawn -->
   <!-- The shared design system (served by the hub), the dashboard's look, then this app's own
        layout and its quieter version of that look. -->
   <link rel="stylesheet" href="/nonna.css">
@@ -168,6 +169,9 @@
 
         <h2><label for="lang" data-t="language"></label></h2>
         <select class="lang-select" id="lang"></select>
+
+        <h2><label for="theme" data-t="theme"></label></h2>
+        <select class="theme-select" id="theme"></select>
 
         <h2 data-t="account"></h2>
         <p id="who"></p>

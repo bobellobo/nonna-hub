@@ -20,7 +20,7 @@ PHOTO_TRANSITIONS = ("fade", "slide")
 PHOTO_WAITS = (1, 2, 5, 10, 30)  # minutes without a press before "arrows" shows the next photo by itself
 DEFAULTS = {"senior_name": "", "tablet_lang": "", "show_call": True, "show_photos": True, "note_size": "normal",
             "ring_minutes": RING_DEFAULT, "answered_to": "everyone",
-            "photo_mode": "auto", "photo_transition": "fade", "photo_wait": 5}
+            "photo_mode": "auto", "photo_transition": "fade", "photo_wait": 5, "photo_random": False}
 _CHOICES = {"photo_mode": PHOTO_MODES, "photo_transition": PHOTO_TRANSITIONS, "photo_wait": PHOTO_WAITS}
 _lock = threading.Lock()
 
@@ -41,7 +41,7 @@ def load():
         out["senior_name"] = name.strip()
     if data.get("tablet_lang") in LANGS:
         out["tablet_lang"] = data["tablet_lang"]
-    for key in ("show_call", "show_photos"):
+    for key in ("show_call", "show_photos", "photo_random"):
         if isinstance(data.get(key), bool):
             out[key] = data[key]
     if data.get("note_size") in NOTE_SIZES:
@@ -80,7 +80,7 @@ def validate(body):
         if lang and lang not in LANGS:
             errors["tablet_lang"] = "invalid"
         values["tablet_lang"] = lang
-    for key in ("show_call", "show_photos"):
+    for key in ("show_call", "show_photos", "photo_random"):
         if key in body:
             values[key] = bool(body[key])
     if "note_size" in body:
@@ -133,4 +133,5 @@ def for_tablet():
     s = load()
     return {"seniorName": s["senior_name"], "lang": s["tablet_lang"], "showCall": s["show_call"],
             "showPhotos": s["show_photos"], "noteSize": s["note_size"], "photoMode": s["photo_mode"],
-            "photoTransition": s["photo_transition"], "photoWait": s["photo_wait"]}
+            "photoTransition": s["photo_transition"], "photoWait": s["photo_wait"],
+            "photoRandom": s["photo_random"]}

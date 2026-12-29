@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,6 +7,7 @@
   <meta name="robots" content="noindex">
   <title>NonnaHub admin</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <script src="theme.js"></script><!-- first: sets data-theme before anything is drawn -->
   <!-- The shared design system, served by the hub (this page always runs under it, at /admin/). -->
   <link rel="stylesheet" href="/nonna.css">
   <link rel="stylesheet" href="style.css">
@@ -40,6 +41,7 @@
       <nav aria-label="Sections"><ol id="sections"></ol></nav>
       <div class="nav-foot">
         <label class="lang"><span data-t="language"></span> <select class="lang-select" id="nav-lang"></select></label>
+        <label class="lang theme"><span data-t="theme"></span> <select class="theme-select" id="nav-theme"></select></label>
         <p class="who" id="who"></p>
         <button type="button" id="logout" class="btn ghost" data-t="logout"></button>
       </div>
@@ -208,6 +210,11 @@
               <h2><label for="set-photo-wait" data-t="set_photo_wait"></label></h2>
               <select id="set-photo-wait"></select>
               <p class="help" data-t="set_photo_wait_help"></p>
+            </div>
+
+            <div class="switches" id="set-photo-random-box">
+              <label class="switch"><input type="checkbox" id="set-photo-random"><span data-t="set_photo_random"></span></label>
+              <p class="help" data-t="set_photo_random_help"></p>
             </div>
 
             <h2><label for="set-photo-transition" data-t="set_photo_transition"></label></h2>

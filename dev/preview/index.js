@@ -10,7 +10,7 @@
     ["default", "call"], ["callslow", "call"], ["callfail", "call-everyone"],
     ["ringing"], ["ringinglong"], ["ringingnoname"],
     ["default", "photos"], ["nophotos", "photos"],
-    ["photosarrows", "photos"], ["photosarrowsslide", "photos"], ["photosboth", "photos"], ["photosframe", "photos"],
+    ["photosarrows", "photos"], ["photosarrowsslide", "photos"], ["photosboth", "photos"], ["photosframe", "photos"], ["photosrandom", "photos"], ["photosarrowsrandom", "photos"],
     ["slideserror", "photos"],
     ["nomeet", "picker"], ["noservices"], ["offline"], ["unpaired"],
   ];

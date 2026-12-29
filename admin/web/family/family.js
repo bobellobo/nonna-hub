@@ -78,7 +78,7 @@
       d0: "Now", d1800: "In 30 minutes", too_many_tests: "Several tests are already waiting.",
       waiting: "Planned", took: "Arrived in {n} s", sent_wait: "Sent, not arrived yet", gone: "This phone no longer accepts notifications",
       refused: "Refused by the notification service", unreachable: "Notification service unreachable",
-      install_title: "App", install: "Install on this device", language: "Language", account: "Account", logged_as: "Logged in as {name}.",
+      install_title: "App", install: "Install on this device", language: "Language", theme: "Theme", theme_system: "Same as this device", theme_light: "Light", theme_dark: "Dark", account: "Account", logged_as: "Logged in as {name}.",
       password_change: "Change my password", password_old: "Current password", password_new: "New password",
       password_help: "At least 8 characters, no spaces.",
       password_save: "Change", password_saved: "✓ Password changed. Your other devices must log in again.",
@@ -157,7 +157,7 @@
       d0: "Maintenant", d1800: "Dans 30 minutes", too_many_tests: "Plusieurs tests sont déjà en attente.",
       waiting: "Prévu", took: "Arrivé en {n} s", sent_wait: "Envoyé, pas encore arrivé", gone: "Ce téléphone n'accepte plus les notifications",
       refused: "Refusé par le service de notifications", unreachable: "Service de notifications injoignable",
-      install_title: "Application", install: "Installer sur cet appareil", language: "Langue", account: "Compte", logged_as: "Connecté : {name}.",
+      install_title: "Application", install: "Installer sur cet appareil", language: "Langue", theme: "Thème", theme_system: "Comme cet appareil", theme_light: "Clair", theme_dark: "Sombre", account: "Compte", logged_as: "Connecté : {name}.",
       password_change: "Changer mon mot de passe", password_old: "Mot de passe actuel", password_new: "Nouveau mot de passe",
       password_help: "Au moins 8 caractères, sans espace.",
       password_save: "Changer", password_saved: "✓ Mot de passe changé. Vos autres appareils devront se reconnecter.",
@@ -253,6 +253,7 @@
     document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = fmt(t[e.dataset.t] || ""); });
     document.querySelectorAll("[data-t-label]").forEach((e) => { e.setAttribute("aria-label", t[e.dataset.tLabel]); });
     document.querySelectorAll(".lang-select").forEach((s) => { s.value = lang; });
+    if (window.NonnaTheme) NonnaTheme.menus({ system: t.theme_system, light: t.theme_light, dark: t.theme_dark });
     $("who").textContent = info.user ? fmt(t.logged_as, { name: info.user }) : "";
     ["ring-error", "note-state", "photos-error", "upload-note-state", "test-error", "password-state"].forEach((id) => { $(id).textContent = ""; });
     drawNotif();

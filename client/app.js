@@ -29,7 +29,7 @@
   const SETTINGS_CACHE_KEY = "nonna.settings";
 
   let config = { lang: "en", seniorName: "", meetUrl: "", ownPhotos: "", cookieDomain: "", showCall: true, showPhotos: true,
-    photoMode: "auto", photoTransition: "fade", photoWait: 5 };
+    photoMode: "auto", photoTransition: "fade", photoWait: 5, photoRandom: false };
   let settingsApplied = ""; // the dashboard's settings this page was drawn with (JSON)
   let t = window.NONNA_I18N.en;
 
@@ -693,13 +693,17 @@
   //   arrows  previous / next buttons; without a press for photoWait minutes, the next one
   //   both    plays like auto, with the arrows; the photo reached with one stays longer
   //   frame   slowly, in random order, with the time and date; a touch shows the next one
-  let slides = null; // { list, mode, i, shown, front, timer, refresh, busy, queued }
+  // photoRandom: the others in random order too, instead of the newest first. Each round is in
+  // another order, except with the arrows: "previous" must bring back the photo just seen.
+  let slides = null; // { list, mode, random, reshuffle, i, shown, front, timer, refresh, busy, queued }
 
   function startSlides(list) {
     const mode = config.photoMode;
-    slides = { list, mode, i: -1, shown: null, front: $("slide-a"), timer: null, busy: false, queued: 0,
+    const random = mode === "frame" || config.photoRandom;
+    const reshuffle = random && mode !== "arrows" && mode !== "both";
+    slides = { list, mode, random, reshuffle, i: -1, shown: null, front: $("slide-a"), timer: null, busy: false, queued: 0,
       refresh: setInterval(refreshSlides, SLIDES_REFRESH_MS) };
-    if (mode === "frame") shuffle(list);
+    if (random) shuffle(list);
     $("photos-clock").hidden = mode !== "frame";
     showArrows();
     $("slides").hidden = false;
@@ -757,7 +761,7 @@
     let moving = 0;
     // The next photo that loads; a broken one is skipped (at most one round of tries).
     for (let tries = 0; tries < s.list.length; tries++) {
-      if (s.mode === "frame" && s.i === s.list.length - 1) { // a new round, in another order
+      if (s.reshuffle && s.i === s.list.length - 1) { // a new round, in another order
         shuffle(s.list);
         if (s.list[0].id === s.shown) s.list.push(s.list.shift());
       }
@@ -796,9 +800,9 @@
     const current = s.list[s.i] && s.list[s.i].id;
     const known = new Set(s.list.map((p) => p.id));
     const fresh = list.filter((p) => !known.has(p.id));
-    // New photos come next; the rest keep their place (the photo frame: its random order).
+    // New photos come next; the rest keep their place (or their random order).
     const still = new Map(list.map((p) => [p.id, p]));
-    s.list = s.mode === "frame" ? s.list.filter((p) => still.has(p.id)).map((p) => still.get(p.id))
+    s.list = s.random ? s.list.filter((p) => still.has(p.id)).map((p) => still.get(p.id))
       : list.filter((p) => known.has(p.id));
     const at = Math.max(0, s.list.findIndex((p) => p.id === current));
     s.list.splice(at + 1, 0, ...fresh);
@@ -868,6 +872,7 @@
     config.showPhotos = s.showPhotos !== false;
     if (["auto", "arrows", "both", "frame"].includes(s.photoMode)) config.photoMode = s.photoMode;
     if (["fade", "slide"].includes(s.photoTransition)) config.photoTransition = s.photoTransition;
+    config.photoRandom = s.photoRandom === true;
     if (s.photoWait > 0) config.photoWait = s.photoWait;
     if (["large", "larger"].includes(s.noteSize)) document.documentElement.dataset.noteSize = s.noteSize;
   }

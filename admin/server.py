@@ -41,6 +41,7 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 FILES = {  # the only files served
     "": ("index.html", "text/html; charset=utf-8"),
     "app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "theme.js": ("theme.js", "text/javascript; charset=utf-8"),
     "photogrid.js": ("photogrid.js", "text/javascript; charset=utf-8"),
     "style.css": ("style.css", "text/css; charset=utf-8"),
     "favicon.svg": ("favicon.svg", "image/svg+xml"),
@@ -49,6 +50,7 @@ FAMILY_FILES = {  # the family's app, at /family/
     "": ("family/index.html", "text/html; charset=utf-8"),
     "family.js": ("family/family.js", "text/javascript; charset=utf-8"),
     "photos.js": ("family/photos.js", "text/javascript; charset=utf-8"),
+    "theme.js": ("theme.js", "text/javascript; charset=utf-8"),
     "photogrid.js": ("photogrid.js", "text/javascript; charset=utf-8"),
     "family.css": ("family/family.css", "text/css; charset=utf-8"),
     "sw.js": ("family/sw.js", "text/javascript; charset=utf-8"),

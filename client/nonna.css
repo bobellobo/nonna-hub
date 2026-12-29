@@ -4,8 +4,8 @@
    the same origin (its CSP's style-src 'self' allows it). Page-specific layout stays in
    client/styles.css and admin/web/style.css, which only use these tokens.
 
-   Themes: light by default, dark when the system asks for it, except on pages whose <html> has
-   data-theme="light" (the tablet: the same high-contrast look day and night). */
+   Themes: light, or dark when <html> has data-theme="dark". The tablet is always light (the same
+   high-contrast look day and night); admin/web/theme.js sets it for the dashboard and family app. */
 
 :root {
   /* ---- colours (light) */
@@ -62,29 +62,27 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --n-bg: #15171c;
-    --n-surface: #1e2128;
-    --n-surface-2: #272b34;
-    --n-text: #ecedf0;
-    --n-muted: #aab0bb;
-    --n-line: #363a46;
-    --n-accent: #6aa5ff;
-    --n-accent-text: #0b1220;
-    --n-ok: #5cc874;
-    --n-warn: #e5b84a;
-    --n-bad: #ff7d72;
-    --n-ok-bg: #17301f;
-    --n-warn-bg: #33290f;
-    --n-bad-bg: #3a1916;
-    --n-note-bg: #2e2614;
-    --n-note-line: #6b5523;
-    --n-note-ink: #f0cf8a;
-    --n-focus: #6aa5ff;
-    --n-shadow-1: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
-    color-scheme: dark;
-  }
+:root[data-theme="dark"] {
+  --n-bg: #15171c;
+  --n-surface: #1e2128;
+  --n-surface-2: #272b34;
+  --n-text: #ecedf0;
+  --n-muted: #aab0bb;
+  --n-line: #363a46;
+  --n-accent: #6aa5ff;
+  --n-accent-text: #0b1220;
+  --n-ok: #5cc874;
+  --n-warn: #e5b84a;
+  --n-bad: #ff7d72;
+  --n-ok-bg: #17301f;
+  --n-warn-bg: #33290f;
+  --n-bad-bg: #3a1916;
+  --n-note-bg: #2e2614;
+  --n-note-line: #6b5523;
+  --n-note-ink: #f0cf8a;
+  --n-focus: #6aa5ff;
+  --n-shadow-1: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+  color-scheme: dark;
 }
 
 /* ---- base */
@@ -147,9 +145,7 @@ input[type=text], input[type=email], input[type=password], select, textarea {
 }
 .dot.ok, .ok > .dot { background: var(--n-ok); }
 .dot.bad, .bad > .dot { background: var(--n-bad); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .dot { color: #10131a; }
-}
+:root[data-theme="dark"] .dot { color: #10131a; }
 .badge {
   display: inline-block; padding: .1rem .55rem; border-radius: var(--n-r-pill);
   font-size: var(--n-fs-xs); font-weight: 700; line-height: 1.5;

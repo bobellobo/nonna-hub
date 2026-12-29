@@ -4,7 +4,7 @@
 
 Everything the family does goes through one web page, the **family app** (`<tablet link>/family/`): call the tablet, change the message it shows, send photos and get its calls. There is nothing to install from an app store. Video calls open in the browser (or the Jitsi Meet app).
 
-Its menu leads to **Call**, **Message**, **Photos** and **Settings**.
+Its menu leads to **Call**, **Message**, **Photos** and **Settings** (notifications, language, light or dark theme, password).
 
 ## Your account
 The administrator creates an account for each family member (in the admin dashboard, or with `./INSTALL.sh step family`) and sends you a short message with the link, your username and your password. To change your password: **Settings > Change my password**. Forgotten? Ask the administrator for a new one.

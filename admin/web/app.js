@@ -5,7 +5,7 @@
   // A text is a string, or {one, other} for a count (picked by plural(), with Intl.PluralRules).
   const TEXTS = {
     en: {
-      language: "Language",
+      language: "Language", theme: "Theme", theme_system: "System", theme_light: "Light", theme_dark: "Dark",
       settings: "Settings", settings_sub: "What the tablet shows. The tablet applies a change within two minutes, once it is on its home screen.",
       set_name: "Name shown on the tablet",
       set_name_help: "In the greeting (“Good morning {senior}!”), in video calls and in this dashboard. Leave empty for the name chosen at setup ({setup}).",
@@ -21,6 +21,7 @@
       photo_help_frame: "A new photo every 30 seconds, in random order, with the time and date in a corner. For a tablet left on the photos.",
       photo_help_idle: "If Fully Kiosk returns to the home screen by itself (“Go back to Start URL on idle”), it also closes the photos: choose a longer time there, or turn it off.",
       set_photo_wait: "Next photo by itself after", set_photo_wait_help: "Counted from the last press on an arrow.",
+      set_photo_random: "Random order", set_photo_random_help: "Otherwise the newest photo comes first.",
       set_photo_transition: "From one photo to the next", photo_transition_fade: "Fade", photo_transition_slide: "Slide",
       set_ring: "Ring duration", set_ring_help: "How long the tablet rings when the family calls it, and the family's phones when the tablet calls, before it stops and says that nobody answered.",
       set_answered: "When {senior} answers, notify", answered_everyone: "The whole family", answered_ringer: "Only the person who rang",
@@ -114,7 +115,7 @@
       password_set: "Set this password", password_done: "New password set for {name}",
     },
     fr: {
-      language: "Langue",
+      language: "Langue", theme: "Thème", theme_system: "Système", theme_light: "Clair", theme_dark: "Sombre",
       settings: "Réglages", settings_sub: "Ce que montre la tablette. La tablette s'actualise automatiquement toutes les 2 minutes, quand elle est sur l'écran d'accueil.",
       set_name: "Nom affiché sur la tablette",
       set_name_help: "S'affiche dans le message d'accueil (« Bonjour {senior} ! »), dans les appels vidéo et dans ce tableau de bord. \nLaissez vide pour le nom choisi lors de l'installation ({setup}).",
@@ -130,6 +131,7 @@
       photo_help_frame: "Une nouvelle photo toutes les 30 secondes, dans le désordre, avec l'heure et la date dans un coin. Pour une tablette laissée sur les photos.",
       photo_help_idle: "Si Fully Kiosk revient tout seul à l'accueil (« Go back to Start URL on idle »), il ferme aussi les photos : choisissez-y une durée plus longue, ou désactivez ce réglage.",
       set_photo_wait: "Photo suivante toute seule après", set_photo_wait_help: "Compté depuis le dernier appui sur une flèche.",
+      set_photo_random: "Dans le désordre", set_photo_random_help: "Sinon, la photo la plus récente passe en premier.",
       set_photo_transition: "Passage d'une photo à l'autre", photo_transition_fade: "Fondu", photo_transition_slide: "Glissement",
       set_ring: "Durée de la sonnerie", set_ring_help: "Le temps pendant lequel la tablette sonne quand la famille l'appelle, et les téléphones de la famille quand la tablette appelle. Passé ce délai, la sonnerie s'arrête et l'on est prévenu que personne n'a répondu.",
       set_answered: "Quand {senior} répond, prévenir", answered_everyone: "Toute la famille", answered_ringer: "Seulement la personne qui a fait sonner",
@@ -351,6 +353,7 @@
     // Messages already shown were written in the old language: clear them.
     document.querySelectorAll('[role="status"], [role="alert"]').forEach((e) => { e.textContent = ""; });
     document.querySelectorAll(".lang-select").forEach((sel) => { sel.value = lang; });
+    if (window.NonnaTheme) NonnaTheme.menus({ system: t.theme_system, light: t.theme_light, dark: t.theme_dark });
     if (!$("app").hidden) startApp(); // redraw the open page in the new language
   }
 
@@ -1172,8 +1175,9 @@
       list.value = v["photo_" + k];
     });
     const wait = $("set-photo-wait");
-    wait.replaceChildren(...d.photo_waits.map((n) => option(n, plural("ring_min", n))));
+    wait.replaceChildren(...(d.photo_waits || [5]).map((n) => option(n, plural("ring_min", n))));
     wait.value = String(v.photo_wait);
+    $("set-photo-random").checked = v.photo_random;
     renderPhotoMode();
     $("set-ring-box").hidden = !d.meet;
     const ring = $("set-ring");
@@ -1185,12 +1189,14 @@
     answered.value = v.answered_to;
   }
 
-  // What the chosen way to play the photos does; the long wait is only for the arrows.
+  // What the chosen way to play the photos does; the long wait is only for the arrows,
+  // and the photo frame is always in random order.
   function renderPhotoMode() {
     const mode = $("set-photo-mode").value;
     $("set-photo-mode-help").textContent = t["photo_help_" + mode] +
       (mode === "arrows" || mode === "frame" ? " " + t.photo_help_idle : "");
     $("set-photo-wait-box").hidden = mode !== "arrows";
+    $("set-photo-random-box").hidden = mode === "frame";
   }
 
   async function saveSettings(ev) {
@@ -1208,6 +1214,7 @@
       body.show_photos = $("set-photos").checked;
       body.photo_mode = $("set-photo-mode").value;
       body.photo_transition = $("set-photo-transition").value;
+      body.photo_random = $("set-photo-random").checked;
       body.photo_wait = Number($("set-photo-wait").value);
     }
     if (d.meet) {

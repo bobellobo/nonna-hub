@@ -4,11 +4,18 @@
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
+  // The menu's button for a page, in the order of SECTIONS in admin/web/app.js (which leaves Photos
+  // out when they are off).
+  function menuItem(page) {
+    const items = document.querySelectorAll("#sections .navitem");
+    const pages = ["status", "family", "photos", "tablet", "settings"];
+    if (items.length < pages.length) pages.splice(pages.indexOf("photos"), 1);
+    return items[pages.indexOf(page)];
+  }
   // The dashboard reads the hash only at start: follow later changes (a menu link that only
   // differs by its #page, back/forward) through its own menu.
   window.addEventListener("hashchange", () => {
-    const i = ["status", "family", "tablet"].indexOf(location.hash.slice(1));
-    const item = document.querySelectorAll("#sections .navitem")[i];
+    const item = menuItem(location.hash.slice(1));
     if (item && $("page-" + location.hash.slice(1)).hidden) item.click();
   });
   const action = new URLSearchParams(location.search).get("do");
@@ -37,9 +44,8 @@
 
   // The dashboard reads the hash once at start: switch pages with its own menu.
   async function show(page) {
-    const i = ["status", "family", "tablet"].indexOf(page);
-    await until(() => visible("app") && document.querySelectorAll("#sections .navitem")[i]);
-    if (!visible("page-" + page)) document.querySelectorAll("#sections .navitem")[i].click();
+    await until(() => visible("app") && menuItem(page));
+    if (!visible("page-" + page)) menuItem(page).click();
     await until(() => visible("page-" + page));
   }
 
@@ -105,8 +111,6 @@
       const li = await row("Luca Rossi");
       choose(li, "remove");
       const box = await until(() => !li.querySelector(".actbox").hidden && li.querySelector(".actbox"));
-      const cb = box.querySelector("input[type=checkbox]");
-      if (cb) cb.checked = true;
       box.querySelector("button.solid-danger").click();
     },
     test: async () => {
@@ -115,7 +119,7 @@
     },
     pair: async () => {
       await show("tablet");
-      await until(() => !$("pair-show").disabled);
+      await until(() => $("tablet-sub").textContent && !$("pair-show").disabled); // once its data is there
       $("pair-show").click();
     },
     "login-error": () => login("marie", "wrong"),

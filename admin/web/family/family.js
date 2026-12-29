@@ -55,6 +55,8 @@
       too_big: "This photo is too large.", disk_full: "The server is full: tell the person who set up NonnaHub.",
       too_many: "There are too many photos: delete some old ones first.", photos_off: "Photos are turned off.",
       not_sent: "check your connection and try again.",
+      pick_help: "Many photos? Choose about 20 at a time. Once you confirm, an iPhone needs a few seconds per photo before it closes its photo list. You can add more while the first ones are being sent.",
+      pick_wait: "Waiting for the photos from your phone… With many, it can take a minute or two.",
       up_now: "Sending photo {i} of {n}…", up_sent: { one: "✓ {n} photo sent.", other: "✓ {n} photos sent." },
       up_failed: { one: "{n} photo not sent: {why}", other: "{n} photos not sent: {why}" }, retry: "Try again",
       photo_note: { one: "Add a note to this photo? {senior} sees it instead of your name.",
@@ -134,6 +136,8 @@
       too_big: "Cette photo est trop grande.", disk_full: "Le serveur est plein : prévenez la personne qui a installé NonnaHub.",
       too_many: "Il y a trop de photos : supprimez-en d'anciennes d'abord.", photos_off: "Les photos sont désactivées.",
       not_sent: "vérifiez votre connexion et réessayez.",
+      pick_help: "Beaucoup de photos ? Choisissez-en une vingtaine à la fois. Une fois votre choix validé, un iPhone a besoin de quelques secondes par photo avant de refermer sa liste. Vous pouvez en ajouter pendant l'envoi des premières.",
+      pick_wait: "En attente des photos de votre téléphone… S'il y en a beaucoup, cela peut prendre une minute ou deux.",
       up_now: "Envoi de la photo {i} sur {n}…", up_sent: { one: "✓ {n} photo envoyée.", other: "✓ {n} photos envoyées." },
       up_failed: { one: "{n} photo non envoyée : {why}", other: "{n} photos non envoyées : {why}" }, retry: "Réessayer",
       photo_note: { one: "Ajouter un mot à cette photo ? {senior} le voit à la place de votre nom.",
@@ -294,7 +298,7 @@
     noteTouched = false;
     upload = null;
     drawUpload();
-    $("files").disabled = false;
+    pickWaiting(false);
     grid.reset();
     $("app").hidden = true;
     $("login-wrap").hidden = false;
@@ -698,20 +702,36 @@
     $("upload-note-label").textContent = plural("photo_note", upload.ids.length);
   }
 
+  // While the phone's photo list is open. It closes only once the phone has prepared every photo
+  // (since iOS 16.4, seconds for each), and the page isn't told that the choice was confirmed:
+  // so this is shown from the press on, behind the list, until the photos come.
+  function pickWaiting(on) {
+    $("pick-wait-text").textContent = on ? t.pick_wait : "";
+    $("pick-wait").hidden = !on;
+  }
+
   const again = (f) => f.why !== "not_jpeg" && f.why !== "too_big"; // the same photo would fail the same way
 
+  // Photos chosen while others are being sent join them.
   // earlier: the ones of the same choice already sent, when trying again. A note is for all of them.
   async function sendPhotos(files, earlier) {
+    if (upload && upload.running) {
+      upload.files.push(...files);
+      drawUpload();
+      return;
+    }
     const u = upload = { files, done: 0, sent: 0, ids: earlier || [], failed: [], running: true };
     if (!earlier) $("upload-note-input").value = "";
     $("upload-note-state").textContent = "";
-    $("files").disabled = true;
     drawUpload();
+    const prepare = (file) => file && window.preparePhoto(file).catch(() => null);
+    let next = null; // the photo after this one, prepared while this one is being sent
     let lost = 0; // times in a row without an answer
-    for (const file of files) {
+    for (const file of files) { // goes on with those added meanwhile
       let why = "";
       try {
-        const ready = await window.preparePhoto(file).catch(() => null);
+        const ready = await (next || prepare(file));
+        next = prepare(files[u.done + 1]);
         if (!ready) why = "not_jpeg";
         else {
           const r = await api("POST", "photos", ready);
@@ -737,8 +757,6 @@
       drawUpload();
     }
     u.running = false;
-    $("files").disabled = false;
-    $("files").value = "";
     drawUpload();
     if (u.sent) grid.load(1);
   }
@@ -1017,7 +1035,17 @@
       showNoteState("", true);
       drawNote();
     });
-    $("files").onchange = (ev) => { if (ev.target.files.length) sendPhotos(Array.from(ev.target.files)); };
+    $("pick-help").hidden = !IOS;
+    $("files").onclick = () => pickWaiting(true);
+    $("files").oncancel = () => pickWaiting(false);
+    // Closed without "cancel" (older browsers): the page can be touched again.
+    document.addEventListener("pointerdown", () => pickWaiting(false), { capture: true });
+    $("files").onchange = (ev) => {
+      pickWaiting(false);
+      const files = Array.from(ev.target.files);
+      ev.target.value = ""; // so the same photo can be chosen again
+      if (files.length) sendPhotos(files);
+    };
     $("upload-retry").onclick = () => sendPhotos(upload.failed.filter(again).map((f) => f.file), upload.ids);
     $("upload-note").addEventListener("submit", noteUpload);
     $("callout-on").onclick = turnOn;

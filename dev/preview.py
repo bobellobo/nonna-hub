@@ -473,10 +473,11 @@ def admin_api(h, method, rest, sc, lang, senior):
                             "max": 5000, "send_url": h.origin() + "/family/#photos"})
     if rest == "photos/delete" and method == "POST":
         return h.json(200, {"removed": len(h.body_json().get("ids", []))})
-    m = re.fullmatch(r"photos/slide(\d+)/thumb", rest)
+    m = re.fullmatch(r"photos/slide(\d+)/(thumb|full)", rest)
     if m and int(m.group(1)) < len(SLIDES) and method == "GET":
         _, _, w, hh = SLIDES[int(m.group(1))]
-        return h.send(200, scene(int(m.group(1)), w // 6, hh // 6), "image/png")
+        small = 6 if m.group(2) == "thumb" else 2
+        return h.send(200, scene(int(m.group(1)), w // small, hh // small), "image/png")
 
     if rest == "status" and method == "GET":
         time.sleep(0.3)
@@ -707,8 +708,8 @@ def family_api(h, method, rest, sc, lang, senior):
         return h.json(200, {"id": "preview"})
     parts = rest.split("/")
     if len(parts) == 3 and parts[0] == "photos":
-        if parts[2] == "thumb" and method == "GET":
-            return h.send(200, avatar("photo-" + parts[1], 160), "image/png")
+        if parts[2] in ("thumb", "full") and method == "GET":
+            return h.send(200, avatar("photo-" + parts[1], 160 if parts[2] == "thumb" else 480), "image/png")
     return h.json(404, {"error": "not found"})
 
 

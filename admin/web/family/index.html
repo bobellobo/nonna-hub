@@ -109,6 +109,11 @@
           <span data-t="choose"></span>
           <input type="file" id="files" accept="image/*" multiple>
         </label>
+        <p class="help" id="pick-help" data-t="pick_help" hidden></p>
+        <div class="upload" id="pick-wait" hidden>
+          <p id="pick-wait-text" role="status"></p>
+          <progress aria-labelledby="pick-wait-text"></progress>
+        </div>
         <div class="upload" id="upload" hidden>
           <p class="upload-now" id="upload-now"></p>
           <progress id="upload-bar" max="1" value="0" aria-labelledby="upload-now"></progress>

@@ -3,6 +3,9 @@
 A step (installer/steps.py) describes its questions with form(v, values) -> Form; checks one
 answer with validate(v, values, name); and does its work with apply(v, values, ui). The terminal
 asks the visible fields one by one (fill_terminal, same prompts as the old wizard).
+
+These forms were also shown by a setup web page, removed since. What only served it is marked "page"
+below; the terminal ignores it.
 """
 
 import re
@@ -19,17 +22,18 @@ class Field:
     default    value, or callable(values) -> value
     options    [(value, label)] or [(value, label, why_not_available)] for select/choice
     show_if    {other field: [values]} ("*" = any non-empty value); hidden fields are not asked
-    valid      callable(value) -> bool: the format check (the terminal re-asks; the page marks it)
+    valid      callable(value) -> bool: the format check (the terminal asks again)
     normalize  callable(value) -> value, applied before checking and storing (e.g. str.lower)
-    live       the page checks it with the server while typing (e.g. the DNS lookup)
+    live       page: check it with the server while typing (e.g. the DNS lookup)
     term_check the terminal also runs the step's validate() after the answer (prints ✔ or !)
     confirm    terminal: question asked after a warning (default no; "no" asks the field again,
                with retry_default as the new default)
     reload     changing it rebuilds the form (e.g. the language changes every label)
-    derive     web: follow this other field as a username (lowercase, dots) until edited
+    derive     page: follow this other field as a username (lowercase, dots) until edited
     term_label terminal label when it differs (e.g. "Language / Langue (fr/en)")
     term_text  info fields: exact terminal text (None: the field is not shown in the terminal)
-    terminal   "text": ask a select as typed text; "skip": page only
+    terminal   "text": ask a select as typed text; "skip": page only; "only": terminal only
+    suggestions, help, placeholder   page
     before     terminal: callable(values, ui) -> {field: value}, run just before the field is
                asked (e.g. getting Tailscale ready); what it returns becomes the new defaults
     """
@@ -65,7 +69,7 @@ class Field:
         return ""
 
     def to_json(self, values):
-        """What the page needs. Secrets are never sent back."""
+        """For the former setup page. Secrets are never sent back."""
         value = values.get(self.name)
         if value is None or self.kind == "password":
             value = "" if self.kind == "password" else self.default_for(values)
@@ -81,8 +85,8 @@ class Field:
 
 
 class Form:
-    """A step's questions, an introduction, and the label of the button that applies them.
-    A form without fields is a single button (e.g. "Download and start")."""
+    """A step's questions and an introduction. submit (the label of a button) and note were for the
+    former setup page; without fields, the terminal applies the step straight away."""
 
     def __init__(self, fields=(), intro="", submit="", note=""):
         self.fields, self.intro, self.submit, self.note = list(fields), intro, submit, note
@@ -96,7 +100,7 @@ class Form:
 
 
 def web_label(label):
-    """Terminal labels end with hints such as "(y/n)" or "(fr/en)": the page has buttons instead."""
+    """Terminal labels end with hints such as "(y/n)" or "(fr/en)": the former setup page had buttons instead."""
     return re.sub(r"\s*\((y/n|o/n|fr/en)\)\s*$", "", label).strip()
 
 

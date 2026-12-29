@@ -2,12 +2,12 @@
 """NonnaHub setup wizard.
 
 Pure standard library so it runs either with the host's Python or inside a throwaway
-`python:3-alpine` container (INSTALL.sh / INSTALL.bat decide which).
+`python:3.12-alpine` container (INSTALL.sh / INSTALL.bat decide which).
 
 Commands:
   configure            Ask plain-language questions, then write docker/.env, the edge
-                       Caddyfile. Safe to re-run: previous answers become defaults
-                       and secrets are kept.
+                       Caddyfile and the data folders. Safe to re-run: previous answers
+                       become defaults and secrets are kept.
   set KEY [VALUE]      Set one value in docker/.env (prompts if VALUE is omitted).
   get KEY              Print one value from docker/.env.
   url NAME             Print one access link (hub, meet).

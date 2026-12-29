@@ -1,5 +1,7 @@
-// UI strings. Add a language by copying a block and setting NONNA_LANG in docker/.env.
-// {name} is replaced by SENIOR_NAME (or removed when empty); {who} by app.js.
+// The tablet's texts. A new language is a new block here, and in the other places that know the
+// languages: TEXTS in admin/web/ (app.js, family/family.js, photogrid.js), admin/alerts.py and
+// installer/, SETUP in admin/people.py, TEST_* in admin/server.py, LANGS in admin/settings.py.
+// {name} is replaced by the senior's name (or removed when empty); {who} by app.js.
 window.NONNA_I18N = {
   en: {
     locale: "en-GB",

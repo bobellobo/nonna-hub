@@ -6,8 +6,8 @@ activity (calls, rings, messages) shown in the family's app.
 (newest first; a note entry also has its text, "" when the message was removed).
 kind: call (to: someone, or "" for everyone), then call_answered (by), call_declined (by: "" when
 everyone did) or call_missed; ring and ring_stopped (by), answered, no_answer, note
-(by), note_seen (to: who wrote it). Names, not accounts: an entry still makes sense once someone left. The ringing itself is in
-memory (alerts.py): a restart stops it."""
+(by), note_seen (to: who wrote it). Names, not accounts: an entry still makes sense once someone
+left. The ringing itself is in memory (alerts.py): a restart stops it."""
 
 import json
 import threading

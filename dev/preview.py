@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""NonnaHub preview: the real tablet page and admin dashboard with made-up answers.
+"""NonnaHub preview: the real tablet page, admin dashboard and family app with made-up answers.
 
-For working on the interface without a NonnaHub stack (no Docker or Jitsi). Serves client/ at /, admin/web/ at /admin/ and the family's app at /family/,
-exactly as the hub and the admin container do, and answers the same API paths with sample data.
+For working on the interface without a NonnaHub stack (no Docker or Jitsi). Serves client/ at /,
+admin/web/ at /admin/ and the family's app at /family/, exactly as the hub and the admin container
+do, and answers the same API paths with sample data.
 Every state is chosen in the URL:
 
     /?s=ringing                 a scenario (what the server answers)
@@ -188,7 +189,7 @@ SCENARIO_HELP = {
         "declined": "Video call: the person called declines (after 4 seconds)",
         "nophone": "Video call: nobody in the family has notifications on",
         "ringingout": "Video call: the phones ring until Hang up is pressed",
-        "default": "Calls are answered after 4 seconds. Family note, four people to call (three with a photo), 42 photos",
+        "default": "Calls are answered after 4 seconds. Family note, five people to call (three with a photo), four photos",
         "nonote": "No family note (fresh tablet, nothing cached)",
         "stalenote": "Note removed in the dashboard, an old note cached on the tablet (replaced by the default text once the hub answers)",
         "longnote": "A note near the 255-character limit",
@@ -252,7 +253,7 @@ ACTIONS = {
         "password-done": "Family: set Luca's new password",
         "role": "Family: open Make administrator for Luca",
         "remove": "Family: open Remove for Luca",
-        "removed": "Family: remove Luca with his photo account",
+        "removed": "Family: remove Luca",
         "test": "Family: send a test to every phone (one fails)",
         "pair": "Tablet: show the start link and QR code",
         "login-error": "Login: wrong password",

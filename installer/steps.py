@@ -130,7 +130,7 @@ TEXTS = {
         "saved": "Saved.",
         "form_changed": "The situation changed meanwhile: check the questions again.",
         "tz_unknown": "Unknown time zone: check the spelling (e.g. Europe/Paris).",
-        "ba_intro": "The tablet's language, the name it greets, and the time zone used for the clock and alerts.",
+        "ba_intro": "The tablet's language, the name it greets, and this server's time zone (the tablet and the phones show their own time).",
         "ba_name_help": "Shown on the tablet's home screen. Leave empty for no name.",
         "ac_intro": "How the family's phones and the tablet reach this server.",
         "ac_domain_help": "Create DNS records for it and for its meet. sub-domain, pointing to this server.",
@@ -267,7 +267,7 @@ TEXTS = {
         "saved": "Enregistré.",
         "form_changed": "La situation a changé entre-temps : vérifiez à nouveau les questions.",
         "tz_unknown": "Fuseau horaire inconnu : vérifiez l'orthographe (ex. Europe/Paris).",
-        "ba_intro": "La langue de la tablette, le prénom qu'elle accueille, et le fuseau horaire de l'horloge et des alertes.",
+        "ba_intro": "La langue de la tablette, le prénom qu'elle accueille, et le fuseau horaire de ce serveur (la tablette et les téléphones affichent leur propre heure).",
         "ba_name_help": "Affiché sur l'écran d'accueil de la tablette. Laissez vide pour ne pas afficher de prénom.",
         "ac_intro": "Comment les téléphones de la famille et la tablette joignent ce serveur.",
         "ac_domain_help": "Créez des enregistrements DNS pour ce domaine et son sous-domaine meet., vers ce serveur.",
@@ -547,7 +547,7 @@ def casefold(x):
 
 
 def timezones():
-    """Time zone names for the page's suggestions; empty where Python has no time zone data."""
+    """Known time zone names; empty where Python has no time zone data."""
     try:
         import zoneinfo
         names = zoneinfo.available_timezones()
@@ -1168,7 +1168,7 @@ class FamilyStep(Step):
         return (True, []) if any(not a["admin"] for a in accounts) else (False, [t["fa_none"]])
 
     def taken(self, v):
-        """Usernames already used; cached a few seconds for the page's live checks."""
+        """Usernames already used; cached a few seconds."""
         now = time.time()
         if getattr(self, "_taken", None) and now - self._taken[0] < 10:
             return self._taken[1]
@@ -1204,7 +1204,7 @@ class FamilyStep(Step):
         return None
 
     def apply(self, v, values, ui):
-        """The page: add the person typed in (if any)."""
+        """Add the person given in values (if any). The terminal goes through run() instead."""
         t = texts(v)
         missing = self.prerequisites(v)
         if missing:

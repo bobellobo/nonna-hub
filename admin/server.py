@@ -827,7 +827,7 @@ class Handler(BaseHTTPRequestHandler):
             ALERTS.ring(on, session["user"], self.who(session))
             log("tablet ringing from the dashboard" if on else "tablet ringing stopped from the dashboard")
             return self.send(200, {"ringing": on})
-        parts = rest.split("/")  # family / <account id> / photo|tablet|remove|password|rename
+        parts = rest.split("/")  # family / <account id> / photo|tablet|remove|password|rename|role
         if len(parts) == 3 and parts[0] == "family" and ID_RE.fullmatch(parts[1]):
             pid, what = parts[1], parts[2]
             if what == "photo" and method == "GET":

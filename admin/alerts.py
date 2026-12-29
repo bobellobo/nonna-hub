@@ -113,7 +113,7 @@ class Alerts:
         return {"id": c["id"], "state": c["state"], "by": "", "to": "" if everyone else account["name"]}
 
     def call_state(self, call_id):
-        """calling, answered (by), declined, no_answer or cancelled; gone: not known (a restart)."""
+        """calling, answered (by), declined (by), no_answer, cancelled or no_phone; gone: not known (a restart)."""
         with self.lock:
             c = self.out
             if not c or c["id"] != call_id:

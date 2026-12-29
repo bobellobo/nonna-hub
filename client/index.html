@@ -120,12 +120,23 @@
   </div>
 
   <!-- The slideshow on this page, so the Home button can always bring Nonna back: the family's
-       photos (sent from <hub>/family/). -->
+       photos (sent from <hub>/family/). The arrows and the clock depend on how the photos play
+       (dashboard, Settings). -->
   <div class="photos-screen" id="photos-screen" hidden>
     <div class="slides" id="slides" hidden>
       <img class="slide" id="slide-a" alt="">
       <img class="slide" id="slide-b" alt="">
       <p class="slide-from" id="slide-from"></p>
+    </div>
+    <button class="photos-arrow photos-prev" id="photos-prev" type="button" hidden>
+      <svg class="icon-svg" aria-hidden="true"><use href="#i-back"/></svg>
+    </button>
+    <button class="photos-arrow photos-next" id="photos-next" type="button" hidden>
+      <svg class="icon-svg" aria-hidden="true"><use href="#i-back"/></svg>
+    </button>
+    <div class="photos-clock" id="photos-clock" hidden>
+      <div class="photos-time" id="photos-time"></div>
+      <div id="photos-date"></div>
     </div>
     <button class="btn quiet big photos-home" id="photos-home" type="button">
       <svg class="icon-svg"><use href="#i-home"/></svg><span data-i18n="home"></span>

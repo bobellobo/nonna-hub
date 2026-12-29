@@ -10,6 +10,7 @@
     ["default", "call"], ["callslow", "call"], ["callfail", "call-everyone"],
     ["ringing"], ["ringinglong"], ["ringingnoname"],
     ["default", "photos"], ["nophotos", "photos"],
+    ["photosarrows", "photos"], ["photosarrowsslide", "photos"], ["photosboth", "photos"], ["photosframe", "photos"],
     ["slideserror", "photos"],
     ["nomeet", "picker"], ["noservices"], ["offline"], ["unpaired"],
   ];
@@ -23,7 +24,7 @@
     ["default", "role"], ["default", "remove"], ["default", "removed"],
     ["default", "", "photos"], ["fresh", "", "photos"],
     ["default", "", "tablet"], ["ringing", "", "tablet"], ["nophotos", "", "tablet"], ["nolink", "", "tablet"],
-    ["default", "pair"],
+    ["default", "pair"], ["default", "", "settings"],
   ];
   const FAMILY = [
     ["login"], ["default"], ["default", "", "call"], ["ringing"], ["answers"], ["nomeet"], ["down"], ["quiet"],

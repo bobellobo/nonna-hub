@@ -42,6 +42,7 @@ sys.path.insert(0, str(ROOT / "admin"))
 import family  # noqa: E402  (validation helpers only: slug, passwords, names; no network)
 import photos  # noqa: E402  (page_of and NOTE_MAX only)
 import qr  # noqa: E402
+import settings  # noqa: E402  (the allowed choices only)
 import tablet  # noqa: E402  (NOTE_MAX only)
 
 # Same CSP as admin/server.py, so a page change that breaks it shows up here too; only
@@ -92,7 +93,8 @@ MANY = ["Marie", "Luca", "Sophie", "Paul", "Emma", "Hugo", "Chiara", "Léonard D
 # Tablet scenarios: what /config.json and /api/* answer. Unset keys take DEFAULT_TABLET's.
 DEFAULT_TABLET = {"note": "default", "contacts": "family", "ringing": False, "ring_by": "Luca Rossi", "api": "ok",
                   "slides": "family", "meet": True, "photos": True, "jitsi": "ok", "cache": None,
-                  "show_call": True, "note_size": "normal", "tablet_lang": "", "seen": False, "call": "answered"}
+                  "show_call": True, "note_size": "normal", "tablet_lang": "", "seen": False, "call": "answered",
+                  "photo_mode": "auto", "photo_transition": "fade"}
 TABLET = {
     "default": {},
     "nonote": {"note": ""},
@@ -122,6 +124,10 @@ TABLET = {
     "largestnote": {"note_size": "larger", "note": "long"},
     "nocallbutton": {"show_call": False},
     "frtablet": {"tablet_lang": "fr"},
+    "photosarrows": {"photo_mode": "arrows"},
+    "photosarrowsslide": {"photo_mode": "arrows", "photo_transition": "slide"},
+    "photosboth": {"photo_mode": "both", "photo_transition": "slide"},
+    "photosframe": {"photo_mode": "frame"},
 }
 
 # Dashboard scenarios.
@@ -202,6 +208,10 @@ SCENARIO_HELP = {
         "largestnote": "Dashboard setting: family note in very large text, two lines (a long note)",
         "nocallbutton": "Dashboard setting: Video call button hidden (ringing still works)",
         "frtablet": "Dashboard setting: tablet in French, whatever the setup language",
+        "photosarrows": "Dashboard setting: photos with arrows (the next one by itself after a minute), fade",
+        "photosarrowsslide": "Dashboard setting: photos with arrows, slide",
+        "photosboth": "Dashboard setting: photos playing by themselves, with arrows, slide",
+        "photosframe": "Dashboard setting: photo frame (random order, every 30 seconds, time and date)",
     },
     "admin": {
         "default": "Logged in, sample family, everything up",
@@ -373,7 +383,8 @@ def tablet_api(h, method, path, sc, lang):
         return h.send(204, b"", "text/plain")
     if path == "/api/settings" and method == "GET":
         return h.json(200, {"seniorName": "", "lang": sc["tablet_lang"], "showCall": sc["show_call"],
-                            "showPhotos": True, "noteSize": sc["note_size"]})
+                            "showPhotos": True, "noteSize": sc["note_size"], "photoMode": sc["photo_mode"],
+                            "photoTransition": sc["photo_transition"], "photoWait": 1})
     return h.json(404, {"error": "not found"})
 
 
@@ -521,7 +532,7 @@ def admin_api(h, method, rest, sc, lang, senior):
         return h.json(200, {"ringing": bool(h.body_json().get("on"))})
     if rest == "settings" and method in ("GET", "POST"):
         values = {"senior_name": "", "tablet_lang": "", "show_call": True, "show_photos": True, "note_size": "normal",
-                  "answered_to": "everyone"}
+                  "answered_to": "everyone", "photo_mode": "auto", "photo_transition": "fade", "photo_wait": 5}
         minutes = sc["ring_minutes"]
         if method == "POST":  # checked like admin/settings.py, then answered as saved (nothing is stored)
             b = h.body_json()
@@ -536,6 +547,11 @@ def admin_api(h, method, rest, sc, lang, senior):
             if b.get("answered_to", "everyone") not in ("everyone", "ringer"):
                 return h.json(422, {"errors": {"answered_to": "invalid"}})
             values["answered_to"] = b.get("answered_to", "everyone")
+            for k, allowed in (("photo_mode", settings.PHOTO_MODES), ("photo_transition", settings.PHOTO_TRANSITIONS),
+                               ("photo_wait", settings.PHOTO_WAITS)):
+                if b.get(k, values[k]) not in allowed:
+                    return h.json(422, {"errors": {k: "invalid"}})
+                values[k] = b.get(k, values[k])
             values.update(senior_name=name, tablet_lang=b.get("tablet_lang", ""), note_size=b.get("note_size", "normal"))
             for k in ("show_call", "show_photos"):
                 if k in b:
@@ -543,6 +559,7 @@ def admin_api(h, method, rest, sc, lang, senior):
             minutes = b.get("ring_minutes", minutes)
         return h.json(200, {"values": values, "setup": {"senior_name": senior, "lang": lang},
                             "meet": sc["meet"], "photos": sc["photos"], "ring_max": 10, "ring_minutes": minutes,
+                            "photo_waits": settings.PHOTO_WAITS,
                             "senior": values["senior_name"] or senior})
 
     parts = rest.split("/")

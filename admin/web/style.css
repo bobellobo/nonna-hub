@@ -382,10 +382,14 @@ input[type=checkbox]:disabled { opacity: .4; cursor: default; }
 .pairbox img { width: 260px; height: 260px; background: #fff; border: var(--bw) solid var(--ink); box-shadow: var(--hard); image-rendering: pixelated; }
 
 /* ---------------------------------------------------------------- settings */
-.settings h2 { margin-top: 1.6rem; }
-.settings > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-.settings select { min-width: 14rem; }
-.switches { display: grid; gap: .6rem; }
+/* One framed box per category, its name in a band like the other boxes' (.services). */
+.set-group { margin-bottom: 1.6rem; border: var(--bw) solid var(--ink); }
+.set-group h2 { margin: 0; padding: .7rem 1rem; border-top: 0; border-bottom: var(--bw) solid var(--ink); background: var(--n-surface-2); font-size: 1.3rem; }
+.set { padding: 1rem; }
+.set + .set, .set + div > .set:first-child { border-top: 1px solid var(--ink); }
+.set h3 label { font-weight: 700; }
+.set .help { margin: .5rem 0 0; }
+.settings select { min-width: min(14rem, 100%); max-width: 100%; }
 
 /* ---------------------------------------------------------------- phones */
 @media (max-width: 820px) {
